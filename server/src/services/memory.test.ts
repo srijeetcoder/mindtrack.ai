@@ -1,0 +1,203 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Geniffy, Memory } from "geniffy";
+import {
+  _setGeniffyClientForTest,
+  batch_space_for,
+  forget,
+  recall,
+  recall_batch_context,
+  remember,
+  space_for,
+  upload_batch_material,
+} from "./memory.js";
+
+function makeAsyncGenerator(items: Memory[]) {
+  return async function* () {
+    for (const item of items) {
+      yield item;
+    }
+  };
+}
+
+describe("memory service (Geniffy wrapper)", () => {
+  afterEach(() => {
+    _setGeniffyClientForTest(null);
+  });
+
+  it("derives isolated student and batch spaces", () => {
+    const spaceSpy = vi.fn().mockReturnValue({});
+    _setGeniffyClientForTest({ space: spaceSpy } as unknown as Geniffy);
+
+    space_for("aarav_1");
+    batch_space_for("ps03_demo");
+
+    expect(spaceSpy).toHaveBeenNthCalledWith(1, "student_aarav_1");
+    expect(spaceSpy).toHaveBeenNthCalledWith(2, "batch_ps03_demo");
+  });
+
+  it("remember() sends { text, saidAt }, waits for source, and resolves integer memory.id via iterate()", async () => {
+    const attemptDate = new Date("2026-12-17T06:30:00.000Z");
+    const addMock = vi.fn().mockResolvedValue({ id: "src_abc" });
+    const waitMock = vi.fn().mockResolvedValue({ id: "src_abc", status: "learned" });
+    const iterateMock = vi.fn().mockImplementation(
+      makeAsyncGenerator([
+        {
+          id: 101,
+          text: "Unrelated memory",
+          kind: "detail",
+          status: "current",
+          source: { id: "src_other", kind: "note", title: "Other" },
+        },
+        {
+          id: 42,
+          text: "Adds denominators directly on 1/2 + 1/3",
+          kind: "detail",
+          status: "current",
+          source: { id: "src_abc", kind: "note", title: "Attempt" },
+        },
+      ])
+    );
+
+    const boundSpace = {
+      memories: { add: addMock, iterate: iterateMock },
+      sources: { wait: waitMock },
+    };
+    _setGeniffyClientForTest({
+      space: vi.fn().mockReturnValue(boundSpace),
+    } as unknown as Geniffy);
+
+    const result = await remember("aarav_1", {
+      text: "Student answered 1/2 + 1/3 = 2/5",
+      attemptDate,
+    });
+
+    expect(addMock).toHaveBeenCalledWith({
+      text: "Student answered 1/2 + 1/3 = 2/5",
+      saidAt: "2026-12-17T06:30:00.000Z",
+    });
+    expect(waitMock).toHaveBeenCalledWith("src_abc");
+    expect(result).toEqual({
+      geniffySourceId: "src_abc",
+      geniffyMemoryId: 42,
+    });
+  });
+
+  it("remember() calls memories.correct() with integer memoryId when mastered", async () => {
+    const correctMock = vi.fn().mockResolvedValue({
+      id: 42,
+      corrected: true,
+      source: { id: "src_corr_1" },
+    });
+    const waitMock = vi.fn().mockResolvedValue({ id: "src_corr_1", status: "learned" });
+    const iterateMock = vi.fn().mockImplementation(
+      makeAsyncGenerator([
+        {
+          id: 99,
+          text: "Mastered: finds common denominator",
+          kind: "detail",
+          status: "current",
+          source: { id: "src_corr_1", kind: "note", title: "Correction" },
+        },
+      ])
+    );
+
+    const boundSpace = {
+      memories: { correct: correctMock, iterate: iterateMock },
+      sources: { wait: waitMock },
+    };
+    _setGeniffyClientForTest({
+      space: vi.fn().mockReturnValue(boundSpace),
+    } as unknown as Geniffy);
+
+    const result = await remember("aarav_1", {
+      text: "Mastered: Student correctly finds common denominators.",
+      attemptDate: new Date(),
+      isMasteredCorrection: true,
+      existingMemoryId: 42,
+    });
+
+    expect(correctMock).toHaveBeenCalledWith(
+      42,
+      "Mastered: Student correctly finds common denominators."
+    );
+    expect(result).toEqual({
+      geniffySourceId: "src_corr_1",
+      geniffyMemoryId: 99,
+    });
+  });
+
+  it("recall() calls briefing() in briefing mode and context() + iterate() in inspect mode", async () => {
+    const briefingMock = vi.fn().mockResolvedValue("Briefing: adds denominators");
+    const contextMock = vi.fn().mockResolvedValue("Context: adds denominators");
+    const iterateMock = vi.fn().mockImplementation(
+      makeAsyncGenerator([
+        {
+          id: 42,
+          text: "Adds denominators",
+          kind: "detail",
+          status: "current",
+          source: { id: "src_abc", kind: "note", title: "Attempt" },
+        },
+      ])
+    );
+
+    const boundSpace = {
+      briefing: briefingMock,
+      context: contextMock,
+      memories: { iterate: iterateMock },
+    };
+    _setGeniffyClientForTest({
+      space: vi.fn().mockReturnValue(boundSpace),
+    } as unknown as Geniffy);
+
+    const brief = await recall("aarav_1", "Fractions", "briefing");
+    expect(briefingMock).toHaveBeenCalledWith({ cue: "Fractions" });
+    expect(brief).toBe("Briefing: adds denominators");
+
+    const inspected = await recall("aarav_1", "What do you remember?", "inspect");
+    expect(contextMock).toHaveBeenCalledWith("What do you remember?");
+    expect(inspected.context).toBe("Context: adds denominators");
+    expect(inspected.memories).toHaveLength(1);
+    expect(inspected.memories[0].id).toBe(42);
+  });
+
+  it("forget() deletes single integer memoryId or calls forgetSpace() for Forget me", async () => {
+    const deleteMock = vi.fn().mockResolvedValue(undefined);
+    const forgetSpaceMock = vi.fn().mockResolvedValue(undefined);
+
+    _setGeniffyClientForTest({
+      space: vi.fn().mockReturnValue({ memories: { delete: deleteMock } }),
+      forgetSpace: forgetSpaceMock,
+    } as unknown as Geniffy);
+
+    await forget("aarav_1", { memoryId: 42 });
+    expect(deleteMock).toHaveBeenCalledWith(42);
+
+    await forget("aarav_1");
+    expect(forgetSpaceMock).toHaveBeenCalledWith("student_aarav_1");
+  });
+
+  it("batch helpers upload material via addFile() and recall context", async () => {
+    const addFileMock = vi.fn().mockResolvedValue({ id: "src_batch_1" });
+    const waitMock = vi.fn().mockResolvedValue({ id: "src_batch_1", status: "learned" });
+    const contextMock = vi.fn().mockResolvedValue("Use LCD to add fractions.");
+
+    _setGeniffyClientForTest({
+      space: vi.fn().mockReturnValue({
+        memories: { addFile: addFileMock },
+        sources: { wait: waitMock },
+        context: contextMock,
+      }),
+    } as unknown as Geniffy);
+
+    const bytes = new Uint8Array([1, 2, 3]);
+    const uploaded = await upload_batch_material("ps03_demo", bytes, "fractions.pdf");
+    expect(addFileMock).toHaveBeenCalledWith(bytes, { filename: "fractions.pdf" });
+    expect(waitMock).toHaveBeenCalledWith("src_batch_1");
+    expect(uploaded).toEqual({ geniffySourceId: "src_batch_1" });
+
+    const ctx = await recall_batch_context("ps03_demo", "How to add fractions?");
+    expect(contextMock).toHaveBeenCalledWith("How to add fractions?");
+    expect(ctx).toBe("Use LCD to add fractions.");
+  });
+});

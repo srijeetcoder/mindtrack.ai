@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+}
+
+enum MisconceptionStatus {
+  ACTIVE       // 0 correct targeted answers with valid reasoning
+  REINFORCING  // 1 correct targeted answer with valid reasoning
+  MASTERED     // 2 correct targeted answers with valid reasoning
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String
+  passwordHash  String
+  role          Role     @default(STUDENT)
+  preferredLang String   @default("en") // "en" | "bn"
+  createdAt     DateTime @default(now())
+
+  enrollments    Enrollment[]
+  taughtBatches  Batch[]              @relation("TeacherBatches")
+  attempts       Attempt[]
+  misconceptions MisconceptionRecord[]
+}
+
+model Batch {
+  id           String   @id @default(cuid())
+  name         String
+  code         String   @unique
+  geniffySpace String   @unique // e.g. "batch_<id>"
+  teacherId    String
+  teacher      User     @relation("TeacherBatches", fields: [teacherId], references: [id])
+  createdAt    DateTime @default(now())
+
+  enrollments    Enrollment[]
+  materials      BatchMaterial[]
+  attempts       Attempt[]
+  misconceptions MisconceptionRecord[]
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  studentId String
+  batchId   String
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  batch     Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  joinedAt  DateTime @default(now())
+
+  @@unique([studentId, batchId])
+}
+
+model BatchMaterial {
+  id              String   @id @default(cuid())
+  batchId         String
+  batch           Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  filename        String
+  geniffySourceId String?
+  uploadedAt      DateTime @default(now())
+}
+
+model Attempt {
+  id                    String   @id @default(cuid())
+  studentId             String
+  batchId               String
+  topic                 String
+  questionText          String
+  studentAnswer         String
+  studentReasoning      String
+  isCorrect             Boolean
+  reasoningValid        Boolean
+  aiFeedback            String
+  isTargeted            Boolean  @default(false)
+  targetMisconceptionId String?
+  language              String   @default("en")
+  geniffySourceId       String?
+  geniffyMemoryId       Int?
+  createdAt             DateTime @default(now())
+
+  student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  batch   Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+}
+
+model MisconceptionRecord {
+  id                    String              @id @default(cuid())
+  studentId             String
+  batchId               String
+  topic                 String
+  misconceptionKey      String
+  description           String
+  geniffySourceId       String?             // string ID returned by mem.memories.add()
+  geniffyMemoryId       Int?                // integer ID of extracted memory for memories.correct() / delete()
+  status                MisconceptionStatus @default(ACTIVE)
+  correctTargetedStreak Int                 @default(0)
+  lastSeenAt            DateTime            @default(now())
+  masteredAt            DateTime?
+
+  student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  batch   Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, batchId, misconceptionKey])
+  @@index([batchId, misconceptionKey])
+  @@index([studentId, status])
+}
