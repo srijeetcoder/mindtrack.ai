@@ -1,6 +1,6 @@
 import { prisma } from "../db.js";
 import { getAIProvider, type AttemptEvaluation } from "./ai.js";
-import { recall, recall_batch_context, remember, recallFilteredBriefing } from "./memory.js";
+import { recall, recall_batch_context, remember, recallBriefingAsContext } from "./memory.js";
 
 const MAX_REGENERATION_ATTEMPTS = 3;
 const RECENT_QUESTION_LOOKBACK = 5;
@@ -63,24 +63,55 @@ async function isDuplicateQuestion(
 }
 
 /**
- * Gets the set of misconception keys that are ACTIVE or REINFORCING for a student/topic/batch.
- * This is used to filter Geniffy briefing to mark mastered items as historical.
+ * Fetches all misconception records for a student/topic/batch grouped by status.
+ * SQLite is the authoritative source for misconception status.
  */
-async function getActiveMisconceptionKeys(
+async function getMisconceptionsByStatus(
   studentId: string,
   batchId: string,
   topic: string
-): Promise<Set<string>> {
+): Promise<{
+  active: Array<{ misconceptionKey: string; description: string; correctTargetedStreak: number }>;
+  reinforcing: Array<{ misconceptionKey: string; description: string; correctTargetedStreak: number }>;
+  mastered: Array<{ misconceptionKey: string; description: string; correctTargetedStreak: number }>;
+}> {
   const records = await prisma.misconceptionRecord.findMany({
     where: {
       studentId,
       batchId,
       topic,
-      status: { in: ["ACTIVE", "REINFORCING"] },
     },
-    select: { misconceptionKey: true },
+    select: {
+      misconceptionKey: true,
+      description: true,
+      status: true,
+      correctTargetedStreak: true,
+    },
   });
-  return new Set(records.map((r) => r.misconceptionKey));
+
+  return {
+    active: records
+      .filter((r) => r.status === "ACTIVE")
+      .map((r) => ({
+        misconceptionKey: r.misconceptionKey,
+        description: r.description,
+        correctTargetedStreak: r.correctTargetedStreak,
+      })),
+    reinforcing: records
+      .filter((r) => r.status === "REINFORCING")
+      .map((r) => ({
+        misconceptionKey: r.misconceptionKey,
+        description: r.description,
+        correctTargetedStreak: r.correctTargetedStreak,
+      })),
+    mastered: records
+      .filter((r) => r.status === "MASTERED")
+      .map((r) => ({
+        misconceptionKey: r.misconceptionKey,
+        description: r.description,
+        correctTargetedStreak: r.correctTargetedStreak,
+      })),
+  };
 }
 
 export class TutorError extends Error {
@@ -195,17 +226,38 @@ export async function getNextQuestion(
     throw new TutorError(400, "Student is not enrolled in any batch");
   }
 
-  // Find active/reinforcing misconceptions to cross-check against Geniffy briefing
-  const activeKeys = await getActiveMisconceptionKeys(studentId, enrollment.batchId, topic);
+  // SQLite is authoritative: fetch all misconceptions grouped by status
+  const { active, reinforcing, mastered } = await getMisconceptionsByStatus(
+    studentId,
+    enrollment.batchId,
+    topic
+  );
 
-  // Retrieve student memories via Geniffy briefing, filtered against SQLite status
-  const studentBriefing = await recallFilteredBriefing(studentId, topic, activeKeys);
+  // Build the authoritative activeMisconceptions list for the AI
+  // Only ACTIVE and REINFORCING are candidates for revision targeting
+  const activeMisconceptions = [
+    ...active.map((m) => ({
+      misconceptionKey: m.misconceptionKey,
+      description: m.description,
+      status: "ACTIVE" as const,
+      correctTargetedStreak: m.correctTargetedStreak,
+    })),
+    ...reinforcing.map((m) => ({
+      misconceptionKey: m.misconceptionKey,
+      description: m.description,
+      status: "REINFORCING" as const,
+      correctTargetedStreak: m.correctTargetedStreak,
+    })),
+  ];
+
+  // Retrieve student memories via Geniffy briefing (historical context only)
+  const studentBriefing = await recallBriefingAsContext(studentId, topic);
   const batchContext = await recall_batch_context(enrollment.batchId, topic).catch(
     () => ""
   );
 
   // Find an active or reinforcing misconception on this topic to target.
-  // MASTERED misconceptions are explicitly excluded.
+  // MASTERED misconceptions are explicitly excluded from targeting.
   const targetRecord = await prisma.misconceptionRecord.findFirst({
     where: {
       studentId,
@@ -222,11 +274,12 @@ export async function getNextQuestion(
     language,
     studentBriefing,
     batchContext,
+    activeMisconceptions,
     targetMisconception: targetRecord
       ? {
           misconceptionKey: targetRecord.misconceptionKey,
           description: targetRecord.description,
-          status: targetRecord.status,
+          status: targetRecord.status as "ACTIVE" | "REINFORCING",
           correctTargetedStreak: targetRecord.correctTargetedStreak,
         }
       : null,
@@ -247,11 +300,12 @@ export async function getNextQuestion(
       language,
       studentBriefing,
       batchContext,
+      activeMisconceptions,
       targetMisconception: targetRecord
         ? {
             misconceptionKey: targetRecord.misconceptionKey,
             description: targetRecord.description,
-            status: targetRecord.status,
+            status: targetRecord.status as "ACTIVE" | "REINFORCING",
             correctTargetedStreak: targetRecord.correctTargetedStreak,
           }
         : null,

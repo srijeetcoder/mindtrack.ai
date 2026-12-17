@@ -53,6 +53,14 @@ describe("Gemini AI service & Zod validation", () => {
       language: "bn",
       studentBriefing: "Student added denominators previously.",
       batchContext: "Use LCD.",
+      activeMisconceptions: [
+        {
+          misconceptionKey: "fractions_add_denominators",
+          description: "Adds denominators directly",
+          status: "ACTIVE",
+          correctTargetedStreak: 0,
+        },
+      ],
       targetMisconception: {
         misconceptionKey: "fractions_add_denominators",
         description: "Adds denominators directly",
@@ -70,6 +78,9 @@ describe("Gemini AI service & Zod validation", () => {
       mime_type: "application/json",
     });
     expect(callArgs.response_mime_type).toBeUndefined();
+    // Check that activeMisconceptions is passed to the AI
+    expect(callArgs.input).toContain("Active Misconceptions (authoritative, from SQLite):");
+    expect(callArgs.input).toContain("fractions_add_denominators");
   });
 
   it("rejects non-JSON output from Gemini Interactions API", async () => {
@@ -164,6 +175,7 @@ describe("Gemini AI service & Zod validation", () => {
         language: "en",
         studentBriefing: "",
         batchContext: "",
+        activeMisconceptions: [],
         targetMisconception: null,
       })
     ).rejects.toThrow("Gemini API rate limit exceeded (429)");
@@ -184,6 +196,7 @@ describe("Gemini AI service & Zod validation", () => {
         language: "en",
         studentBriefing: "",
         batchContext: "",
+        activeMisconceptions: [],
         targetMisconception: null,
       })
     ).rejects.toThrow("Gemini API bad request (400)");
@@ -195,6 +208,7 @@ describe("Gemini AI service & Zod validation", () => {
         language: "en",
         studentBriefing: "",
         batchContext: "",
+        activeMisconceptions: [],
         targetMisconception: null,
       })
     ).rejects.toThrow("Gemini API authentication failed (401)");
@@ -206,6 +220,7 @@ describe("Gemini AI service & Zod validation", () => {
         language: "en",
         studentBriefing: "",
         batchContext: "",
+        activeMisconceptions: [],
         targetMisconception: null,
       })
     ).rejects.toThrow('Gemini model "gemini-4-hydrogen" is unavailable');

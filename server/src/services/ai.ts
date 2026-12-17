@@ -25,10 +25,16 @@ export interface GenerateQuestionInput {
   language: "en" | "bn";
   studentBriefing: string;
   batchContext: string;
+  activeMisconceptions: Array<{
+    misconceptionKey: string;
+    description: string;
+    status: "ACTIVE" | "REINFORCING";
+    correctTargetedStreak: number;
+  }>;
   targetMisconception: {
     misconceptionKey: string;
     description: string;
-    status: string;
+    status: "ACTIVE" | "REINFORCING";
     correctTargetedStreak: number;
   } | null;
 }
@@ -163,6 +169,13 @@ export class GeminiProvider implements AIProvider {
         ? "Write questionText and hints in Bengali (bn)."
         : "Write questionText and hints in English (en).";
 
+    // Build active misconceptions list for AI context
+    const activeMisconceptionsText = input.activeMisconceptions.length > 0
+      ? input.activeMisconceptions
+          .map(m => `- ${m.misconceptionKey} (${m.description}): ${m.status}, streak=${m.correctTargetedStreak}`)
+          .join("\n")
+      : "None";
+
     const targetBlock = input.targetMisconception
       ? `Target this active student misconception: "${input.targetMisconception.misconceptionKey}" (${input.targetMisconception.description}). Generate a diagnostic question that directly tests whether the student has overcome this misconception (for example, adding fractions with unlike denominators if the key is fractions_add_denominators).`
       : `Generate a clear foundational question for topic "${input.topic}" (e.g., for Fractions, ask to add two fractions with unlike denominators like 1/2 + 1/3).`;
@@ -177,8 +190,9 @@ export class GeminiProvider implements AIProvider {
           langInstruction,
         input: [
           `Topic: ${input.topic}`,
-          `Student Memory Briefing:\n${input.studentBriefing || "No prior memories."}`,
+          `Student Memory Briefing (historical context):\n${input.studentBriefing || "No prior memories."}`,
           `Batch Curriculum Context:\n${input.batchContext || "Standard curriculum."}`,
+          `Active Misconceptions (authoritative, from SQLite):\n${activeMisconceptionsText}`,
           targetBlock,
         ].join("\n\n"),
         response_format: {

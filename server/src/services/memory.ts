@@ -62,13 +62,13 @@ export async function recall(
 }
 
 /**
- * Retrieves a filtered briefing that cross-references Geniffy memories
- * against SQLite misconception status. Marks MASTERED misconceptions as historical.
+ * Retrieves the student briefing and returns it with a clear label
+ * indicating it is historical context. The authoritative active misconceptions
+ * are passed separately as a structured list to the AI.
  */
-export async function recallFilteredBriefing(
+export async function recallBriefingAsContext(
   studentId: string,
-  topic: string,
-  activeMisconceptionKeys: Set<string>
+  topic: string
 ): Promise<string> {
   const mem = space_for(studentId);
   const rawBriefing = await mem.briefing({ cue: topic });
@@ -77,26 +77,11 @@ export async function recallFilteredBriefing(
     return rawBriefing;
   }
 
-  // Extract potential misconception keys from briefing
-  // Keys follow pattern: word_word_suffix (underscore-separated, may end with number)
-  // Use a more specific pattern to match full keys like "algebra_sign_errors_123"
-  const keyPattern = /\b([a-z]+(?:_[a-z]+)+(?:_[0-9]+)?)\b/g;
-  const foundKeys: string[] = [];
-  let match;
-  while ((match = keyPattern.exec(rawBriefing)) !== null) {
-    foundKeys.push(match[1]);
-  }
-
-  // Mark MASTERED keys (not in active set) as historical
-  let filtered = rawBriefing;
-  for (const key of new Set(foundKeys)) {
-    if (!activeMisconceptionKeys.has(key)) {
-      const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const regex = new RegExp(`\\b(${escapedKey})\\b`, "gi");
-      filtered = filtered.replace(regex, "[HISTORICAL] $1");
-    }
-  }
-  return filtered;
+  // Label the briefing as historical context so the AI doesn't treat
+  // it as evidence of currently active misconceptions.
+  // The authoritative list of active misconceptions comes from SQLite
+  // and is passed separately via activeMisconceptions parameter.
+  return `[HISTORICAL CONTEXT - This briefing may contain mastered misconceptions. Do not treat as evidence of current active misconceptions. Use activeMisconceptions parameter for authoritative targets.]\n${rawBriefing}`;
 }
 
 export interface RememberPayload {

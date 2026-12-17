@@ -15,6 +15,7 @@ describe.skipIf(!hasGeminiKey)("live Gemini Developer API (v1beta) smoke test", 
         language: "en",
         studentBriefing: "",
         batchContext: "Adding fractions with unlike denominators.",
+        activeMisconceptions: [],
         targetMisconception: null,
       });
 
