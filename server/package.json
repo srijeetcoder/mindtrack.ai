@@ -10,7 +10,8 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --exclude **/*.live.test.ts",
+    "test:live": "vitest run src/services/memory.live.test.ts --reporter=verbose",
     "prisma:validate": "prisma validate",
     "prisma:generate": "prisma generate"
   },

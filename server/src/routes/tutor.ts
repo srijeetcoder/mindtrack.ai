@@ -1,11 +1,26 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, requireRole } from "../middleware/auth.js";
-import { TutorError, getNextQuestion, submitAttempt } from "../services/tutor.js";
+import {
+  TutorError,
+  getNextQuestion,
+  getStudentDashboard,
+  submitAttempt,
+} from "../services/tutor.js";
 
 const router = Router();
 
 router.use(requireAuth, requireRole("STUDENT"));
+
+router.get("/dashboard", async (req, res) => {
+  try {
+    const result = await getStudentDashboard(req.user!.id);
+    res.json(result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to load dashboard";
+    res.status(400).json({ error: message });
+  }
+});
 
 const nextQuestionQuerySchema = z.object({
   topic: z.string().trim().min(1).max(100).default("Fractions"),

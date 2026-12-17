@@ -11,6 +11,85 @@ export class TutorError extends Error {
   }
 }
 
+export interface StudentDashboardResult {
+  stats: {
+    totalAttempts: number;
+    activeMisconceptions: number;
+    reinforcingMisconceptions: number;
+    masteredMisconceptions: number;
+  };
+  misconceptions: Array<{
+    id: string;
+    topic: string;
+    misconceptionKey: string;
+    description: string;
+    status: string;
+    correctTargetedStreak: number;
+    lastSeenAt: string;
+    masteredAt: string | null;
+  }>;
+  attempts: Array<{
+    id: string;
+    topic: string;
+    questionText: string;
+    studentAnswer: string;
+    studentReasoning: string;
+    isCorrect: boolean;
+    reasoningValid: boolean;
+    aiFeedback: string;
+    isTargeted: boolean;
+    createdAt: string;
+  }>;
+}
+
+export async function getStudentDashboard(
+  studentId: string
+): Promise<StudentDashboardResult> {
+  const [misconceptions, attempts, totalAttempts] = await Promise.all([
+    prisma.misconceptionRecord.findMany({
+      where: { studentId },
+      orderBy: { lastSeenAt: "desc" },
+    }),
+    prisma.attempt.findMany({
+      where: { studentId },
+      orderBy: { createdAt: "desc" },
+      take: 25,
+    }),
+    prisma.attempt.count({ where: { studentId } }),
+  ]);
+
+  return {
+    stats: {
+      totalAttempts,
+      activeMisconceptions: misconceptions.filter((m) => m.status === "ACTIVE").length,
+      reinforcingMisconceptions: misconceptions.filter((m) => m.status === "REINFORCING").length,
+      masteredMisconceptions: misconceptions.filter((m) => m.status === "MASTERED").length,
+    },
+    misconceptions: misconceptions.map((m) => ({
+      id: m.id,
+      topic: m.topic,
+      misconceptionKey: m.misconceptionKey,
+      description: m.description,
+      status: m.status,
+      correctTargetedStreak: m.correctTargetedStreak,
+      lastSeenAt: m.lastSeenAt.toISOString(),
+      masteredAt: m.masteredAt ? m.masteredAt.toISOString() : null,
+    })),
+    attempts: attempts.map((a) => ({
+      id: a.id,
+      topic: a.topic,
+      questionText: a.questionText,
+      studentAnswer: a.studentAnswer,
+      studentReasoning: a.studentReasoning,
+      isCorrect: a.isCorrect,
+      reasoningValid: a.reasoningValid,
+      aiFeedback: a.aiFeedback,
+      isTargeted: a.isTargeted,
+      createdAt: a.createdAt.toISOString(),
+    })),
+  };
+}
+
 export interface NextQuestionResult {
   questionId: string;
   questionText: string;
