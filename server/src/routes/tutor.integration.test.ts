@@ -38,7 +38,6 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
   const spaceSpy = vi.fn();
 
   beforeAll(async () => {
-    process.env.DATABASE_URL ??= "file:./dev.db";
     const passwordHash = await hashPassword("Password123!");
 
     const teacherOwner = await prisma.user.create({

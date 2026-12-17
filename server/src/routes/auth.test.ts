@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import express from "express";
 import request from "supertest";
 import jwt from "jsonwebtoken";
@@ -18,10 +18,6 @@ describe("Auth & RBAC foundation", () => {
   const studentEmail = `student_${uniqueSuffix}@mindtrack.test`;
   const teacherEmail = `teacher_${uniqueSuffix}@mindtrack.test`;
   const deletingEmail = `deleting_${uniqueSuffix}@mindtrack.test`;
-
-  beforeAll(async () => {
-    process.env.DATABASE_URL ??= "file:./dev.db";
-  });
 
   afterAll(async () => {
     await prisma.user.deleteMany({
