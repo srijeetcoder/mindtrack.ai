@@ -6,9 +6,72 @@ const MAX_REGENERATION_ATTEMPTS = 3;
 const RECENT_QUESTION_LOOKBACK = 5;
 const MAX_CORRECTION_RETRIES = 3;
 
+// Exponential backoff schedule: 30s, 2min, 10min
+const RETRY_DELAYS_MS = [30_000, 120_000, 600_000];
+const LOCK_TTL_MS = 60_000; // Lock expires after 60 seconds
+
+/**
+ * Deterministic correctionId for the same mastery event.
+ * Uses misconceptionRecordId + a hash of the correction text to ensure same event always generates same ID.
+ */
+function generateCorrectionId(misconceptionRecordId: string, correctionText: string): string {
+  // Simple hash of correction text to make ID deterministic for same event
+  let hash = 0;
+  for (let i = 0; i < correctionText.length; i++) {
+    hash = ((hash << 5) - hash) + correctionText.charCodeAt(i);
+    hash |= 0;
+  }
+  return `corr_${misconceptionRecordId}_${Math.abs(hash)}`;
+}
+
+/**
+ * Calculates the next retry delay based on attempt count (exponential backoff).
+ * Returns delay in milliseconds.
+ */
+function calculateNextRetryDelay(attemptCount: number): number {
+  if (attemptCount < RETRY_DELAYS_MS.length) {
+    return RETRY_DELAYS_MS[attemptCount];
+  }
+  return RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1];
+}
+
+/**
+ * Attempts to acquire a distributed lock on a correction job.
+ * Returns true if lock acquired, false if already locked by another worker.
+ */
+async function acquireJobLock(jobId: string): Promise<boolean> {
+  const now = new Date();
+  const lockExpiresAt = new Date(now.getTime() + LOCK_TTL_MS);
+
+  const result = await prisma.correctionJob.updateMany({
+    where: {
+      id: jobId,
+      OR: [
+        { lockExpiresAt: null },
+        { lockExpiresAt: { lt: now } },
+      ],
+    },
+    data: {
+      lockExpiresAt,
+    },
+  });
+
+  return result.count > 0;
+}
+
+/**
+ * Releases the lock on a correction job.
+ */
+async function releaseJobLock(jobId: string): Promise<void> {
+  await prisma.correctionJob.update({
+    where: { id: jobId },
+    data: { lockExpiresAt: null },
+  });
+}
+
 /**
  * Creates a correction job for a misconception that has been mastered.
- * Returns the correction job with its stable correctionId.
+ * Uses deterministic correctionId for idempotency.
  */
 async function createCorrectionJob(
   studentId: string,
@@ -17,6 +80,9 @@ async function createCorrectionJob(
   geniffySourceId: string | null,
   geniffyMemoryId: number | null
 ): Promise<void> {
+  const now = new Date();
+  const nextRetryAt = new Date(now.getTime() + RETRY_DELAYS_MS[0]); // First retry at 30s
+
   await prisma.correctionJob.create({
     data: {
       misconceptionRecordId,
@@ -25,6 +91,7 @@ async function createCorrectionJob(
       attemptCount: 0,
       geniffySourceId,
       geniffyMemoryId,
+      nextRetryAt,
     },
   });
 }

@@ -154,8 +154,11 @@ model CorrectionJob {
   errorMessage        String?             // Error details if FAILED
   attemptCount        Int                 @default(0)
   lastAttemptAt       DateTime?
+  nextRetryAt         DateTime?           // When the next retry is due (for exponential backoff)
+  lockExpiresAt       DateTime?           // Distributed lock expiration (prevents concurrent processing)
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
 
   @@index([misconceptionRecordId, status])
+  @@index([status, nextRetryAt])
 }

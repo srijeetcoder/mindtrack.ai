@@ -46,13 +46,19 @@ describe.skipIf(!hasLiveKey)("live Geniffy integration (disposable student space
         expect(corrected.geniffySourceId).toBeTruthy();
 
         // 4. Verify the correction appears in briefing/inspection
-        const afterBriefing = await recall(disposableStudentId, "Fractions", "briefing");
+        // Geniffy may need some time to propagate the correction, so retry a few times
+        let afterBriefing = "";
+        for (let i = 0; i < 10; i++) {
+          afterBriefing = await recall(disposableStudentId, "Fractions", "briefing");
+          if (afterBriefing.toLowerCase().includes("common denominator")) break;
+          await new Promise(r => setTimeout(r, 3000));
+        }
         expect(afterBriefing.toLowerCase()).toContain("common denominator");
       } finally {
         // 5. Always erase the disposable test space
         await forget(disposableStudentId);
       }
     },
-    60_000
+    120_000
   );
 });
