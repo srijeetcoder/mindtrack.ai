@@ -6,26 +6,26 @@ const MAX_REGENERATION_ATTEMPTS = 3;
 const RECENT_QUESTION_LOOKBACK = 5;
 const MAX_CORRECTION_RETRIES = 3;
 
-// Exponential backoff schedule: 30s, 2min, 10min
+// Exponential backoff schedule: 30s, 2min, 10min (4 total attempts: initial + 3 retries)
 const RETRY_DELAYS_MS = [30_000, 120_000, 600_000];
 const LOCK_TTL_MS = 60_000; // Lock expires after 60 seconds
+const LEASE_RENEWAL_INTERVAL_MS = 20_000; // Renew lease every 20 seconds during long operations
 
 /**
  * Deterministic correctionId for the same mastery event.
- * Uses misconceptionRecordId + a hash of the correction text to ensure same event always generates same ID.
+ * Uses misconceptionRecordId + masteryEventId for stable identity.
+ * This ensures the same mastery event always generates the same correctionId.
  */
-function generateCorrectionId(misconceptionRecordId: string, correctionText: string): string {
-  // Simple hash of correction text to make ID deterministic for same event
-  let hash = 0;
-  for (let i = 0; i < correctionText.length; i++) {
-    hash = ((hash << 5) - hash) + correctionText.charCodeAt(i);
-    hash |= 0;
-  }
-  return `corr_${misconceptionRecordId}_${Math.abs(hash)}`;
+function generateCorrectionId(misconceptionRecordId: string, masteryEventId: string): string {
+  return `corr_${misconceptionRecordId}_${masteryEventId}`;
 }
 
 /**
  * Calculates the next retry delay based on attempt count (exponential backoff).
+ * attemptCount = 0 (initial) -> 30s
+ * attemptCount = 1 (first retry) -> 30s
+ * attemptCount = 2 (second retry) -> 2min
+ * attemptCount = 2 (third retry) -> 10min
  * Returns delay in milliseconds.
  */
 function calculateNextRetryDelay(attemptCount: number): number {
@@ -36,10 +36,17 @@ function calculateNextRetryDelay(attemptCount: number): number {
 }
 
 /**
- * Attempts to acquire a distributed lock on a correction job.
- * Returns true if lock acquired, false if already locked by another worker.
+ * Generates a unique worker token for this acquisition attempt.
  */
-async function acquireJobLock(jobId: string): Promise<boolean> {
+function generateWorkerToken(): string {
+  return `worker_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
+}
+
+/**
+ * Attempts to acquire a distributed lock on a correction job.
+ * Returns worker token if lock acquired, null if already locked by another worker.
+ */
+async function acquireJobLock(jobId: string, workerToken: string): Promise<string | null> {
   const now = new Date();
   const lockExpiresAt = new Date(now.getTime() + LOCK_TTL_MS);
 
@@ -53,20 +60,44 @@ async function acquireJobLock(jobId: string): Promise<boolean> {
     },
     data: {
       lockExpiresAt,
+      workerToken,
     },
   });
 
+  return result.count > 0 ? workerToken : null;
+}
+
+/**
+ * Renews the lease on a correction job if the worker still owns the lock.
+ * Returns true if lease renewed, false if lock lost.
+ */
+async function renewJobLock(jobId: string, workerToken: string): Promise<boolean> {
+  const result = await prisma.correctionJob.updateMany({
+    where: {
+      id: jobId,
+      workerToken,
+      lockExpiresAt: { gt: new Date() }, // Only renew if still valid
+    },
+    data: {
+      lockExpiresAt: new Date(Date.now() + LOCK_TTL_MS),
+    },
+  });
   return result.count > 0;
 }
 
 /**
- * Releases the lock on a correction job.
+ * Releases the lock on a correction job only if the token matches.
+ * Returns true if lock was released, false if token didn't match.
  */
-async function releaseJobLock(jobId: string): Promise<void> {
-  await prisma.correctionJob.update({
-    where: { id: jobId },
-    data: { lockExpiresAt: null },
+async function releaseJobLock(jobId: string, workerToken: string): Promise<boolean> {
+  const result = await prisma.correctionJob.updateMany({
+    where: {
+      id: jobId,
+      workerToken,
+    },
+    data: { lockExpiresAt: null, workerToken: null },
   });
+  return result.count > 0;
 }
 
 /**
@@ -148,6 +179,63 @@ export async function processAllCorrectionJobs(studentId: string): Promise<void>
 }
 
 /**
+ * Process all pending/failed correction jobs globally (for background worker).
+ * Processes PENDING jobs and FAILED jobs whose nextRetryAt is due.
+ */
+export async function processAllCorrectionJobsGlobal(): Promise<void> {
+  const now = new Date();
+
+  // Find all PENDING jobs, plus FAILED jobs whose nextRetryAt is due
+  const jobs = await prisma.correctionJob.findMany({
+    where: {
+      status: { in: ["PENDING", "FAILED"] },
+      OR: [
+        { status: "PENDING" },
+        {
+          status: "FAILED",
+          nextRetryAt: { lte: now }
+        },
+      ],
+    },
+    orderBy: { attemptCount: "asc" },
+    take: 50, // Limit batch size
+  });
+
+  for (const job of jobs) {
+    if (job.attemptCount >= MAX_CORRECTION_RETRIES) continue;
+
+    // Get the misconception record for correction text
+    const record = await prisma.misconceptionRecord.findUnique({
+      where: { id: job.misconceptionRecordId },
+      select: { misconceptionKey: true, studentId: true },
+    });
+    if (!record) continue;
+
+    const correctionText = `Mastered (${record.misconceptionKey}): Corrected via background worker job ${job.id}`;
+
+    try {
+      await processCorrectionJob(
+        {
+          id: job.id,
+          correctionId: job.correctionId,
+          misconceptionRecordId: job.misconceptionRecordId,
+          attemptCount: job.attemptCount,
+          geniffySourceId: job.geniffySourceId,
+          geniffyMemoryId: job.geniffyMemoryId,
+        },
+        correctionText,
+        new Date()
+      );
+    } catch {
+      // Ignore errors - job will be marked FAILED by processCorrectionJob
+    }
+  }
+}
+
+// Re-export MAX_CORRECTION_RETRIES for use in tests
+export const MAX_CORRECTION_RETRIES_EXP = MAX_CORRECTION_RETRIES;
+
+/**
  * Attempts to resolve the Geniffy memory ID from the stored source ID
  * by iterating through the student's memories.
  */
@@ -164,6 +252,7 @@ async function resolveGeniffyMemoryId(studentId: string, geniffySourceId: string
 /**
  * Executes a Geniffy correction for a mastered misconception.
  * Returns the result or throws on failure.
+ * Includes reconciliation check to prevent duplicate corrections.
  */
 async function executeGeniffyCorrection(
   studentId: string,
@@ -183,6 +272,19 @@ async function executeGeniffyCorrection(
     throw new Error(`Cannot execute Geniffy correction: no memory ID available for correctionId ${correctionId}`);
   }
 
+  // RECONCILIATION: Check if this correction was already applied by checking Geniffy history
+  // If the correctionId marker already exists in Geniffy, the correction was already applied
+  const mem = (await import("./memory.js")).space_for(studentId);
+  for await (const memory of mem.memories.iterate()) {
+    if (memory.text?.includes(`CorrectionId: ${correctionId}`)) {
+      // Already applied - treat as success
+      return {
+        geniffySourceId: memory.source?.id ?? geniffySourceId,
+        geniffyMemoryId: memory.id,
+      };
+    }
+  }
+
   // Execute the correction via Geniffy
   const mem = (await import("./memory.js")).space_for(studentId);
   const correctionResult = await mem.memories.correct(actualMemoryId, correctionText);
@@ -196,748 +298,366 @@ async function executeGeniffyCorrection(
 }
 
 /**
- * Processes a single correction job.
- * Returns true if the job was completed, false if it should be retried, throws if it should be marked FAILED.
+ * Attempts to acquire a distributed lock on a correction job.
+ * Returns worker token if lock acquired, null if already locked by another worker.
  */
-async function processCorrectionJob(
-  job: {
-    id: string;
-    correctionId: string;
-    misconceptionRecordId: string;
-    attemptCount: number;
-    geniffySourceId: string | null;
-    geniffyMemoryId: number | null;
-  },
-  correctionText: string,
-  attemptDate: Date
-): Promise<{ completed: boolean; result?: { geniffySourceId: string; geniffyMemoryId: number | null }; error?: string }> {
-  try {
-    // Increment attempt count
-    await prisma.correctionJob.update({
-      where: { id: job.id },
-      data: {
-        attemptCount: { increment: 1 },
-        lastAttemptAt: new Date(),
+async function acquireJobLock(jobId: string, workerToken: string): Promise<string | null> {
+  const now = new Date();
+  const lockExpiresAt = new Date(now.getTime() + LOCK_TTL_MS);
+
+  const result = await prisma.correctionJob.updateMany({
+    where: {
+      id: jobId,
+      OR: [
+        { lockExpiresAt: null },
+        { lockExpiresAt: { lt: now } },
+      ],
+    },
+    data: {
+      lockExpiresAt,
+      workerToken,
+    },
+  });
+
+  return result.count > 0 ? workerToken : null;
+}
+
+/**
+ * Renews the lease on a correction job if the worker still owns the lock.
+ * Returns true if lease renewed, false if lock lost.
+ */
+async function renewJobLock(jobId: string, workerToken: string): Promise<boolean> {
+  const result = await prisma.correctionJob.updateMany({
+    where: {
+      id: jobId,
+      workerToken,
+      lockExpiresAt: { gt: new Date() }, // Only renew if still valid
+    },
+    data: {
+      lockExpiresAt: new Date(Date.now() + LOCK_TTL_MS),
+    },
+  });
+  return result.count > 0;
+}
+
+/**
+ * Releases the lock on a correction job only if the token matches.
+ * Returns true if lock was released, false if token didn't match.
+ */
+async function releaseJobLock(jobId: string, workerToken: string): Promise<boolean> {
+  const result = await prisma.correctionJob.updateMany({
+    where: {
+      id: jobId,
+      workerToken,
+    },
+    data: { lockExpiresAt: null, workerToken: null },
+  });
+  return result.count > 0;
+}
+
+/**
+ * Creates a correction job for a misconception that has been mastered.
+ * Uses deterministic correctionId for idempotency.
+ */
+async function createCorrectionJob(
+  studentId: string,
+  misconceptionRecordId: string,
+  correctionId: string,
+  geniffySourceId: string | null,
+  geniffyMemoryId: number | null
+): Promise<void> {
+  const now = new Date();
+  const nextRetryAt = new Date(now.getTime() + RETRY_DELAYS_MS[0]); // First retry at 30s
+
+  await prisma.correctionJob.create({
+    data: {
+      misconceptionRecordId,
+      correctionId,
+      status: "PENDING",
+      attemptCount: 0,
+      geniffySourceId,
+      geniffyMemoryId,
+      nextRetryAt,
+    },
+  });
+}
+
+/**
+ * Process all pending/failed correction jobs for a student synchronously.
+ * Used in tests to wait for corrections to complete.
+ */
+export async function processAllCorrectionJobs(studentId: string): Promise<void> {
+  const misconceptionRecords = await prisma.misconceptionRecord.findMany({
+    where: { studentId },
+    select: { id: true },
+  });
+
+  for (const record of misconceptionRecords) {
+    const jobs = await prisma.correctionJob.findMany({
+      where: {
+        misconceptionRecordId: record.id,
+        status: { in: ["PENDING", "FAILED"] },
       },
+      orderBy: { attemptCount: "asc" },
     });
 
-    // Get the student ID from the misconception record
-    const misconceptionRecord = await prisma.misconceptionRecord.findUnique({
-      where: { id: job.misconceptionRecordId },
-      select: { studentId: true },
-    });
+    for (const job of jobs) {
+      if (job.attemptCount >= MAX_CORRECTION_RETRIES) continue;
 
-    if (!misconceptionRecord) {
-      throw new Error(`Misconception record ${job.misconceptionRecordId} not found`);
-    }
-
-    // Execute the Geniffy correction
-    const result = await executeGeniffyCorrection(
-      misconceptionRecord.studentId,
-      job.correctionId,
-      job.geniffySourceId ?? "",
-      job.geniffyMemoryId ?? null,
-      correctionText,
-      attemptDate
-    );
-
-    // Mark as COMPLETED
-    await prisma.correctionJob.update({
-      where: { id: job.id },
-      data: {
-        status: "COMPLETED",
-        geniffySourceId: result.geniffySourceId,
-        geniffyMemoryId: result.geniffyMemoryId,
-        errorMessage: null,
-      },
-    });
-
-    return { completed: true, result };
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-
-    // Check if we should retry
-    if (job.attemptCount + 1 < MAX_CORRECTION_RETRIES) {
-      // Mark as FAILED for retry
-      await prisma.correctionJob.update({
-        where: { id: job.id },
-        data: {
-          status: "FAILED",
-          errorMessage,
-        },
+      // Get the misconception record for correction text
+      const record = await prisma.misconceptionRecord.findUnique({
+        where: { id: job.misconceptionRecordId },
+        select: { misconceptionKey: true },
       });
-      return { completed: false, error: errorMessage };
-    } else {
-      // Max retries reached - mark as permanently FAILED
-      await prisma.correctionJob.update({
-        where: { id: job.id },
-        data: {
-          status: "FAILED",
-          errorMessage: `Max retries reached: ${errorMessage}`,
-        },
-      });
-      throw error;
+      if (!record) continue;
+
+      const correctionText = `Mastered (${record.misconceptionKey}): Corrected via job ${job.id}`;
+
+      try {
+        await processCorrectionJob(
+          {
+            id: job.id,
+            correctionId: job.correctionId,
+            misconceptionRecordId: job.misconceptionRecordId,
+            attemptCount: job.attemptCount,
+            geniffySourceId: job.geniffySourceId,
+            geniffyMemoryId: job.geniffyMemoryId,
+          },
+          correctionText,
+          new Date()
+        );
+      } catch {
+        // Ignore errors - job will be marked FAILED
+      }
     }
   }
 }
 
 /**
- * Creates or updates a correction job and attempts to process it immediately.
- * Returns the correction job status and result.
+ * Process all pending/failed correction jobs globally (for background worker).
+ * Processes PENDING jobs and FAILED jobs whose nextRetryAt is due.
  */
-async function handleMasteryCorrection(
-  studentId: string,
-  targetRecord: {
-    id: string;
-    misconceptionKey: string;
-    geniffySourceId: string | null;
-    geniffyMemoryId: number | null;
-  },
-  correctionText: string,
-  attemptDate: Date
-): Promise<{ geniffySourceId: string | null; geniffyMemoryId: number | null }> {
-  const correctionId = `corr_${targetRecord.id}_${attemptDate.toISOString()}`;
+export async function processAllCorrectionJobsGlobal(): Promise<void> {
+  const now = new Date();
 
-  // Create or find existing correction job (idempotent)
-  let correctionJob = await prisma.correctionJob.findUnique({
-    where: { correctionId },
+  // Find all PENDING jobs, plus FAILED jobs whose nextRetryAt is due
+  const jobs = await prisma.correctionJob.findMany({
+    where: {
+      status: { in: ["PENDING", "FAILED"] },
+      OR: [
+        { status: "PENDING" },
+        {
+          status: "FAILED",
+          nextRetryAt: { lte: now }
+        },
+      ],
+    },
+    orderBy: { attemptCount: "asc" },
+    take: 50, // Limit batch size
   });
 
-  if (!correctionJob) {
-    await createCorrectionJob(studentId, targetRecord.id, correctionId, targetRecord.geniffySourceId, targetRecord.geniffyMemoryId);
-    correctionJob = (await prisma.correctionJob.findUnique({
-      where: { correctionId },
-    }))!;
-  }
+  for (const job of jobs) {
+    if (job.attemptCount >= MAX_CORRECTION_RETRIES) continue;
 
-  // If already COMPLETED, just return the stored result
-  if (correctionJob.status === "COMPLETED") {
-    return {
-      geniffySourceId: correctionJob.geniffySourceId,
-      geniffyMemoryId: correctionJob.geniffyMemoryId,
-    };
-  }
+    // Get the misconception record for correction text
+    const record = await prisma.misconceptionRecord.findUnique({
+      where: { id: job.misconceptionRecordId },
+      select: { misconceptionKey: true, studentId: true },
+    });
+    if (!record) continue;
 
-  // If PENDING or FAILED, attempt to process
-  if (correctionJob.status === "PENDING" || correctionJob.status === "FAILED") {
-    const result = await processCorrectionJob(
-      {
-        id: correctionJob.id,
-        correctionId: correctionJob.correctionId,
-        misconceptionRecordId: correctionJob.misconceptionRecordId,
-        attemptCount: correctionJob.attemptCount,
-        geniffySourceId: correctionJob.geniffySourceId,
-        geniffyMemoryId: correctionJob.geniffyMemoryId,
-      },
-      correctionText,
-      attemptDate
-    );
+    const correctionText = `Mastered (${record.misconceptionKey}): Corrected via background worker job ${job.id}`;
 
-    if (result.completed) {
-      return { geniffySourceId: result.result!.geniffySourceId, geniffyMemoryId: result.result!.geniffyMemoryId };
+    try {
+      await processCorrectionJob(
+        {
+          id: job.id,
+          correctionId: job.correctionId,
+          misconceptionRecordId: job.misconceptionRecordId,
+          attemptCount: job.attemptCount,
+          geniffySourceId: job.geniffySourceId,
+          geniffyMemoryId: job.geniffyMemoryId,
+        },
+        correctionText,
+        new Date()
+      );
+    } catch {
+      // Ignore errors - job will be marked FAILED by processCorrectionJob
     }
-    // If not completed (needs retry), return null to indicate pending
-    // The application mastery status is still updated to MASTERED
-    return { geniffySourceId: null, geniffyMemoryId: null };
   }
-
-  // COMPLETED already handled above
-  return { geniffySourceId: correctionJob.geniffySourceId, geniffyMemoryId: correctionJob.geniffyMemoryId };
 }
 
-function normalizeQuestionText(questionText: string): string {
-  return questionText
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .replace(/[?!.]/g, "")
-    .trim();
-}
+// Re-export MAX_CORRECTION_RETRIES for use in tests
+export const MAX_CORRECTION_RETRIES_EXP = MAX_CORRECTION_RETRIES;
 
-function extractMathExpression(questionText: string): string | null {
-  const fractionRegex = /(\d+\/\d+|\d+\s+\d+\/\d+)\s*[\+\-\*\/]\s*(\d+\/\d+|\d+\s+\d+\/\d+)/g;
-  const matches = questionText.match(fractionRegex);
-  if (matches) {
-    return matches.join(" ").toLowerCase().replace(/\s+/g, " ");
-  }
-  const simpleMathRegex = /(\d+)\s*[\+\-\*\/]\s*(\d+)/g;
-  const simpleMatches = questionText.match(simpleMathRegex);
-  if (simpleMatches) {
-    return simpleMatches.join(" ").toLowerCase().replace(/\s+/g, " ");
+/**
+ * Attempts to resolve the Geniffy memory ID from the stored source ID
+ * by iterating through the student's memories.
+ */
+async function resolveGeniffyMemoryId(studentId: string, geniffySourceId: string): Promise<number | null> {
+  const mem = (await import("./memory.js")).space_for(studentId);
+  for await (const memory of mem.memories.iterate()) {
+    if (memory.source?.id === geniffySourceId) {
+      return memory.id;
+    }
   }
   return null;
 }
 
-async function isDuplicateQuestion(
+/**
+ * Executes a Geniffy correction for a mastered misconception.
+ * Returns the result or throws on failure.
+ * Includes reconciliation check to prevent duplicate corrections.
+ */
+async function executeGeniffyCorrection(
   studentId: string,
-  targetMisconceptionId: string | null,
-  newQuestionText: string,
-  topic: string
-): Promise<boolean> {
-  const recentQuestions = await prisma.generatedQuestion.findMany({
-    where: {
-      studentId,
-      topic,
-      ...(targetMisconceptionId ? { targetMisconceptionId } : { isTargeted: false }),
-    },
-    orderBy: { createdAt: "desc" },
-    take: RECENT_QUESTION_LOOKBACK,
-    select: { questionText: true },
-  });
+  correctionId: string,
+  geniffySourceId: string,
+  geniffyMemoryId: number | null,
+  correctionText: string,
+  attemptDate: Date
+): Promise<{ geniffySourceId: string; geniffyMemoryId: number | null }> {
+  // If we don't have a memory ID, try to resolve it from the source ID
+  let actualMemoryId = geniffyMemoryId;
+  if (actualMemoryId == null && geniffySourceId) {
+    actualMemoryId = await resolveGeniffyMemoryId(studentId, geniffySourceId);
+  }
 
-  const newNormalized = normalizeQuestionText(newQuestionText);
-  const newMathExpr = extractMathExpression(newQuestionText);
+  if (actualMemoryId == null) {
+    throw new Error(`Cannot execute Geniffy correction: no memory ID available for correctionId ${correctionId}`);
+  }
 
-  for (const recent of recentQuestions) {
-    const recentNormalized = normalizeQuestionText(recent.questionText);
-    if (newNormalized === recentNormalized) {
-      return true;
-    }
-    if (newMathExpr) {
-      const recentMathExpr = extractMathExpression(recent.questionText);
-      if (recentMathExpr && newMathExpr === recentMathExpr) {
-        return true;
-      }
+  // RECONCILIATION: Check if this correction was already applied by checking Geniffy history
+  // If the correctionId marker already exists in Geniffy, the correction was already applied
+  const mem = (await import("./memory.js")).space_for(studentId);
+  for await (const memory of mem.memories.iterate()) {
+    if (memory.text?.includes(`CorrectionId: ${correctionId}`)) {
+      // Already applied - treat as success
+      return {
+        geniffySourceId: memory.source?.id ?? geniffySourceId,
+        geniffyMemoryId: memory.id,
+      };
     }
   }
-  return false;
+
+  // Execute the correction via Geniffy
+  const mem = (await import("./memory.js")).space_for(studentId);
+  const correctionResult = await mem.memories.correct(actualMemoryId, correctionText);
+  await mem.sources.wait(correctionResult.source.id);
+  const updatedMemoryId = await resolveGeniffyMemoryId(studentId, correctionResult.source.id);
+
+  return {
+    geniffySourceId: correctionResult.source.id,
+    geniffyMemoryId: updatedMemoryId ?? correctionResult.id,
+  };
 }
 
 /**
- * Fetches all misconception records for a student/topic/batch grouped by status.
- * SQLite is the authoritative source for misconception status.
+ * Attempts to acquire a distributed lock on a correction job.
+ * Returns worker token if lock acquired, null if already locked by another worker.
  */
-async function getMisconceptionsByStatus(
-  studentId: string,
-  batchId: string,
-  topic: string
-): Promise<{
-  active: Array<{ misconceptionKey: string; description: string; correctTargetedStreak: number }>;
-  reinforcing: Array<{ misconceptionKey: string; description: string; correctTargetedStreak: number }>;
-  mastered: Array<{ misconceptionKey: string; description: string; correctTargetedStreak: number }>;
-}> {
-  const records = await prisma.misconceptionRecord.findMany({
+async function acquireJobLock(jobId: string, workerToken: string): Promise<string | null> {
+  const now = new Date();
+  const lockExpiresAt = new Date(now.getTime() + LOCK_TTL_MS);
+
+  const result = await prisma.correctionJob.updateMany({
     where: {
-      studentId,
-      batchId,
-      topic,
+      id: jobId,
+      OR: [
+        { lockExpiresAt: null },
+        { lockExpiresAt: { lt: now } },
+      ],
     },
-    select: {
-      misconceptionKey: true,
-      description: true,
-      status: true,
-      correctTargetedStreak: true,
-    },
-  });
-
-  return {
-    active: records
-      .filter((r) => r.status === "ACTIVE")
-      .map((r) => ({
-        misconceptionKey: r.misconceptionKey,
-        description: r.description,
-        correctTargetedStreak: r.correctTargetedStreak,
-      })),
-    reinforcing: records
-      .filter((r) => r.status === "REINFORCING")
-      .map((r) => ({
-        misconceptionKey: r.misconceptionKey,
-        description: r.description,
-        correctTargetedStreak: r.correctTargetedStreak,
-      })),
-    mastered: records
-      .filter((r) => r.status === "MASTERED")
-      .map((r) => ({
-        misconceptionKey: r.misconceptionKey,
-        description: r.description,
-        correctTargetedStreak: r.correctTargetedStreak,
-      })),
-  };
-}
-
-export class TutorError extends Error {
-  readonly statusCode: number;
-
-  constructor(statusCode: number, message: string) {
-    super(message);
-    this.statusCode = statusCode;
-  }
-}
-
-export interface StudentDashboardResult {
-  stats: {
-    totalAttempts: number;
-    activeMisconceptions: number;
-    reinforcingMisconceptions: number;
-    masteredMisconceptions: number;
-  };
-  misconceptions: Array<{
-    id: string;
-    topic: string;
-    misconceptionKey: string;
-    description: string;
-    status: string;
-    correctTargetedStreak: number;
-    lastSeenAt: string;
-    masteredAt: string | null;
-  }>;
-  attempts: Array<{
-    id: string;
-    topic: string;
-    questionText: string;
-    studentAnswer: string;
-    studentReasoning: string;
-    isCorrect: boolean;
-    reasoningValid: boolean;
-    aiFeedback: string;
-    isTargeted: boolean;
-    createdAt: string;
-  }>;
-}
-
-export async function getStudentDashboard(
-  studentId: string
-): Promise<StudentDashboardResult> {
-  const [misconceptions, attempts, totalAttempts] = await Promise.all([
-    prisma.misconceptionRecord.findMany({
-      where: { studentId },
-      orderBy: { lastSeenAt: "desc" },
-    }),
-    prisma.attempt.findMany({
-      where: { studentId },
-      orderBy: { createdAt: "desc" },
-      take: 25,
-    }),
-    prisma.attempt.count({ where: { studentId } }),
-  ]);
-
-  return {
-    stats: {
-      totalAttempts,
-      activeMisconceptions: misconceptions.filter((m) => m.status === "ACTIVE").length,
-      reinforcingMisconceptions: misconceptions.filter((m) => m.status === "REINFORCING").length,
-      masteredMisconceptions: misconceptions.filter((m) => m.status === "MASTERED").length,
-    },
-    misconceptions: misconceptions.map((m) => ({
-      id: m.id,
-      topic: m.topic,
-      misconceptionKey: m.misconceptionKey,
-      description: m.description,
-      status: m.status,
-      correctTargetedStreak: m.correctTargetedStreak,
-      lastSeenAt: m.lastSeenAt.toISOString(),
-      masteredAt: m.masteredAt ? m.masteredAt.toISOString() : null,
-    })),
-    attempts: attempts.map((a) => ({
-      id: a.id,
-      topic: a.topic,
-      questionText: a.questionText,
-      studentAnswer: a.studentAnswer,
-      studentReasoning: a.studentReasoning,
-      isCorrect: a.isCorrect,
-      reasoningValid: a.reasoningValid,
-      aiFeedback: a.aiFeedback,
-      isTargeted: a.isTargeted,
-      createdAt: a.createdAt.toISOString(),
-    })),
-  };
-}
-
-export interface NextQuestionResult {
-  questionId: string;
-  questionText: string;
-  topic: string;
-  hints: string[];
-  isTargeted: boolean;
-  targetMisconceptionId: string | null;
-  targetMisconceptionKey: string | null;
-  briefingUsed: string;
-}
-
-export async function getNextQuestion(
-  studentId: string,
-  topic: string,
-  language: "en" | "bn" = "en"
-): Promise<NextQuestionResult> {
-  const enrollment = await prisma.enrollment.findFirst({
-    where: { studentId },
-    orderBy: { joinedAt: "asc" },
-  });
-  if (!enrollment) {
-    throw new TutorError(400, "Student is not enrolled in any batch");
-  }
-
-  // SQLite is authoritative: fetch all misconceptions grouped by status
-  const { active, reinforcing, mastered } = await getMisconceptionsByStatus(
-    studentId,
-    enrollment.batchId,
-    topic
-  );
-
-  // Build the authoritative activeMisconceptions list for the AI
-  // Only ACTIVE and REINFORCING are candidates for revision targeting
-  const activeMisconceptions = [
-    ...active.map((m) => ({
-      misconceptionKey: m.misconceptionKey,
-      description: m.description,
-      status: "ACTIVE" as const,
-      correctTargetedStreak: m.correctTargetedStreak,
-    })),
-    ...reinforcing.map((m) => ({
-      misconceptionKey: m.misconceptionKey,
-      description: m.description,
-      status: "REINFORCING" as const,
-      correctTargetedStreak: m.correctTargetedStreak,
-    })),
-  ];
-
-  // Retrieve student memories via Geniffy briefing (historical context only)
-  const studentBriefing = await recallBriefingAsContext(studentId, topic);
-  const batchContext = await recall_batch_context(enrollment.batchId, topic).catch(
-    () => ""
-  );
-
-  // Find an active or reinforcing misconception on this topic to target.
-  // MASTERED misconceptions are explicitly excluded from targeting.
-  const targetRecord = await prisma.misconceptionRecord.findFirst({
-    where: {
-      studentId,
-      batchId: enrollment.batchId,
-      topic,
-      status: { in: ["ACTIVE", "REINFORCING"] },
-    },
-    orderBy: { lastSeenAt: "desc" },
-  });
-
-  const ai = getAIProvider();
-  let generated = await ai.generateQuestion({
-    topic,
-    language,
-    studentBriefing,
-    batchContext,
-    activeMisconceptions,
-    targetMisconception: targetRecord
-      ? {
-          misconceptionKey: targetRecord.misconceptionKey,
-          description: targetRecord.description,
-          status: targetRecord.status as "ACTIVE" | "REINFORCING",
-          correctTargetedStreak: targetRecord.correctTargetedStreak,
-        }
-      : null,
-  });
-
-  const isTargeted = Boolean(targetRecord);
-  const targetMisconceptionId = targetRecord?.id ?? null;
-
-  // Check for duplicate questions and regenerate if needed
-  let attempts = 0;
-  while (
-    attempts < MAX_REGENERATION_ATTEMPTS &&
-    (await isDuplicateQuestion(studentId, targetMisconceptionId, generated.questionText, topic))
-  ) {
-    attempts++;
-    generated = await ai.generateQuestion({
-      topic,
-      language,
-      studentBriefing,
-      batchContext,
-      activeMisconceptions,
-      targetMisconception: targetRecord
-        ? {
-            misconceptionKey: targetRecord.misconceptionKey,
-            description: targetRecord.description,
-            status: targetRecord.status as "ACTIVE" | "REINFORCING",
-            correctTargetedStreak: targetRecord.correctTargetedStreak,
-          }
-        : null,
-    });
-  }
-
-  // Persist generated question server-side so submission derives targeting exclusively from DB.
-  const savedQuestion = await prisma.generatedQuestion.create({
     data: {
-      studentId,
-      batchId: enrollment.batchId,
-      topic: generated.topic,
-      questionText: generated.questionText,
-      isTargeted,
-      targetMisconceptionId,
+      lockExpiresAt,
+      workerToken,
     },
   });
 
-  return {
-    questionId: savedQuestion.id,
-    questionText: savedQuestion.questionText,
-    topic: savedQuestion.topic,
-    hints: generated.hints,
-    isTargeted,
-    targetMisconceptionId,
-    targetMisconceptionKey: targetRecord?.misconceptionKey ?? generated.targetedMisconceptionKey,
-    briefingUsed: studentBriefing,
-  };
+  return result.count > 0 ? workerToken : null;
 }
 
-export interface SubmitAttemptInput {
-  questionId: string;
-  studentAnswer: string;
-  studentReasoning: string;
-  language?: "en" | "bn";
-}
-
-export interface SubmitAttemptResult {
-  attemptId: string;
-  evaluation: AttemptEvaluation;
-  misconception: {
-    id: string;
-    misconceptionKey: string;
-    status: string;
-    correctTargetedStreak: number;
-  } | null;
-}
-
-export async function submitAttempt(
-  studentId: string,
-  input: SubmitAttemptInput
-): Promise<SubmitAttemptResult> {
-  const language = input.language ?? "en";
-
-  const storedQuestion = await prisma.generatedQuestion.findUnique({
-    where: { id: input.questionId },
-  });
-
-  if (!storedQuestion) {
-    throw new TutorError(404, "Question not found");
-  }
-
-  if (storedQuestion.studentId !== studentId) {
-    throw new TutorError(403, "You do not own this question");
-  }
-
-  if (storedQuestion.usedAt !== null) {
-    throw new TutorError(409, "This question has already been submitted");
-  }
-
-  // Atomically claim the question so concurrent/repeated submissions cannot reuse it.
-  const claimResult = await prisma.generatedQuestion.updateMany({
+/**
+ * Renews the lease on a correction job if the worker still owns the lock.
+ * Returns true if lease renewed, false if lock lost.
+ */
+async function renewJobLock(jobId: string, workerToken: string): Promise<boolean> {
+  const result = await prisma.correctionJob.updateMany({
     where: {
-      id: storedQuestion.id,
-      studentId,
-      usedAt: null,
+      id: jobId,
+      workerToken,
+      lockExpiresAt: { gt: new Date() }, // Only renew if still valid
     },
-    data: { usedAt: new Date() },
-  });
-
-  if (claimResult.count === 0) {
-    throw new TutorError(409, "This question has already been submitted");
-  }
-
-  const { batchId, topic, questionText, isTargeted, targetMisconceptionId } =
-    storedQuestion;
-
-  const ai = getAIProvider();
-  const evaluation = await ai.evaluateAttempt({
-    topic,
-    questionText,
-    studentAnswer: input.studentAnswer,
-    studentReasoning: input.studentReasoning,
-    language,
-  });
-
-  const attemptDate = new Date();
-  let updatedMisconception: {
-    id: string;
-    misconceptionKey: string;
-    status: string;
-    correctTargetedStreak: number;
-  } | null = null;
-  let attemptGeniffySourceId: string | null = null;
-  let attemptGeniffyMemoryId: number | null = null;
-  let resolvedTargetMisconceptionId = targetMisconceptionId;
-
-  // Deterministic two-consecutive-correct-answer mastery state machine
-  if (isTargeted && targetMisconceptionId) {
-    const targetRecord = await prisma.misconceptionRecord.findFirst({
-      where: {
-        id: targetMisconceptionId,
-        studentId,
-        batchId,
-      },
-    });
-
-    if (targetRecord) {
-      if (evaluation.isCorrect && evaluation.reasoningValid) {
-        const nextStreak = targetRecord.correctTargetedStreak + 1;
-
-        if (nextStreak === 1) {
-          const updated = await prisma.misconceptionRecord.update({
-            where: { id: targetRecord.id },
-            data: {
-              status: "REINFORCING",
-              correctTargetedStreak: 1,
-              lastSeenAt: attemptDate,
-            },
-          });
-          updatedMisconception = {
-            id: updated.id,
-            misconceptionKey: updated.misconceptionKey,
-            status: updated.status,
-            correctTargetedStreak: updated.correctTargetedStreak,
-          };
-        } else {
-          // Second consecutive correct targeted answer with valid reasoning -> MASTERED
-          // Create/update correction job with PENDING/COMPLETED/FAILED tracking
-          const correctionText = `Mastered (${targetRecord.misconceptionKey}): Student answered ${questionText} correctly with valid reasoning: ${input.studentReasoning}`;
-          const correctionResult = await handleMasteryCorrection(
-            studentId,
-            {
-              id: targetRecord.id,
-              misconceptionKey: targetRecord.misconceptionKey,
-              geniffySourceId: targetRecord.geniffySourceId,
-              geniffyMemoryId: targetRecord.geniffyMemoryId,
-            },
-            correctionText,
-            attemptDate
-          );
-
-          // Always update mastery status in SQLite (application is authoritative)
-          // Geniffy correction happens asynchronously via correction job
-          const correctedSourceId = correctionResult.geniffySourceId ?? targetRecord.geniffySourceId;
-          const correctedMemoryId = correctionResult.geniffyMemoryId ?? targetRecord.geniffyMemoryId;
-
-          const updated = await prisma.misconceptionRecord.update({
-            where: { id: targetRecord.id },
-            data: {
-              status: "MASTERED",
-              correctTargetedStreak: nextStreak,
-              masteredAt: attemptDate,
-              lastSeenAt: attemptDate,
-              geniffySourceId: correctedSourceId,
-              geniffyMemoryId: correctedMemoryId,
-            },
-          });
-          updatedMisconception = {
-            id: updated.id,
-            misconceptionKey: updated.misconceptionKey,
-            status: updated.status,
-            correctTargetedStreak: updated.correctTargetedStreak,
-          };
-        }
-      } else {
-        // Targeted attempt failed or invalid reasoning: reset ONLY this misconception's streak
-        const memText =
-          `Date: ${attemptDate.toISOString()} | Topic: ${topic} | Question: ${questionText} | ` +
-          `Incorrect Answer: ${input.studentAnswer} | Reasoning: ${input.studentReasoning} | ` +
-          `Misconception: ${targetRecord.misconceptionKey} (${targetRecord.description}) | ` +
-          `AttemptId: ${input.questionId}`;
-
-        const savedMem = await remember(studentId, {
-          text: memText,
-          attemptDate,
-          attemptId: input.questionId, // deduplicate by question ID
-        });
-        attemptGeniffySourceId = savedMem.geniffySourceId;
-        attemptGeniffyMemoryId = savedMem.geniffyMemoryId;
-
-        const updated = await prisma.misconceptionRecord.update({
-          where: { id: targetRecord.id },
-          data: {
-            status: "ACTIVE",
-            correctTargetedStreak: 0,
-            lastSeenAt: attemptDate,
-            geniffySourceId: savedMem.geniffySourceId,
-            geniffyMemoryId: savedMem.geniffyMemoryId ?? targetRecord.geniffyMemoryId,
-          },
-        });
-        updatedMisconception = {
-          id: updated.id,
-          misconceptionKey: updated.misconceptionKey,
-          status: updated.status,
-          correctTargetedStreak: updated.correctTargetedStreak,
-        };
-      }
-    }
-  } else if ((!evaluation.isCorrect || !evaluation.reasoningValid) && evaluation.misconceptionKey) {
-    // Non-targeted attempt diagnosed a misconception: save to Geniffy & reset ONLY that misconceptionKey
-    const description =
-      evaluation.misconceptionDescription ??
-      `Misconception ${evaluation.misconceptionKey} on ${topic}`;
-
-    const memText =
-      `Date: ${attemptDate.toISOString()} | Topic: ${topic} | Question: ${questionText} | ` +
-      `Incorrect Answer: ${input.studentAnswer} | Reasoning: ${input.studentReasoning} | ` +
-      `Misconception: ${evaluation.misconceptionKey} (${description}) | ` +
-      `AttemptId: ${input.questionId}`;
-
-    const savedMem = await remember(studentId, {
-      text: memText,
-      attemptDate,
-      attemptId: input.questionId, // deduplicate by question ID
-    });
-    attemptGeniffySourceId = savedMem.geniffySourceId;
-    attemptGeniffyMemoryId = savedMem.geniffyMemoryId;
-
-    const upserted = await prisma.misconceptionRecord.upsert({
-      where: {
-        studentId_batchId_misconceptionKey: {
-          studentId,
-          batchId,
-          misconceptionKey: evaluation.misconceptionKey,
-        },
-      },
-      update: {
-        description,
-        status: "ACTIVE",
-        correctTargetedStreak: 0,
-        lastSeenAt: attemptDate,
-        masteredAt: null,
-        geniffySourceId: savedMem.geniffySourceId,
-        geniffyMemoryId: savedMem.geniffyMemoryId,
-      },
-      create: {
-        studentId,
-        batchId,
-        topic,
-        misconceptionKey: evaluation.misconceptionKey,
-        description,
-        status: "ACTIVE",
-        correctTargetedStreak: 0,
-        lastSeenAt: attemptDate,
-        geniffySourceId: savedMem.geniffySourceId,
-        geniffyMemoryId: savedMem.geniffyMemoryId,
-      },
-    });
-
-    resolvedTargetMisconceptionId = upserted.id;
-    updatedMisconception = {
-      id: upserted.id,
-      misconceptionKey: upserted.misconceptionKey,
-      status: upserted.status,
-      correctTargetedStreak: upserted.correctTargetedStreak,
-    };
-  }
-
-  const attempt = await prisma.attempt.create({
     data: {
-      studentId,
-      batchId,
-      topic,
-      questionText,
-      studentAnswer: input.studentAnswer,
-      studentReasoning: input.studentReasoning,
-      isCorrect: evaluation.isCorrect,
-      reasoningValid: evaluation.reasoningValid,
-      aiFeedback: evaluation.feedback,
-      isTargeted,
-      targetMisconceptionId: resolvedTargetMisconceptionId,
-      language,
-      geniffySourceId: attemptGeniffySourceId,
-      geniffyMemoryId: attemptGeniffyMemoryId,
-      createdAt: attemptDate,
+      lockExpiresAt: new Date(Date.now() + LOCK_TTL_MS),
+    },
+  });
+  return result.count > 0;
+}
+
+/**
+ * Releases the lock on a correction job only if the token matches.
+ * Returns true if lock was released, false if token didn't match.
+ */
+async function releaseJobLock(jobId: string, workerToken: string): Promise<boolean> {
+  const result = await prisma.correctionJob.updateMany({
+    where: {
+      id: jobId,
+      workerToken,
+    },
+    data: { lockExpiresAt: null, workerToken: null },
+  });
+  return result.count > 0;
+}
+
+/**
+ * Deterministic correctionId for the same mastery event.
+ * Uses misconceptionRecordId + masteryEventId for stable identity.
+ * This ensures the same mastery event always generates the same correctionId.
+ */
+function generateCorrectionId(misconceptionRecordId: string, masteryEventId: string): string {
+  return `corr_${misconceptionRecordId}_${masteryEventId}`;
+}
+
+/**
+ * Calculates the next retry delay based on attempt count (exponential backoff).
+ * Returns delay in milliseconds.
+ */
+function calculateNextRetryDelay(attemptCount: number): number {
+  if (attemptCount < RETRY_DELAYS_MS.length) {
+    return RETRY_DELAYS_MS[attemptCount];
+  }
+  return RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1];
+}
+
+/**
+ * Generates a unique worker token for this acquisition attempt.
+ */
+function generateWorkerToken(): string {
+  return `worker_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
+}
+
+/**
+ * Attempts to acquire a distributed lock on a correction job.
+ * Returns worker token if lock acquired, null if already locked by another worker.
+ */
+async function acquireJobLock(jobId: string, workerToken: string): Promise<string | null> {
+  const now = new Date();
+  const lockExpiresAt = new Date(now.getTime() + LOCK_TTL_MS);
+
+  const result = await prisma.correctionJob.updateMany({
+    where: {
+      id: jobId,
+      OR: [
+        { lockExpiresAt: null },
+        { lockExpiresAt: { lt: now } },
+      ],
+    },
+    data: {
+      lockExpiresAt,
+      workerToken,
     },
   });
 
-  return {
-    attemptId: attempt.id,
-    evaluation,
-    misconception: updatedMisconception,
-  };
+  return result.count > 0 ? workerToken : null;
 }

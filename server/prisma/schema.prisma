@@ -113,6 +113,7 @@ model MisconceptionRecord {
   correctTargetedStreak Int                 @default(0)
   lastSeenAt            DateTime            @default(now())
   masteredAt            DateTime?
+  masteryEventId        String?             // Unique ID for each MASTERED transition event
 
   student            User                @relation(fields: [studentId], references: [id], onDelete: Cascade)
   batch              Batch               @relation(fields: [batchId], references: [id], onDelete: Cascade)
@@ -147,7 +148,8 @@ model CorrectionJob {
   id                  String              @id @default(cuid())
   misconceptionRecord MisconceptionRecord @relation(fields: [misconceptionRecordId], references: [id], onDelete: Cascade)
   misconceptionRecordId String
-  correctionId        String              @unique // Stable identifier for idempotency
+  correctionId        String              @unique // Stable identifier for idempotency (masteryEventId)
+  workerToken         String?             // Unique token identifying the worker that acquired the lock
   status              CorrectionJobStatus @default(PENDING)
   geniffySourceId     String?             // Geniffy source ID of the correction
   geniffyMemoryId     Int?                // Geniffy memory ID of the corrected memory
@@ -156,6 +158,7 @@ model CorrectionJob {
   lastAttemptAt       DateTime?
   nextRetryAt         DateTime?           // When the next retry is due (for exponential backoff)
   lockExpiresAt       DateTime?           // Distributed lock expiration (prevents concurrent processing)
+  exhaustedAt         DateTime?           // When the job was permanently exhausted (after max attempts)
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
 
