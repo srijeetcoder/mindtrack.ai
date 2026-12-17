@@ -18,6 +18,12 @@ enum MisconceptionStatus {
   MASTERED     // 2 correct targeted answers with valid reasoning
 }
 
+enum CorrectionJobStatus {
+  PENDING      // Correction job created, not yet attempted
+  COMPLETED    // Geniffy correction succeeded
+  FAILED       // Geniffy correction failed, may be retried
+}
+
 model User {
   id            String   @id @default(cuid())
   email         String   @unique
@@ -112,6 +118,7 @@ model MisconceptionRecord {
   batch              Batch               @relation(fields: [batchId], references: [id], onDelete: Cascade)
   targetedAttempts   Attempt[]           @relation("TargetedAttempts")
   generatedQuestions GeneratedQuestion[] @relation("GeneratedTargetQuestions")
+  correctionJobs     CorrectionJob[]
 
   @@unique([studentId, batchId, misconceptionKey])
   @@index([batchId, misconceptionKey])
@@ -134,4 +141,21 @@ model GeneratedQuestion {
   targetMisconception MisconceptionRecord? @relation("GeneratedTargetQuestions", fields: [targetMisconceptionId], references: [id], onDelete: SetNull)
 
   @@index([studentId, usedAt])
+}
+
+model CorrectionJob {
+  id                  String              @id @default(cuid())
+  misconceptionRecord MisconceptionRecord @relation(fields: [misconceptionRecordId], references: [id], onDelete: Cascade)
+  misconceptionRecordId String
+  correctionId        String              @unique // Stable identifier for idempotency
+  status              CorrectionJobStatus @default(PENDING)
+  geniffySourceId     String?             // Geniffy source ID of the correction
+  geniffyMemoryId     Int?                // Geniffy memory ID of the corrected memory
+  errorMessage        String?             // Error details if FAILED
+  attemptCount        Int                 @default(0)
+  lastAttemptAt       DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@index([misconceptionRecordId, status])
 }

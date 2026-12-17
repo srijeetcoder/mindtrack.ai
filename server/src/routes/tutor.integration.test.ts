@@ -6,6 +6,7 @@ import { prisma } from "../db.js";
 import { hashPassword, signAuthToken } from "../lib/auth.js";
 import { _setAIProviderForTest, type AIProvider } from "../services/ai.js";
 import { _setGeniffyClientForTest } from "../services/memory.js";
+import { processAllCorrectionJobs } from "../services/tutor.js";
 
 function makeAsyncGenerator(items: Memory[]) {
   return async function* () {
@@ -307,6 +308,9 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
     expect(step5.status).toBe(201);
     expect(step5.body.misconception.status).toBe("MASTERED");
     expect(step5.body.misconception.correctTargetedStreak).toBe(2);
+
+    // Process correction jobs to complete the Geniffy correction
+    await processAllCorrectionJobs(studentAId);
     expect(correctMock).toHaveBeenCalledTimes(1);
     expect(correctMock.mock.calls[0][0]).toBe(77);
   });
