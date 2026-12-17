@@ -41,3 +41,30 @@ export async function executeForgetMe(
     sqliteDeleted: true,
   };
 }
+
+/**
+ * Safely retries and completes any interrupted "Forget me" deletions where
+ * User.isDeleting was left true after a partial failure or crash.
+ */
+export async function recoverPendingDeletions(
+  prisma: PrismaClient
+): Promise<{ recovered: string[]; failed: string[] }> {
+  const pendingUsers = await prisma.user.findMany({
+    where: { isDeleting: true },
+    select: { id: true },
+  });
+
+  const recovered: string[] = [];
+  const failed: string[] = [];
+
+  for (const user of pendingUsers) {
+    try {
+      await executeForgetMe(prisma, user.id);
+      recovered.push(user.id);
+    } catch {
+      failed.push(user.id);
+    }
+  }
+
+  return { recovered, failed };
+}

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import type { Geniffy } from "geniffy";
 import { _setGeniffyClientForTest } from "./memory.js";
-import { executeForgetMe } from "./erasure.js";
+import { executeForgetMe, recoverPendingDeletions } from "./erasure.js";
 
 function createMockPrisma() {
   const userUpdate = vi.fn().mockResolvedValue({ id: "stu_1", isDeleting: true });
@@ -77,5 +77,23 @@ describe("executeForgetMe (complete deletion strategy)", () => {
     });
     expect(mocks.$transaction).not.toHaveBeenCalled();
     expect(mocks.userDelete).not.toHaveBeenCalled();
+  });
+
+  it("recoverPendingDeletions() retries interrupted deletions safely", async () => {
+    const mocks = createMockPrisma();
+    (mocks.prisma.user as unknown as { findMany: ReturnType<typeof vi.fn> }).findMany =
+      vi.fn().mockResolvedValue([{ id: "stu_retry_1" }, { id: "stu_retry_2" }]);
+
+    const forgetSpaceMock = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("Temporary network error"));
+    _setGeniffyClientForTest({ forgetSpace: forgetSpaceMock } as unknown as Geniffy);
+
+    const summary = await recoverPendingDeletions(mocks.prisma);
+    expect(summary).toEqual({
+      recovered: ["stu_retry_1"],
+      failed: ["stu_retry_2"],
+    });
   });
 });
