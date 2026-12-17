@@ -29,6 +29,7 @@ export async function executeForgetMe(
 
   // Step 3: Atomically purge all student records from SQLite.
   await prisma.$transaction([
+    prisma.generatedQuestion.deleteMany({ where: { studentId } }),
     prisma.attempt.deleteMany({ where: { studentId } }),
     prisma.misconceptionRecord.deleteMany({ where: { studentId } }),
     prisma.enrollment.deleteMany({ where: { studentId } }),

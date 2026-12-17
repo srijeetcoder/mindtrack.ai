@@ -32,17 +32,19 @@ describe("Auth & RBAC foundation", () => {
     await prisma.$disconnect();
   });
 
-  it("registers a student with hashed password and issues JWT without geniffySpace", async () => {
+  it("always assigns STUDENT on public registration even if role=TEACHER is sent", async () => {
     const res = await request(testApp).post("/api/auth/register").send({
       email: studentEmail,
       name: "Test Student",
       password: "Password123!",
+      role: "TEACHER",
       preferredLang: "en",
     });
 
     expect(res.status).toBe(201);
     expect(res.body.token).toBeTypeOf("string");
     expect(res.body.user.email).toBe(studentEmail);
+    expect(res.body.user.role).toBe("STUDENT");
     expect(res.body.user.passwordHash).toBeUndefined();
 
     const decoded = jwt.decode(res.body.token) as Record<string, unknown>;
@@ -51,6 +53,7 @@ describe("Auth & RBAC foundation", () => {
     expect(decoded.geniffySpace).toBeUndefined();
 
     const dbUser = await prisma.user.findUnique({ where: { id: res.body.user.id } });
+    expect(dbUser?.role).toBe("STUDENT");
     expect(dbUser?.passwordHash).not.toBe("Password123!");
     expect(dbUser?.passwordHash.startsWith("$2")).toBe(true);
   });
@@ -78,18 +81,27 @@ describe("Auth & RBAC foundation", () => {
     expect(forbiddenTeacher.status).toBe(403);
   });
 
-  it("allows TEACHER role on teacher-only routes", async () => {
-    const regTeacher = await request(testApp).post("/api/auth/register").send({
-      email: teacherEmail,
-      name: "Test Teacher",
-      password: "Password123!",
-      role: "TEACHER",
+  it("allows TEACHER role on teacher-only routes when created via trusted DB/seed", async () => {
+    const { hashPassword } = await import("../lib/auth.js");
+    const passwordHash = await hashPassword("Password123!");
+    await prisma.user.create({
+      data: {
+        email: teacherEmail,
+        name: "Test Teacher",
+        passwordHash,
+        role: "TEACHER",
+      },
     });
-    expect(regTeacher.status).toBe(201);
+
+    const loginTeacher = await request(testApp).post("/api/auth/login").send({
+      email: teacherEmail,
+      password: "Password123!",
+    });
+    expect(loginTeacher.status).toBe(200);
 
     const okRes = await request(testApp)
       .get("/api/test/teacher-only")
-      .set("Authorization", `Bearer ${regTeacher.body.token}`);
+      .set("Authorization", `Bearer ${loginTeacher.body.token}`);
     expect(okRes.status).toBe(200);
     expect(okRes.body.ok).toBe(true);
   });

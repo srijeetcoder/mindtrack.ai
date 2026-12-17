@@ -6,6 +6,7 @@ import { executeForgetMe, recoverPendingDeletions } from "./erasure.js";
 
 function createMockPrisma() {
   const userUpdate = vi.fn().mockResolvedValue({ id: "stu_1", isDeleting: true });
+  const generatedQuestionDeleteMany = vi.fn().mockResolvedValue({ count: 2 });
   const attemptDeleteMany = vi.fn().mockResolvedValue({ count: 2 });
   const misconceptionDeleteMany = vi.fn().mockResolvedValue({ count: 1 });
   const enrollmentDeleteMany = vi.fn().mockResolvedValue({ count: 1 });
@@ -16,6 +17,7 @@ function createMockPrisma() {
 
   const prisma = {
     user: { update: userUpdate, delete: userDelete },
+    generatedQuestion: { deleteMany: generatedQuestionDeleteMany },
     attempt: { deleteMany: attemptDeleteMany },
     misconceptionRecord: { deleteMany: misconceptionDeleteMany },
     enrollment: { deleteMany: enrollmentDeleteMany },
@@ -25,6 +27,7 @@ function createMockPrisma() {
   return {
     prisma,
     userUpdate,
+    generatedQuestionDeleteMany,
     attemptDeleteMany,
     misconceptionDeleteMany,
     enrollmentDeleteMany,

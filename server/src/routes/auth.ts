@@ -10,7 +10,6 @@ const registerSchema = z.object({
   email: z.string().email().max(255),
   name: z.string().trim().min(1).max(120),
   password: z.string().min(8).max(128),
-  role: z.enum(["STUDENT", "TEACHER"]).optional().default("STUDENT"),
   preferredLang: z.enum(["en", "bn"]).optional().default("en"),
   batchCode: z.string().trim().min(1).max(64).optional(),
 });
@@ -27,7 +26,7 @@ router.post("/register", async (req, res) => {
     return;
   }
 
-  const { email, name, password, role, preferredLang, batchCode } = parsed.data;
+  const { email, name, password, preferredLang, batchCode } = parsed.data;
   const normalizedEmail = email.toLowerCase();
 
   const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
@@ -38,12 +37,13 @@ router.post("/register", async (req, res) => {
 
   const passwordHash = await hashPassword(password);
 
+  // Public registration always assigns STUDENT; teachers are created via trusted seed/admin process.
   const user = await prisma.user.create({
     data: {
       email: normalizedEmail,
       name,
       passwordHash,
-      role,
+      role: "STUDENT",
       preferredLang,
     },
     select: {
@@ -56,19 +56,17 @@ router.post("/register", async (req, res) => {
     },
   });
 
-  if (role === "STUDENT") {
-    const targetBatch = batchCode
-      ? await prisma.batch.findUnique({ where: { code: batchCode } })
-      : await prisma.batch.findFirst({ orderBy: { createdAt: "asc" } });
+  const targetBatch = batchCode
+    ? await prisma.batch.findUnique({ where: { code: batchCode } })
+    : await prisma.batch.findFirst({ orderBy: { createdAt: "asc" } });
 
-    if (targetBatch) {
-      await prisma.enrollment.create({
-        data: {
-          studentId: user.id,
-          batchId: targetBatch.id,
-        },
-      });
-    }
+  if (targetBatch) {
+    await prisma.enrollment.create({
+      data: {
+        studentId: user.id,
+        batchId: targetBatch.id,
+      },
+    });
   }
 
   const token = signAuthToken({ userId: user.id, role: user.role });
