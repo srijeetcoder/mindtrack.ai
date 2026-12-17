@@ -89,13 +89,15 @@ export interface RememberPayload {
   attemptDate: Date;
   existingMemoryId?: number | null;
   isMasteredCorrection?: boolean;
-  attemptId?: string;
+  attemptId?: string; // For deduplication of ordinary memories
+  correctionId?: string; // For deduplication of mastery corrections
 }
 
 export interface RememberResult {
   geniffySourceId: string;
   geniffyMemoryId: number | null;
   isDuplicate?: boolean;
+  correctionId?: string; // The correctionId that was used (or null if new)
 }
 
 async function resolveMemoryIdForSource(
@@ -131,7 +133,7 @@ export async function remember(
 ): Promise<RememberResult> {
   const mem = space_for(studentId);
 
-  // Deduplication: check if we already have a memory for this attempt
+  // Deduplication for ordinary memories by attemptId
   if (payload.attemptId) {
     const existing = await findExistingAttemptMemory(mem, payload.attemptId);
     if (existing) {
@@ -139,6 +141,20 @@ export async function remember(
         geniffySourceId: existing.sourceId,
         geniffyMemoryId: existing.memoryId,
         isDuplicate: true,
+      };
+    }
+  }
+
+  // Deduplication for mastery corrections by correctionId
+  if (payload.isMasteredCorrection && payload.correctionId) {
+    // Check if a correction with this ID already exists by looking for
+    // a memory whose text contains the correctionId marker
+    const existing = await findExistingCorrectionMemory(mem, payload.correctionId);
+    if (existing) {
+      return {
+        geniffySourceId: existing.sourceId,
+        geniffyMemoryId: existing.memoryId,
+        correctionId: existing.correctionId,
       };
     }
   }
@@ -158,9 +174,11 @@ export async function remember(
       mem,
       correctionResult.source.id
     );
+    // Return the correctionId for idempotency tracking
     return {
       geniffySourceId: correctionResult.source.id,
       geniffyMemoryId: updatedMemoryId ?? correctionResult.id,
+      correctionId: payload.correctionId,
     };
   }
 
@@ -175,6 +193,26 @@ export async function remember(
     geniffySourceId: source.id,
     geniffyMemoryId,
   };
+}
+
+/**
+ * Finds an existing correction memory by its correctionId marker.
+ * Correction memories have text containing "CorrectionId: <id>"
+ */
+async function findExistingCorrectionMemory(
+  mem: Geniffy,
+  correctionId: string
+): Promise<{ sourceId: string; memoryId: number; correctionId: string } | null> {
+  for await (const memory of mem.memories.iterate()) {
+    if (memory.text?.includes(`CorrectionId: ${correctionId}`)) {
+      return {
+        sourceId: memory.source?.id ?? "",
+        memoryId: memory.id,
+        correctionId,
+      };
+    }
+  }
+  return null;
 }
 
 export async function forget(
