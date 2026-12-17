@@ -25,6 +25,7 @@ model User {
   passwordHash  String
   role          Role     @default(STUDENT)
   preferredLang String   @default("en") // "en" | "bn"
+  isDeleting    Boolean  @default(false)
   createdAt     DateTime @default(now())
 
   enrollments    Enrollment[]
@@ -79,15 +80,16 @@ model Attempt {
   isCorrect             Boolean
   reasoningValid        Boolean
   aiFeedback            String
-  isTargeted            Boolean  @default(false)
+  isTargeted            Boolean              @default(false)
   targetMisconceptionId String?
-  language              String   @default("en")
+  targetMisconception   MisconceptionRecord? @relation("TargetedAttempts", fields: [targetMisconceptionId], references: [id], onDelete: SetNull)
+  language              String               @default("en")
   geniffySourceId       String?
   geniffyMemoryId       Int?
   createdAt             DateTime @default(now())
 
-  student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  batch   Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  student          User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  batch            Batch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
 }
 
 model MisconceptionRecord {
@@ -104,8 +106,9 @@ model MisconceptionRecord {
   lastSeenAt            DateTime            @default(now())
   masteredAt            DateTime?
 
-  student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  batch   Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  student          User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  batch            Batch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  targetedAttempts Attempt[] @relation("TargetedAttempts")
 
   @@unique([studentId, batchId, misconceptionKey])
   @@index([batchId, misconceptionKey])
