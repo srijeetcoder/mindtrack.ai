@@ -493,4 +493,172 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
     expect(ownerTry.body.batch.id).toBe(batchId);
     expect(Array.isArray(ownerTry.body.misconceptions)).toBe(true);
   });
-});
+
+  it("prevents duplicate math expressions in consecutive targeted revision questions", async () => {
+    // Create a REINFORCING misconception with streak=1 (one correct answer so far)
+    const rec = await prisma.misconceptionRecord.create({
+      data: {
+        studentId: studentAId,
+        batchId,
+        topic: "Fractions",
+        misconceptionKey: `fractions_duplicate_${suffix}`,
+        description: "Adds denominators",
+        status: "REINFORCING",
+        correctTargetedStreak: 1,
+        geniffySourceId: "src_dup_1",
+        geniffyMemoryId: 77,
+      },
+    });
+
+    // First call returns duplicate math expression, second call returns different one
+    const generateMock = vi
+      .fn()
+      // First getNextQuestion call - returns 1/4 + 1/2
+      .mockResolvedValueOnce({
+        questionText: "What is 1/4 + 1/2?",
+        topic: "Fractions",
+        hints: ["Find the LCD of 4 and 2."],
+        targetedMisconceptionKey: rec.misconceptionKey,
+      })
+      // Second getNextQuestion call - first attempt returns duplicate (1/4 + 1/2)
+      .mockResolvedValueOnce({
+        questionText: "What is 1/4 + 1/2?",
+        topic: "Fractions",
+        hints: ["Find the LCD of 4 and 2."],
+        targetedMisconceptionKey: rec.misconceptionKey,
+      })
+      // Second getNextQuestion call - second attempt (regeneration) returns different
+      .mockResolvedValueOnce({
+        questionText: "What is 2/3 + 1/6?",
+        topic: "Fractions",
+        hints: ["Convert 2/3 to sixths."],
+        targetedMisconceptionKey: rec.misconceptionKey,
+      });
+
+    const evaluateMock = vi
+      .fn()
+      // First submit: correct answer but INVALID reasoning -> resets to ACTIVE
+      .mockResolvedValueOnce({
+        isCorrect: true,
+        reasoningValid: false,
+        misconceptionKey: "fractions_add_denominators",
+        misconceptionDescription: "Invalid reasoning",
+        feedback: "Your explanation is incorrect.",
+      })
+      // Second submit: correct with valid reasoning
+      .mockResolvedValueOnce({
+        isCorrect: true,
+        reasoningValid: true,
+        misconceptionKey: null,
+        misconceptionDescription: null,
+        feedback: "Great!",
+      });
+
+    // Override briefingMock before installMocks sets it
+    briefingMock.mockResolvedValue("Student previously added denominators directly.");
+    installMocks({
+      generateQuestion: generateMock,
+      evaluateAttempt: evaluateMock,
+    });
+
+    // Step 1: Get first targeted question
+    const q1 = await request(app)
+      .get("/api/tutor/next-question?topic=Fractions")
+      .set("Authorization", `Bearer ${studentAToken}`);
+    expect(q1.status).toBe(200);
+    expect(q1.body.isTargeted).toBe(true);
+    expect(q1.body.questionText).toBe("What is 1/4 + 1/2?");
+    expect(q1.body.targetMisconceptionId).toBe(rec.id);
+
+    // Step 2: Submit correct answer but with INVALID reasoning -> resets to ACTIVE
+    // This keeps the misconception targetable for the next question
+    const step1 = await request(app)
+      .post("/api/tutor/submit")
+      .set("Authorization", `Bearer ${studentAToken}`)
+      .send({
+        questionId: q1.body.questionId,
+        studentAnswer: "3/4",
+        studentReasoning: "Just guessed",
+      });
+    expect(step1.status).toBe(201);
+    expect(step1.body.misconception.status).toBe("ACTIVE");
+    expect(step1.body.misconception.correctTargetedStreak).toBe(0);
+
+    // Step 3: Get second targeted question - should detect duplicate and regenerate
+    const q2 = await request(app)
+      .get("/api/tutor/next-question?topic=Fractions")
+      .set("Authorization", `Bearer ${studentAToken}`);
+    expect(q2.status).toBe(200);
+    expect(q2.body.isTargeted).toBe(true);
+    // The duplicate (1/4 + 1/2) should be detected and regenerated to 2/3 + 1/6
+    expect(q2.body.questionText).toBe("What is 2/3 + 1/6?");
+    expect(q2.body.questionText).not.toBe("What is 1/4 + 1/2?");
+
+    // Verify generateQuestion was called 3 times (1st call + duplicate + regeneration)
+    expect(generateMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("excludes mastered misconceptions from active revision questions", async () => {
+    // Create a MASTERED misconception
+    const masteredRec = await prisma.misconceptionRecord.create({
+      data: {
+        studentId: studentAId,
+        batchId,
+        topic: "Fractions",
+        misconceptionKey: `fractions_mastered_${suffix}`,
+        description: "Adds denominators",
+        status: "MASTERED",
+        correctTargetedStreak: 2,
+        masteredAt: new Date(),
+        lastSeenAt: new Date(),
+        geniffySourceId: "src_mastered_1",
+        geniffyMemoryId: 88,
+      },
+    });
+
+    // Also create an ACTIVE misconception on the same topic
+    const activeRec = await prisma.misconceptionRecord.create({
+      data: {
+        studentId: studentAId,
+        batchId,
+        topic: "Fractions",
+        misconceptionKey: `fractions_active_${suffix}`,
+        description: "Multiplies denominators",
+        status: "ACTIVE",
+        correctTargetedStreak: 0,
+        geniffySourceId: "src_active_1",
+        geniffyMemoryId: 99,
+      },
+    });
+
+    const generateMock = vi
+      .fn()
+      .mockResolvedValue({
+        questionText: "What is 1/2 * 1/3?",
+        topic: "Fractions",
+        hints: [],
+        targetedMisconceptionKey: activeRec.misconceptionKey,
+      });
+
+    installMocks({
+      generateQuestion: generateMock,
+      evaluateAttempt: vi.fn().mockResolvedValue({
+        isCorrect: true,
+        reasoningValid: true,
+        misconceptionKey: null,
+        misconceptionDescription: null,
+        feedback: "Correct!",
+      }),
+    });
+
+    // Get next question - should target the ACTIVE one, not the MASTERED one
+    const q = await request(app)
+      .get("/api/tutor/next-question?topic=Fractions")
+      .set("Authorization", `Bearer ${studentAToken}`);
+    expect(q.status).toBe(200);
+    expect(q.body.isTargeted).toBe(true);
+    expect(q.body.targetMisconceptionId).toBe(activeRec.id);
+    expect(q.body.targetMisconceptionId).not.toBe(masteredRec.id);
+    expect(q.body.targetMisconceptionKey).toBe(activeRec.misconceptionKey);
+  });
+  });

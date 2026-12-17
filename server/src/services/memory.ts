@@ -9,18 +9,10 @@ function getClient(): Geniffy {
   return geniffyClient;
 }
 
-/**
- * Allows injecting a mock Geniffy client in unit tests.
- * @internal
- */
 export function _setGeniffyClientForTest(client: Geniffy | null): void {
   geniffyClient = client;
 }
 
-/**
- * Derives an isolated Geniffy space for an authenticated student.
- * Never accepts a client-supplied space name.
- */
 export function space_for(studentId: string): Geniffy {
   if (!studentId.trim()) {
     throw new Error("studentId is required to bind a Geniffy student space");
@@ -28,9 +20,6 @@ export function space_for(studentId: string): Geniffy {
   return getClient().space(`student_${studentId}`);
 }
 
-/**
- * Derives the shared Geniffy space for a batch (syllabus & notes).
- */
 export function batch_space_for(batchId: string): Geniffy {
   if (!batchId.trim()) {
     throw new Error("batchId is required to bind a Geniffy batch space");
@@ -43,10 +32,6 @@ export interface RecallInspectResult {
   memories: Memory[];
 }
 
-/**
- * Retrieves student memories before generating a lesson/question ("briefing")
- * or for the "What do you remember?" inspector ("inspect").
- */
 export async function recall(
   studentId: string,
   topicOrQuestion: string,
@@ -76,22 +61,58 @@ export async function recall(
   return { context, memories };
 }
 
+/**
+ * Retrieves a filtered briefing that cross-references Geniffy memories
+ * against SQLite misconception status. Marks MASTERED misconceptions as historical.
+ */
+export async function recallFilteredBriefing(
+  studentId: string,
+  topic: string,
+  activeMisconceptionKeys: Set<string>
+): Promise<string> {
+  const mem = space_for(studentId);
+  const rawBriefing = await mem.briefing({ cue: topic });
+
+  if (!rawBriefing) {
+    return rawBriefing;
+  }
+
+  // Extract potential misconception keys from briefing
+  // Keys follow pattern: word_word_suffix (underscore-separated, may end with number)
+  // Use a more specific pattern to match full keys like "algebra_sign_errors_123"
+  const keyPattern = /\b([a-z]+(?:_[a-z]+)+(?:_[0-9]+)?)\b/g;
+  const foundKeys: string[] = [];
+  let match;
+  while ((match = keyPattern.exec(rawBriefing)) !== null) {
+    foundKeys.push(match[1]);
+  }
+
+  // Mark MASTERED keys (not in active set) as historical
+  let filtered = rawBriefing;
+  for (const key of new Set(foundKeys)) {
+    if (!activeMisconceptionKeys.has(key)) {
+      const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`\\b(${escapedKey})\\b`, "gi");
+      filtered = filtered.replace(regex, "[HISTORICAL] $1");
+    }
+  }
+  return filtered;
+}
+
 export interface RememberPayload {
   text: string;
   attemptDate: Date;
   existingMemoryId?: number | null;
   isMasteredCorrection?: boolean;
+  attemptId?: string;
 }
 
 export interface RememberResult {
   geniffySourceId: string;
   geniffyMemoryId: number | null;
+  isDuplicate?: boolean;
 }
 
-/**
- * Resolves the extracted integer Memory.id for a given Source.id
- * by iterating through the space's memories.
- */
 async function resolveMemoryIdForSource(
   mem: Geniffy,
   sourceId: string
@@ -104,15 +125,38 @@ async function resolveMemoryIdForSource(
   return null;
 }
 
-/**
- * Saves an attempt/misconception into the student's Geniffy space with `saidAt`,
- * or marks an existing misconception memory as corrected once mastered.
- */
+async function findExistingAttemptMemory(
+  mem: Geniffy,
+  attemptId: string
+): Promise<{ sourceId: string; memoryId: number } | null> {
+  for await (const memory of mem.memories.iterate()) {
+    if (memory.text?.includes(`AttemptId: ${attemptId}`)) {
+      return {
+        sourceId: memory.source?.id ?? "",
+        memoryId: memory.id,
+      };
+    }
+  }
+  return null;
+}
+
 export async function remember(
   studentId: string,
   payload: RememberPayload
 ): Promise<RememberResult> {
   const mem = space_for(studentId);
+
+  // Deduplication: check if we already have a memory for this attempt
+  if (payload.attemptId) {
+    const existing = await findExistingAttemptMemory(mem, payload.attemptId);
+    if (existing) {
+      return {
+        geniffySourceId: existing.sourceId,
+        geniffyMemoryId: existing.memoryId,
+        isDuplicate: true,
+      };
+    }
+  }
 
   if (payload.isMasteredCorrection) {
     if (payload.existingMemoryId == null) {
@@ -148,10 +192,6 @@ export async function remember(
   };
 }
 
-/**
- * Deletes a single memory by integer ID, or erases the student's entire
- * Geniffy space ("Forget me") when no memoryId is provided.
- */
 export async function forget(
   studentId: string,
   options?: { memoryId?: number }
@@ -165,9 +205,6 @@ export async function forget(
   await getClient().forgetSpace(`student_${studentId}`);
 }
 
-/**
- * Uploads syllabus/notes once into the shared batch Geniffy space.
- */
 export async function upload_batch_material(
   batchId: string,
   fileBytes: Uint8Array,
@@ -179,9 +216,6 @@ export async function upload_batch_material(
   return { geniffySourceId: source.id };
 }
 
-/**
- * Retrieves curriculum context from the shared batch Geniffy space.
- */
 export async function recall_batch_context(
   batchId: string,
   questionOrTopic: string

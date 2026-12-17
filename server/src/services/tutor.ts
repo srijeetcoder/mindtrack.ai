@@ -1,6 +1,87 @@
 import { prisma } from "../db.js";
 import { getAIProvider, type AttemptEvaluation } from "./ai.js";
-import { recall, recall_batch_context, remember } from "./memory.js";
+import { recall, recall_batch_context, remember, recallFilteredBriefing } from "./memory.js";
+
+const MAX_REGENERATION_ATTEMPTS = 3;
+const RECENT_QUESTION_LOOKBACK = 5;
+
+function normalizeQuestionText(questionText: string): string {
+  return questionText
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/[?!.]/g, "")
+    .trim();
+}
+
+function extractMathExpression(questionText: string): string | null {
+  const fractionRegex = /(\d+\/\d+|\d+\s+\d+\/\d+)\s*[\+\-\*\/]\s*(\d+\/\d+|\d+\s+\d+\/\d+)/g;
+  const matches = questionText.match(fractionRegex);
+  if (matches) {
+    return matches.join(" ").toLowerCase().replace(/\s+/g, " ");
+  }
+  const simpleMathRegex = /(\d+)\s*[\+\-\*\/]\s*(\d+)/g;
+  const simpleMatches = questionText.match(simpleMathRegex);
+  if (simpleMatches) {
+    return simpleMatches.join(" ").toLowerCase().replace(/\s+/g, " ");
+  }
+  return null;
+}
+
+async function isDuplicateQuestion(
+  studentId: string,
+  targetMisconceptionId: string | null,
+  newQuestionText: string,
+  topic: string
+): Promise<boolean> {
+  const recentQuestions = await prisma.generatedQuestion.findMany({
+    where: {
+      studentId,
+      topic,
+      ...(targetMisconceptionId ? { targetMisconceptionId } : { isTargeted: false }),
+    },
+    orderBy: { createdAt: "desc" },
+    take: RECENT_QUESTION_LOOKBACK,
+    select: { questionText: true },
+  });
+
+  const newNormalized = normalizeQuestionText(newQuestionText);
+  const newMathExpr = extractMathExpression(newQuestionText);
+
+  for (const recent of recentQuestions) {
+    const recentNormalized = normalizeQuestionText(recent.questionText);
+    if (newNormalized === recentNormalized) {
+      return true;
+    }
+    if (newMathExpr) {
+      const recentMathExpr = extractMathExpression(recent.questionText);
+      if (recentMathExpr && newMathExpr === recentMathExpr) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Gets the set of misconception keys that are ACTIVE or REINFORCING for a student/topic/batch.
+ * This is used to filter Geniffy briefing to mark mastered items as historical.
+ */
+async function getActiveMisconceptionKeys(
+  studentId: string,
+  batchId: string,
+  topic: string
+): Promise<Set<string>> {
+  const records = await prisma.misconceptionRecord.findMany({
+    where: {
+      studentId,
+      batchId,
+      topic,
+      status: { in: ["ACTIVE", "REINFORCING"] },
+    },
+    select: { misconceptionKey: true },
+  });
+  return new Set(records.map((r) => r.misconceptionKey));
+}
 
 export class TutorError extends Error {
   readonly statusCode: number;
@@ -114,13 +195,17 @@ export async function getNextQuestion(
     throw new TutorError(400, "Student is not enrolled in any batch");
   }
 
-  // Always retrieve student memories via Geniffy briefing() before generating the next question.
-  const studentBriefing = await recall(studentId, topic, "briefing");
+  // Find active/reinforcing misconceptions to cross-check against Geniffy briefing
+  const activeKeys = await getActiveMisconceptionKeys(studentId, enrollment.batchId, topic);
+
+  // Retrieve student memories via Geniffy briefing, filtered against SQLite status
+  const studentBriefing = await recallFilteredBriefing(studentId, topic, activeKeys);
   const batchContext = await recall_batch_context(enrollment.batchId, topic).catch(
     () => ""
   );
 
   // Find an active or reinforcing misconception on this topic to target.
+  // MASTERED misconceptions are explicitly excluded.
   const targetRecord = await prisma.misconceptionRecord.findFirst({
     where: {
       studentId,
@@ -132,7 +217,7 @@ export async function getNextQuestion(
   });
 
   const ai = getAIProvider();
-  const generated = await ai.generateQuestion({
+  let generated = await ai.generateQuestion({
     topic,
     language,
     studentBriefing,
@@ -149,6 +234,29 @@ export async function getNextQuestion(
 
   const isTargeted = Boolean(targetRecord);
   const targetMisconceptionId = targetRecord?.id ?? null;
+
+  // Check for duplicate questions and regenerate if needed
+  let attempts = 0;
+  while (
+    attempts < MAX_REGENERATION_ATTEMPTS &&
+    (await isDuplicateQuestion(studentId, targetMisconceptionId, generated.questionText, topic))
+  ) {
+    attempts++;
+    generated = await ai.generateQuestion({
+      topic,
+      language,
+      studentBriefing,
+      batchContext,
+      targetMisconception: targetRecord
+        ? {
+            misconceptionKey: targetRecord.misconceptionKey,
+            description: targetRecord.description,
+            status: targetRecord.status,
+            correctTargetedStreak: targetRecord.correctTargetedStreak,
+          }
+        : null,
+    });
+  }
 
   // Persist generated question server-side so submission derives targeting exclusively from DB.
   const savedQuestion = await prisma.generatedQuestion.create({
@@ -282,15 +390,17 @@ export async function submitAttempt(
           };
         } else {
           // Second consecutive correct targeted answer with valid reasoning -> MASTERED
+          // Only add correction memory if not already MASTERED (prevent duplicate corrections)
           let correctedSourceId = targetRecord.geniffySourceId;
           let correctedMemoryId = targetRecord.geniffyMemoryId;
 
-          if (targetRecord.geniffyMemoryId != null) {
+          if (targetRecord.status !== "MASTERED" && targetRecord.geniffyMemoryId != null) {
             const corr = await remember(studentId, {
               text: `Mastered (${targetRecord.misconceptionKey}): Student answered ${questionText} correctly with valid reasoning: ${input.studentReasoning}`,
               attemptDate,
               isMasteredCorrection: true,
               existingMemoryId: targetRecord.geniffyMemoryId,
+              attemptId: input.questionId, // deduplicate by question ID
             });
             correctedSourceId = corr.geniffySourceId;
             correctedMemoryId = corr.geniffyMemoryId;
@@ -322,11 +432,13 @@ export async function submitAttempt(
         const memText =
           `Date: ${attemptDate.toISOString()} | Topic: ${topic} | Question: ${questionText} | ` +
           `Incorrect Answer: ${input.studentAnswer} | Reasoning: ${input.studentReasoning} | ` +
-          `Misconception: ${targetRecord.misconceptionKey} (${targetRecord.description})`;
+          `Misconception: ${targetRecord.misconceptionKey} (${targetRecord.description}) | ` +
+          `AttemptId: ${input.questionId}`;
 
         const savedMem = await remember(studentId, {
           text: memText,
           attemptDate,
+          attemptId: input.questionId, // deduplicate by question ID
         });
         attemptGeniffySourceId = savedMem.geniffySourceId;
         attemptGeniffyMemoryId = savedMem.geniffyMemoryId;
@@ -358,11 +470,13 @@ export async function submitAttempt(
     const memText =
       `Date: ${attemptDate.toISOString()} | Topic: ${topic} | Question: ${questionText} | ` +
       `Incorrect Answer: ${input.studentAnswer} | Reasoning: ${input.studentReasoning} | ` +
-      `Misconception: ${evaluation.misconceptionKey} (${description})`;
+      `Misconception: ${evaluation.misconceptionKey} (${description}) | ` +
+      `AttemptId: ${input.questionId}`;
 
     const savedMem = await remember(studentId, {
       text: memText,
       attemptDate,
+      attemptId: input.questionId, // deduplicate by question ID
     });
     attemptGeniffySourceId = savedMem.geniffySourceId;
     attemptGeniffyMemoryId = savedMem.geniffyMemoryId;
