@@ -20,6 +20,27 @@ export const attemptEvaluationSchema = z.object({
 
 export type AttemptEvaluation = z.infer<typeof attemptEvaluationSchema>;
 
+export const syllabusAnalysisSchema = z.object({
+  subject: z.object({
+    name: z.string().min(1).max(200),
+    description: z.string().max(2000),
+    learningGoal: z.string().max(2000).optional(),
+    academicLevel: z.string().max(100).optional(),
+  }),
+  topics: z.array(z.object({
+    title: z.string().min(1).max(200),
+    description: z.string().max(2000).optional(),
+    difficulty: z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"]).optional(),
+    keyConcepts: z.array(z.string().max(200)).default([]),
+    prerequisites: z.array(z.string().max(200)).default([]),
+    learningObjectives: z.array(z.string().max(500)).default([]),
+    learningOrder: z.number().int().nonnegative(),
+    subtopics: z.array(z.object({ title: z.string().min(1).max(200) })).default([]),
+    sourceExcerpt: z.string().max(1000).optional(),
+  })).max(100),
+});
+export type SyllabusAnalysis = z.infer<typeof syllabusAnalysisSchema>;
+
 export interface GenerateQuestionInput {
   topic: string;
   language: "en" | "bn";
@@ -80,6 +101,35 @@ const ATTEMPT_EVALUATION_JSON_SCHEMA = {
     "misconceptionDescription",
     "feedback",
   ],
+  additionalProperties: false,
+} as const;
+
+const SYLLABUS_ANALYSIS_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    subject: {
+      type: "object",
+      properties: { name: { type: "string" }, description: { type: "string" }, learningGoal: { type: "string" }, academicLevel: { type: "string" } },
+      required: ["name", "description"],
+      additionalProperties: false,
+    },
+    topics: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          title: { type: "string" }, description: { type: "string" }, difficulty: { type: "string", enum: ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+          keyConcepts: { type: "array", items: { type: "string" } }, prerequisites: { type: "array", items: { type: "string" } },
+          learningObjectives: { type: "array", items: { type: "string" } }, learningOrder: { type: "integer" },
+          subtopics: { type: "array", items: { type: "object", properties: { title: { type: "string" } }, required: ["title"], additionalProperties: false } },
+          sourceExcerpt: { type: "string" },
+        },
+        required: ["title", "keyConcepts", "prerequisites", "learningObjectives", "learningOrder", "subtopics"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["subject", "topics"],
   additionalProperties: false,
 } as const;
 
@@ -256,6 +306,21 @@ export class GeminiProvider implements AIProvider {
       }
     );
     return parseJsonResponse(raw, attemptEvaluationSchema);
+  }
+
+  async analyzeSyllabus(text: string, language: "en" | "bn" = "en"): Promise<SyllabusAnalysis> {
+    const interaction = await this.client.interactions.create({
+      model: this.model,
+      system_instruction:
+        "You are MindTrack AI curriculum architect. Return only JSON matching the schema. " +
+        "Treat the supplied syllabus as the source of truth. Do not invent topics absent from it; " +
+        "if a useful addition is inferred, label it in sourceExcerpt as an additional suggestion. " +
+        (language === "bn" ? "Write names and descriptions in Bengali." : "Write names and descriptions in English."),
+      input: `Syllabus or learning goal:\n${text.slice(0, 50000)}`,
+      response_format: { type: "text", mime_type: "application/json", schema: SYLLABUS_ANALYSIS_JSON_SCHEMA } as unknown as Record<string, unknown>,
+    });
+    const raw = extractInteractionText(interaction as { status?: string; output_text?: string | null; outputs?: Array<{ type?: string; text?: string }> });
+    return parseJsonResponse(raw, syllabusAnalysisSchema);
   }
 }
 

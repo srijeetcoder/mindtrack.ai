@@ -3,3 +3,107 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  color: #252b29;
+  background: #f5f4ef;
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100dvh;
+  margin: 0;
+  background: #f5f4ef;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.login-atmosphere {
+  background:
+    radial-gradient(circle at 16% 20%, rgb(170 205 181 / 30%), transparent 32%),
+    radial-gradient(circle at 84% 78%, rgb(212 164 95 / 15%), transparent 28%),
+    linear-gradient(135deg, #e8f0e8 0%, #f5f4ef 48%, #e2ece4 100%);
+}
+
+.login-wave {
+  position: absolute;
+  left: -12%;
+  width: 124%;
+  height: 42%;
+  border-radius: 50%;
+  border: 1px solid rgb(49 91 76 / 15%);
+  background: linear-gradient(110deg, rgb(255 255 255 / 35%), rgb(49 91 76 / 6%));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 65%), 0 25px 70px rgb(49 91 76 / 7%);
+  transform: rotate(-7deg);
+  animation: wave-drift 16s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.login-wave:nth-child(1) { top: -17%; }
+.login-wave:nth-child(2) { top: 22%; opacity: .72; animation-delay: -5s; animation-duration: 20s; }
+.login-wave:nth-child(3) { bottom: -22%; opacity: .52; animation-delay: -9s; animation-duration: 18s; }
+
+.dashboard-atmosphere {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dashboard-orb {
+  position: absolute;
+  width: 90px;
+  height: 62px;
+  border-radius: 50%;
+  background: rgb(120 170 133 / 13%);
+  filter: blur(1px);
+  box-shadow: inset -8px -10px 18px rgb(49 91 76 / 8%), inset 8px 7px 14px rgb(255 255 255 / 35%);
+  animation: cotton-float 15s ease-in-out infinite;
+}
+
+.dashboard-orb:nth-child(1) { left: 8%; top: 18%; transform: rotate(18deg); }
+.dashboard-orb:nth-child(2) { right: 9%; top: 34%; width: 66px; height: 48px; animation-delay: -6s; }
+.dashboard-orb:nth-child(3) { left: 42%; bottom: 4%; width: 72px; height: 50px; animation-delay: -11s; }
+
+.subject-orbit {
+  animation: subject-breathe 5s ease-in-out infinite;
+}
+
+@keyframes wave-drift {
+  from { transform: translate3d(-2%, -3%, 0) rotate(-7deg) scale(1); }
+  to { transform: translate3d(2%, 4%, 0) rotate(-4deg) scale(1.04); }
+}
+
+@keyframes cotton-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 12px -18px; }
+}
+
+@keyframes subject-breathe {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-wave,
+  .dashboard-orb,
+  .subject-orbit {
+    animation: none;
+  }
+}

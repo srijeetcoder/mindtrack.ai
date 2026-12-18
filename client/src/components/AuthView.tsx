@@ -51,11 +51,16 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
+    <div className="login-atmosphere relative min-h-[100dvh] overflow-hidden flex items-center justify-center px-4 py-10">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        <span className="login-wave" />
+        <span className="login-wave" />
+        <span className="login-wave" />
+      </div>
+      <div className="relative z-10 w-full max-w-md rounded-[24px] border border-white/70 bg-white/90 p-6 shadow-[0_24px_80px_rgba(49,91,76,.16)] backdrop-blur-xl sm:p-8">
         <div className="flex items-center gap-3 mb-6">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-700 text-white">
-            <BrainCircuit className="h-6 w-6" />
+             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#315B4C] text-white">
+             <BrainCircuit className="h-6 w-6" strokeWidth={1.8} />
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900">{t("appTitle")}</h1>

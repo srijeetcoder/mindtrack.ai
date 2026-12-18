@@ -14,22 +14,17 @@ import {
   type SubmitAttemptResponse,
 } from "../lib/api";
 
-const TOPICS = [
-  "Fractions",
-  "C Pointers",
-  "Python Loops",
-  "Data Structures & Algorithms",
-];
-
 interface QuizPanelProps {
   onAttemptCompleted: () => void;
+  topics?: string[];
+  onAddTopics?: () => void;
 }
 
-export function QuizPanel({ onAttemptCompleted }: QuizPanelProps) {
+export function QuizPanel({ onAttemptCompleted, topics = [], onAddTopics }: QuizPanelProps) {
   const { t, i18n } = useTranslation();
   const lang = (i18n.language === "bn" ? "bn" : "en") as "en" | "bn";
 
-  const [topic, setTopic] = useState("Fractions");
+  const [topic, setTopic] = useState(topics[0] ?? "Choose a topic");
   const [question, setQuestion] = useState<NextQuestionResponse | null>(null);
   const [showHints, setShowHints] = useState(false);
   const [studentAnswer, setStudentAnswer] = useState("");
@@ -51,7 +46,7 @@ export function QuizPanel({ onAttemptCompleted }: QuizPanelProps) {
       const data = await api.getNextQuestion(selectedTopic, lang);
       setQuestion(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load question");
+      setError(err instanceof Error ? err.message : t("quiz.loadError"));
     } finally {
       setLoadingQuestion(false);
     }
@@ -73,7 +68,7 @@ export function QuizPanel({ onAttemptCompleted }: QuizPanelProps) {
       setResult(res);
       onAttemptCompleted();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to submit answer");
+      setError(err instanceof Error ? err.message : t("quiz.submitError"));
     } finally {
       setSubmitting(false);
     }
@@ -89,7 +84,9 @@ export function QuizPanel({ onAttemptCompleted }: QuizPanelProps) {
               {t("quiz.selectTopic")}
             </label>
             <div className="flex flex-wrap gap-2">
-              {TOPICS.map((item) => (
+              {topics.length === 0 ? (
+                <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-secondary-text">{t("quiz.noTopics")}</p>{onAddTopics && <button type="button" onClick={onAddTopics} className="min-h-11 rounded-xl border border-primary-accent px-3 text-xs font-semibold text-primary-accent">{t("quiz.addTopics")}</button>}</div>
+              ) : topics.map((item) => (
                 <button
                   key={item}
                   type="button"
@@ -106,9 +103,9 @@ export function QuizPanel({ onAttemptCompleted }: QuizPanelProps) {
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={loadingQuestion}
+            <button
+              type="button"
+              disabled={loadingQuestion || topics.length === 0}
             onClick={() => loadNextQuestion(topic)}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-accent/90 disabled:opacity-50 transition"
           >

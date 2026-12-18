@@ -17,6 +17,7 @@ server/dist/
 *.db-journal
 server/prisma/*.db
 server/prisma/*.db-journal
+server/prisma/*.db.backup.*
 
 # Logs & OS
 *.log

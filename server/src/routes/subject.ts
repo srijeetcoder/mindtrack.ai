@@ -2,399 +2,245 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { prisma } from "../db.js";
+import { getAIProvider, syllabusAnalysisSchema } from "../services/ai.js";
 
 const router = Router();
-
 router.use(requireAuth, requireRole("STUDENT"));
 
-// Validation schemas
-const createSubjectSchema = z.object({
+const subjectSchema = z.object({
   name: z.string().trim().min(1).max(200),
-  description: z.string().max(2000).optional(),
-  academicLevel: z.string().max(100).optional(),
+  description: z.string().trim().max(2000).optional(),
+  academicLevel: z.string().trim().max(100).optional(),
   preferredLang: z.enum(["en", "bn"]).optional().default("en"),
-  learningGoal: z.string().max(2000).optional(),
+  learningGoal: z.string().trim().max(2000).optional(),
   batchId: z.string().cuid().optional(),
 });
-
-const updateSubjectSchema = z.object({
-  name: z.string().trim().min(1).max(200).optional(),
-  description: z.string().max(2000).optional(),
-  academicLevel: z.string().max(100).optional(),
-  preferredLang: z.enum(["en", "bn"]).optional(),
-  learningGoal: z.string().max(2000).optional(),
+const updateSubjectSchema = subjectSchema.partial().omit({ batchId: true }).extend({
   visibility: z.enum(["PRIVATE", "SHARED", "PUBLIC"]).optional(),
+  archivedAt: z.coerce.date().nullable().optional(),
 });
-
-const createTopicSchema = z.object({
+const topicSchema = z.object({
   parentTopicId: z.string().cuid().optional(),
   title: z.string().trim().min(1).max(200),
-  description: z.string().max(2000).optional(),
-  difficulty: z.string().max(50).optional(),
-  keyConcepts: z.string().optional(),
-  prerequisites: z.string().optional(),
-  learningObjectives: z.string().optional(),
+  description: z.string().trim().max(2000).optional(),
+  difficulty: z.string().trim().max(50).optional(),
+  keyConcepts: z.string().max(10000).optional(),
+  prerequisites: z.string().max(10000).optional(),
+  learningObjectives: z.string().max(10000).optional(),
   estimatedMinutes: z.number().int().positive().optional(),
   learningOrder: z.number().int().nonnegative().optional(),
 });
-
-const updateTopicSchema = z.object({
-  title: z.string().trim().min(1).max(200).optional(),
-  description: z.string().max(2000).optional(),
-  difficulty: z.string().max(50).optional(),
-  keyConcepts: z.string().optional(),
-  prerequisites: z.string().optional(),
-  learningObjectives: z.string().optional(),
-  estimatedMinutes: z.number().int().positive().optional(),
-  learningOrder: z.number().int().nonnegative().optional(),
-  status: z.enum(["NOT_STARTED", "IN_PROGRESS", "NEEDS_REVISION", "COMPLETED", "MASTERED"]).optional(),
+const updateTopicSchema = topicSchema.partial().extend({
   parentTopicId: z.string().cuid().nullable().optional(),
-  learningOrder: z.number().int().nonnegative().optional(),
-  estimatedMinutes: z.number().int().positive().optional(),
-  difficulty: z.string().max(50).optional(),
-  keyConcepts: z.string().optional(),
-  prerequisites: z.string().optional(),
-  learningObjectives: z.string().optional(),
+  status: z.enum(["NOT_STARTED", "IN_PROGRESS", "NEEDS_REVISION", "COMPLETED", "MASTERED"]).optional(),
 });
-
-const createResourceSchema = z.object({
+const reorderSchema = z.object({
+  topicOrders: z.array(z.object({ id: z.string().cuid(), learningOrder: z.number().int().nonnegative() })).min(1),
+});
+const resourceSchema = z.object({
   type: z.enum(["PDF", "DOCX", "TXT", "NOTE", "LINK"]),
   title: z.string().trim().min(1).max(200),
-  description: z.string().max(2000).optional(),
+  description: z.string().trim().max(2000).optional(),
   fileUrl: z.string().url().optional(),
-  content: z.string().optional(),
-  originalFilename: z.string().optional(),
+  content: z.string().max(100000).optional(),
+  originalFilename: z.string().max(255).optional(),
   fileSize: z.number().int().positive().optional(),
-  mimeType: z.string().optional(),
+  mimeType: z.string().max(100).optional(),
+});
+const analyzeSchema = z.object({
+  text: z.string().trim().min(20).max(50000),
+  language: z.enum(["en", "bn"]).optional().default("en"),
+});
+const confirmSchema = z.object({
+  subject: subjectSchema.omit({ batchId: true }),
+  topics: z.array(z.object({
+    title: z.string().trim().min(1).max(200),
+    description: z.string().max(2000).optional(),
+    difficulty: z.string().max(50).optional(),
+    keyConcepts: z.array(z.string().max(200)).default([]),
+    prerequisites: z.array(z.string().max(200)).default([]),
+    learningObjectives: z.array(z.string().max(500)).default([]),
+    learningOrder: z.number().int().nonnegative(),
+    subtopics: z.array(z.object({ title: z.string().trim().min(1).max(200) })).default([]),
+  })).max(100),
 });
 
-const updateSubjectSchema = z.object({
-  name: z.string().trim().min(1).max(200).optional(),
-  description: z.string().max(2000).optional(),
-  academicLevel: z.string().max(100).optional(),
-  preferredLang: z.enum(["en", "bn"]).optional(),
-  learningGoal: z.string().max(2000).optional(),
-  visibility: z.enum(["PRIVATE", "SHARED", "PUBLIC"]).optional(),
-});
-
-const router = Router();
-
-router.use(requireAuth, requireRole("STUDENT"));
-
-// Subject CRUD
-router.post("/", async (req, res) => {
-  const parsed = createSubjectSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: "Invalid subject data", details: parsed.error.flatten() });
-  }
-
-  const subject = await prisma.subject.create({
-    data: {
-      ...parsed.data,
-      studentId: req.user!.id,
-    },
+async function ownedSubject(id: string, studentId: string, includeArchived = false) {
+  return prisma.subject.findFirst({
+    where: { id, studentId, ...(includeArchived ? {} : { archivedAt: null }) },
   });
+}
 
-  res.status(201).json(subject);
+router.post("/analyze", async (req, res) => {
+  const parsed = analyzeSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid syllabus input", details: parsed.error.flatten() });
+  try {
+    const provider = getAIProvider();
+    if (!("analyzeSyllabus" in provider) || typeof provider.analyzeSyllabus !== "function") {
+      return res.status(503).json({ error: "Syllabus analysis is not available" });
+    }
+    const result = await provider.analyzeSyllabus(parsed.data.text, parsed.data.language);
+    const validated = syllabusAnalysisSchema.safeParse(result);
+    if (!validated.success) return res.status(502).json({ error: "AI curriculum output failed validation" });
+    return res.json({ proposal: validated.data, requiresConfirmation: true });
+  } catch {
+    return res.status(502).json({ error: "Unable to analyze syllabus right now. Please retry." });
+  }
+});
+
+router.post("/confirm", async (req, res) => {
+  const parsed = confirmSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid confirmed curriculum", details: parsed.error.flatten() });
+  const subject = await prisma.$transaction(async (tx) => {
+    const created = await tx.subject.create({ data: { ...parsed.data.subject, studentId: req.user!.id } });
+    for (const [index, item] of parsed.data.topics.entries()) {
+      const parent = await tx.topic.create({
+        data: {
+          subjectId: created.id, title: item.title, description: item.description, difficulty: item.difficulty,
+          keyConcepts: JSON.stringify(item.keyConcepts), prerequisites: JSON.stringify(item.prerequisites),
+          learningObjectives: JSON.stringify(item.learningObjectives), learningOrder: item.learningOrder ?? index,
+        },
+      });
+      if (item.subtopics.length) {
+        await tx.topic.createMany({
+          data: item.subtopics.map((subtopic, subIndex) => ({
+            subjectId: created.id, parentTopicId: parent.id, title: subtopic.title, learningOrder: subIndex,
+          })),
+        });
+      }
+    }
+    return created;
+  });
+  return res.status(201).json(subject);
+});
+
+router.post("/", async (req, res) => {
+  const parsed = subjectSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid subject data", details: parsed.error.flatten() });
+  const subject = await prisma.subject.create({ data: { ...parsed.data, studentId: req.user!.id } });
+  return res.status(201).json(subject);
 });
 
 router.get("/", async (req, res) => {
   const subjects = await prisma.subject.findMany({
-    where: { studentId: req.user!.id },
-    include: {
-      _count: { select: { topics: true } },
-      studyPlans: { select: { id: true, name: true } },
-    },
-    orderBy: { createdAt: "desc" },
+    where: { studentId: req.user!.id, archivedAt: null },
+    include: { _count: { select: { topics: true } } },
+    orderBy: { updatedAt: "desc" },
   });
-
-  res.json(subjects);
+  return res.json(subjects);
 });
 
 router.get("/:id", async (req, res) => {
   const subject = await prisma.subject.findFirst({
-    where: { id: req.params.id, studentId: req.user!.id },
+    where: { id: req.params.id, studentId: req.user!.id, archivedAt: null },
     include: {
-      topics: {
-        include: {
-          children: { select: { id: true, title: true, status: true, learningOrder: true } },
-          progress: { where: { studentId: req.user!.id }, select: { status: true, masteryLevel: true } },
-        },
-        resources: true,
-        studyPlans: { select: { id: true, name: true, status: true } },
-      },
-    });
+      topics: { orderBy: { learningOrder: "asc" }, include: { children: true, progress: { where: { studentId: req.user!.id } } } },
+      resources: { orderBy: { uploadedAt: "desc" } },
+      studyPlans: { select: { id: true, name: true, status: true } },
+    },
   });
-
-  if (!subject) {
-    return res.status(404).json({ error: "Subject not found" });
-  }
-
-  res.json(subject);
+  if (!subject) return res.status(404).json({ error: "Subject not found" });
+  return res.json(subject);
 });
 
 router.patch("/:id", async (req, res) => {
   const parsed = updateSubjectSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: "Invalid subject data", details: parsed.error.flatten() });
-  }
+  if (!parsed.success) return res.status(400).json({ error: "Invalid subject data", details: parsed.error.flatten() });
+  if (!(await ownedSubject(req.params.id, req.user!.id))) return res.status(404).json({ error: "Subject not found" });
+  return res.json(await prisma.subject.update({ where: { id: req.params.id }, data: parsed.data }));
+});
 
-  const subject = await prisma.subject.findFirst({
-    where: { id: req.params.id, studentId: req.user!.id },
-  });
-
-  if (!subject) {
-    return res.status(404).json({ error: "Subject not found" });
-  }
-
-  const updated = await prisma.subject.update({
-    where: { id: req.params.id },
-    data: parsed.data,
-  });
-
-  res.json(updated);
+router.post("/:id/archive", async (req, res) => {
+  if (!(await ownedSubject(req.params.id, req.user!.id))) return res.status(404).json({ error: "Subject not found" });
+  return res.json(await prisma.subject.update({ where: { id: req.params.id }, data: { archivedAt: new Date() } }));
 });
 
 router.delete("/:id", async (req, res) => {
-  const subject = await prisma.subject.findFirst({
-    where: { id: req.params.id, studentId: req.user!.id },
-  });
-
-  if (!subject) {
-    return res.status(404).json({ error: "Subject not found" });
-  }
-
+  if (!(await ownedSubject(req.params.id, req.user!.id, true))) return res.status(404).json({ error: "Subject not found" });
   await prisma.subject.delete({ where: { id: req.params.id } });
-  res.json({ success: true });
+  return res.json({ success: true });
 });
 
-// Topic CRUD
 router.post("/:subjectId/topics", async (req, res) => {
-  const parsed = createTopicSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: "Invalid topic data", details: parsed.error.flatten() });
+  const parsed = topicSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid topic data", details: parsed.error.flatten() });
+  if (!(await ownedSubject(req.params.subjectId, req.user!.id))) return res.status(404).json({ error: "Subject not found" });
+  if (parsed.data.parentTopicId && !(await prisma.topic.findFirst({ where: { id: parsed.data.parentTopicId, subjectId: req.params.subjectId } }))) {
+    return res.status(400).json({ error: "Parent topic not found" });
   }
-
-  const subject = await prisma.subject.findFirst({
-    where: { id: req.params.subjectId, studentId: req.user!.id },
-  });
-
-  if (!subject) {
-    return res.status(404).json({ error: "Subject not found" });
-  }
-
-  const maxOrder = await prisma.topic.findFirst({
-    where: { subjectId: req.params.subjectId },
-    orderBy: { learningOrder: "desc" },
-    select: { learningOrder: true },
-  });
-
-  const topic = await prisma.topic.create({
-    data: {
-      ...parsed.data,
-      subjectId: req.params.subjectId,
-      learningOrder: parsed.data.learningOrder ?? (maxOrder?.learningOrder ?? 0) + 1,
-    },
-  });
-
-  res.status(201).json(topic);
+  const last = await prisma.topic.findFirst({ where: { subjectId: req.params.subjectId }, orderBy: { learningOrder: "desc" }, select: { learningOrder: true } });
+  const topic = await prisma.topic.create({ data: { ...parsed.data, subjectId: req.params.subjectId, learningOrder: parsed.data.learningOrder ?? (last?.learningOrder ?? -1) + 1 } });
+  return res.status(201).json(topic);
 });
 
 router.get("/:subjectId/topics", async (req, res) => {
-  const subject = await prisma.subject.findFirst({
-    where: { id: req.params.subjectId, studentId: req.user!.id },
-  });
-
-  if (!subject) {
-    return res.status(404).json({ error: "Subject not found" });
-  }
-
-  const topics = await prisma.topic.findMany({
+  if (!(await ownedSubject(req.params.subjectId, req.user!.id))) return res.status(404).json({ error: "Subject not found" });
+  return res.json(await prisma.topic.findMany({
     where: { subjectId: req.params.subjectId, parentTopicId: null },
-    include: {
-      children: {
-        include: { children: { select: { id: true, title: true, status: true, learningOrder: true } } },
-      },
-      orderBy: { learningOrder: "asc" },
-    });
-  });
-
-  res.json(topics);
+    include: { children: { include: { children: true }, orderBy: { learningOrder: "asc" } }, progress: { where: { studentId: req.user!.id } } },
+    orderBy: { learningOrder: "asc" },
+  }));
 });
 
 router.get("/:subjectId/topics/:topicId", async (req, res) => {
   const topic = await prisma.topic.findFirst({
-    where: {
-      id: req.params.topicId,
-      subjectId: req.params.subjectId,
-      subject: { studentId: req.user!.id },
-    },
-    include: {
-      children: {
-        include: { children: true, progress: { where: { studentId: req.user!.id }, select: { status: true, masteryLevel: true } } },
-      },
-      progress: { where: { studentId: req.user!.id } },
-      resources: true,
-    },
+    where: { id: req.params.topicId, subjectId: req.params.subjectId, subject: { studentId: req.user!.id, archivedAt: null } },
+    include: { children: true, progress: { where: { studentId: req.user!.id } }, resources: true },
   });
-
-  if (!topic) {
-    return res.status(404).json({ error: "Topic not found" });
-  }
-
-  res.json(topic);
+  if (!topic) return res.status(404).json({ error: "Topic not found" });
+  return res.json(topic);
 });
 
 router.patch("/:subjectId/topics/:topicId", async (req, res) => {
   const parsed = updateTopicSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: "Invalid topic data", details: parsed.error.flatten() });
+  if (!parsed.success) return res.status(400).json({ error: "Invalid topic data", details: parsed.error.flatten() });
+  const topic = await prisma.topic.findFirst({ where: { id: req.params.topicId, subjectId: req.params.subjectId, subject: { studentId: req.user!.id, archivedAt: null } } });
+  if (!topic) return res.status(404).json({ error: "Topic not found" });
+  if (parsed.data.parentTopicId && !(await prisma.topic.findFirst({ where: { id: parsed.data.parentTopicId, subjectId: req.params.subjectId } }))) {
+    return res.status(400).json({ error: "Parent topic not found" });
   }
-
-  const topic = await prisma.topic.findFirst({
-    where: { id: req.params.topicId, subjectId: req.params.subjectId, subject: { studentId: req.user!.id } },
-  });
-
-  if (!topic) {
-    return res.status(404).json({ error: "Topic not found" });
-  }
-
-  const data = { ...parsed.data };
-  if (data.parentTopicId === "") data.parentTopicId = null;
-
-  const updated = await prisma.topic.update({
-    where: { id: req.params.topicId },
-    data,
-  });
-
-  res.json(updated);
+  return res.json(await prisma.topic.update({ where: { id: topic.id }, data: parsed.data }));
 });
 
 router.delete("/:subjectId/topics/:topicId", async (req, res) => {
-  const topic = await prisma.topic.findFirst({
-    where: { id: req.params.topicId, subjectId: req.params.subjectId, subject: { studentId: req.user!.id } },
-  });
-
-  if (!topic) {
-    return res.status(404).json({ error: "Topic not found" });
-  }
-
-  await prisma.topic.delete({ where: { id: req.params.topicId } });
-  res.json({ success: true });
+  const topic = await prisma.topic.findFirst({ where: { id: req.params.topicId, subjectId: req.params.subjectId, subject: { studentId: req.user!.id } } });
+  if (!topic) return res.status(404).json({ error: "Topic not found" });
+  await prisma.topic.delete({ where: { id: topic.id } });
+  return res.json({ success: true });
 });
 
-// Topic ordering
 router.post("/:subjectId/topics/reorder", async (req, res) => {
-  const { topicOrders } = z.object({
-    topicOrders: z.array(z.object({ id: z.string().cuid(), learningOrder: z.number().int().nonnegative() })),
-  }).safeParse(req.body);
-
-  if (!topicOrders.success) {
-    return res.status(400).json({ error: "Invalid topic orders", details: topicOrders.error.flatten() });
-  }
-
-  const topics = await prisma.topic.findMany({
-    where: { id: { in: topicOrders.data.topicOrders.map(t => t.id) }, subjectId: req.params.subjectId, subject: { studentId: req.user!.id } },
-    select: { id: true },
-  );
-
-  if (topics.length !== topicOrders.data.topicOrders.length) {
-    return res.status(400).json({ error: "One or more topics not found or not owned" });
-  }
-
-  await prisma.$transaction(
-    topicOrders.data.topicOrders.map(t =>
-      prisma.topic.update({ where: { id: t.id }, data: { learningOrder: t.learningOrder } })
-    )
-  );
-
-  res.json({ success: true });
+  const parsed = reorderSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid topic orders", details: parsed.error.flatten() });
+  const ids = parsed.data.topicOrders.map((item) => item.id);
+  const owned = await prisma.topic.findMany({ where: { id: { in: ids }, subjectId: req.params.subjectId, subject: { studentId: req.user!.id } }, select: { id: true } });
+  if (owned.length !== ids.length) return res.status(400).json({ error: "One or more topics not found or not owned" });
+  await prisma.$transaction(parsed.data.topicOrders.map((item) => prisma.topic.update({ where: { id: item.id }, data: { learningOrder: item.learningOrder } })));
+  return res.json({ success: true });
 });
 
-// Subject Resources
+router.get("/:subjectId/progress", async (req, res) => {
+  if (!(await ownedSubject(req.params.subjectId, req.user!.id))) return res.status(404).json({ error: "Subject not found" });
+  return res.json(await prisma.topicProgress.findMany({ where: { studentId: req.user!.id, topic: { subjectId: req.params.subjectId } }, include: { topic: true }, orderBy: { updatedAt: "desc" } }));
+});
+
 router.post("/:subjectId/resources", async (req, res) => {
-  const parsed = createResourceSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: "Invalid resource data", details: parsed.error.flatten() });
-  }
-
-  const subject = await prisma.subject.findFirst({
-    where: { id: req.params.subjectId, studentId: req.user!.id },
-  });
-
-  if (!subject) {
-    return res.status(404).json({ error: "Subject not found" });
-  }
-
-  const resource = await prisma.subjectResource.create({
-    data: {
-      ...parsed.data,
-      subjectId: req.params.subjectId,
-      uploadedBy: req.user!.id,
-    },
-  });
-
-  res.status(201).json(resource);
+  const parsed = resourceSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid resource data", details: parsed.error.flatten() });
+  if (!(await ownedSubject(req.params.subjectId, req.user!.id))) return res.status(404).json({ error: "Subject not found" });
+  return res.status(201).json(await prisma.subjectResource.create({ data: { ...parsed.data, subjectId: req.params.subjectId, uploadedBy: req.user!.id } }));
 });
 
 router.get("/:subjectId/resources", async (req, res) => {
-  const subject = await prisma.subject.findFirst({
-    where: { id: req.params.subjectId, studentId: req.user!.id },
-  });
-
-  if (!subject) {
-    return res.status(404).json({ error: "Subject not found" });
-  }
-
-  const resources = await prisma.subjectResource.findMany({
-    where: { subjectId: req.params.subjectId },
-    orderBy: { uploadedAt: "desc" },
-  });
-
-  res.json(resources);
-});
-
-router.get("/:subjectId/resources/:resourceId", async (req, res) => {
-  const resource = await prisma.subjectResource.findFirst({
-    where: { id: req.params.resourceId, subjectId: req.params.subjectId, subject: { studentId: req.user!.id } },
-  });
-
-  if (!resource) {
-    return res.status(404).json({ error: "Resource not found" });
-  }
-
-  res.json(resource);
-});
-
-router.patch("/:subjectId/resources/:resourceId", async (req, res) => {
-  const resource = await prisma.subjectResource.findFirst({
-    where: { id: req.params.resourceId, subjectId: req.params.subjectId, subject: { studentId: req.user!.id } },
-  });
-
-  if (!resource) {
-    return res.status(404).json({ error: "Resource not found" });
-  }
-
-  const updateData = req.body;
-  const updated = await prisma.subjectResource.update({
-    where: { id: req.params.resourceId },
-    data: updateData,
-  });
-
-  res.json(updated);
+  if (!(await ownedSubject(req.params.subjectId, req.user!.id))) return res.status(404).json({ error: "Subject not found" });
+  return res.json(await prisma.subjectResource.findMany({ where: { subjectId: req.params.subjectId }, orderBy: { uploadedAt: "desc" } }));
 });
 
 router.delete("/:subjectId/resources/:resourceId", async (req, res) => {
-  const resource = await prisma.subjectResource.findFirst({
-    where: { id: req.params.resourceId, subjectId: req.params.subjectId, subject: { studentId: req.user!.id } },
-  });
-
-  if (!resource) {
-    return res.status(404).json({ error: "Resource not found" });
-  }
-
-  await prisma.subjectResource.delete({ where: { id: req.params.resourceId } });
-  res.json({ success: true });
+  const resource = await prisma.subjectResource.findFirst({ where: { id: req.params.resourceId, subjectId: req.params.subjectId, subject: { studentId: req.user!.id } } });
+  if (!resource) return res.status(404).json({ error: "Resource not found" });
+  await prisma.subjectResource.delete({ where: { id: resource.id } });
+  return res.json({ success: true });
 });
 
 export default router;

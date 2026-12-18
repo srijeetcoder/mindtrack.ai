@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
 const TOKEN_KEY = "mindtrack_token";
 
 export function getStoredToken(): string | null {
@@ -92,6 +92,33 @@ export interface MemoryInspectResponse {
   }>;
 }
 
+export interface Subject {
+  id: string;
+  name: string;
+  description?: string | null;
+  academicLevel?: string | null;
+  learningGoal?: string | null;
+  preferredLang: "en" | "bn";
+  archivedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  _count?: { topics: number };
+  topics?: Topic[];
+}
+
+export interface Topic {
+  id: string;
+  subjectId: string;
+  parentTopicId?: string | null;
+  title: string;
+  description?: string | null;
+  status: "NOT_STARTED" | "IN_PROGRESS" | "NEEDS_REVISION" | "COMPLETED" | "MASTERED";
+  difficulty?: string | null;
+  learningOrder: number;
+  estimatedMinutes?: number | null;
+  children?: Topic[];
+}
+
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(init.headers);
@@ -168,5 +195,35 @@ export const api = {
       "/api/memory/forget-me",
       { method: "DELETE" }
     );
+  },
+  listSubjects() {
+    return apiFetch<Subject[]>("/api/subjects");
+  },
+  createSubject(payload: { name: string; description?: string; academicLevel?: string; learningGoal?: string; preferredLang?: "en" | "bn" }) {
+    return apiFetch<Subject>("/api/subjects", { method: "POST", body: JSON.stringify(payload) });
+  },
+  analyzeSyllabus(text: string, language: "en" | "bn") {
+    return apiFetch<{ proposal: { subject: { name: string; description: string; learningGoal?: string }; topics: Array<{ title: string; description?: string; keyConcepts: string[]; prerequisites: string[]; learningObjectives: string[]; learningOrder: number; subtopics: Array<{ title: string }> }> }; requiresConfirmation: boolean }>("/api/subjects/analyze", { method: "POST", body: JSON.stringify({ text, language }) });
+  },
+  confirmCurriculum(payload: unknown) {
+    return apiFetch<Subject>("/api/subjects/confirm", { method: "POST", body: JSON.stringify(payload) });
+  },
+  getSubject(id: string) {
+    return apiFetch<Subject>(`/api/subjects/${id}`);
+  },
+  updatePreferences(payload: { preferredLang?: "en" | "bn" }) {
+    return apiFetch<{ user: AuthUser }>("/api/auth/preferences", { method: "PATCH", body: JSON.stringify(payload) });
+  },
+  getTopics(subjectId: string) {
+    return apiFetch<Topic[]>(`/api/subjects/${subjectId}/topics`);
+  },
+  createTopic(subjectId: string, payload: { title: string; description?: string; difficulty?: string; learningOrder?: number }) {
+    return apiFetch<Topic>(`/api/subjects/${subjectId}/topics`, { method: "POST", body: JSON.stringify(payload) });
+  },
+  updateTopic(subjectId: string, topicId: string, payload: Partial<Pick<Topic, "title" | "description" | "status" | "difficulty" | "learningOrder">>) {
+    return apiFetch<Topic>(`/api/subjects/${subjectId}/topics/${topicId}`, { method: "PATCH", body: JSON.stringify(payload) });
+  },
+  archiveSubject(id: string) {
+    return apiFetch<Subject>(`/api/subjects/${id}/archive`, { method: "POST" });
   },
 };

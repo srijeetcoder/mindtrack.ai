@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MindTrack AI">
+  <rect width="64" height="64" rx="16" fill="#315B4C"/>
+  <path d="M17 43V21h6l9 11 9-11h6v22h-6V31l-9 11-9-11v12z" fill="#fff"/>
+</svg>
