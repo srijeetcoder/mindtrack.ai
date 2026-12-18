@@ -31,27 +31,13 @@ jobs:
         with:
           script: |
             const body = context.payload.comment?.body ?? "";
-            const match = body.match(/^\\/opencode\\s+([\\s\\S]+)$/i);
-            if (!match || !match[1].trim()) {
+            const prefix = "/opencode ";
+            if (!body.startsWith(prefix) || !body.slice(prefix.length).trim()) {
               core.setFailed("Use /opencode followed by a task.");
               return;
             }
-
-            const { data: pr } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number,
-            });
-
-            const expectedRepo = `${context.repo.owner}/${context.repo.repo}`;
-            if (!pr.head.repo || pr.head.repo.full_name !== expectedRepo) {
-              core.setFailed("OpenCode only runs on pull requests from this repository, not forks.");
-              return;
-            }
-
-            core.setOutput("head_sha", pr.head.sha);
-            core.setOutput("head_ref", pr.head.ref);
-            core.setOutput("prompt", match[1].trim());
+            const task = body.slice(prefix.length).trim();
+            core.setOutput("prompt", task);
             core.setOutput("pr_number", String(pr.number));
 
       - name: Check out pull request branch
@@ -103,7 +89,7 @@ jobs:
           PROMPT
           printf '%s\n' "$OPENCODE_PROMPT" >> /tmp/opencode-task.txt
 
-          opencode run --auto --model "$OPENCODE_MODEL" "$(cat /tmp/opencode-task.txt)"
+          opencode run --standalone --auto --model "$OPENCODE_MODEL" "$(cat /tmp/opencode-task.txt)"
 
       - name: Commit and push changes to the same pull request
         id: push
