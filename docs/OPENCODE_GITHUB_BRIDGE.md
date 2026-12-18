@@ -19,7 +19,7 @@ For safety, the workflow ignores comments from other accounts and PRs from forks
 In **Repository → Settings → Secrets and variables → Actions**, add:
 
 - **Variable** `OPENCODE_MODEL`: the exact `provider/model` identifier shown by `/models` in your OpenCode installation.
-- **One provider secret** matching that model, for example `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `OPENROUTER_API_KEY`.
+- **One provider secret** matching that model, for example `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `OPENROUTER_API_KEY`. For Google, add `GEMINI_API_KEY`; the workflow also exposes it as `GOOGLE_GENERATIVE_AI_API_KEY` and `GOOGLE_API_KEY` for provider compatibility.
 
 Do not put API keys in this repository, workflow YAML, issue comments, or commit history. A local OpenCode browser/OAuth login is not automatically available to a GitHub Actions runner; the runner needs a provider credential of its own.
 
