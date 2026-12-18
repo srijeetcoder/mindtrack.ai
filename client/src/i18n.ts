@@ -45,6 +45,11 @@ const resources = {
         reasoningInvalid: "Misconception Detected",
         masteryProgress: "Mastery Progress",
         briefingLabel: "Geniffy Memory Briefing Used",
+        emptyStateTitle: "Ready to start learning?",
+        emptyStateDesc: "Select a topic above and click \"Load Next Question\" to begin your adaptive learning session.",
+        emptyStateStep1: "Choose your topic",
+        emptyStateStep2: "Load a question",
+        emptyStateStep3: "Submit your answer & reasoning",
       },
       status: {
         ACTIVE: "Active Misconception (0/2)",
@@ -128,6 +133,11 @@ const resources = {
         reasoningInvalid: "ভ্রান্ত ধারণা শনাক্ত হয়েছে",
         masteryProgress: "দক্ষতার অগ্রগতি",
         briefingLabel: "ব্যবহৃত জেনিফি মেমরি ব্রিফিং",
+        emptyStateTitle: "শেখা শুরু করতে প্রস্তুত?",
+        emptyStateDesc: "উপরোক্ত বিষয় থেকে একটি নির্বাচন করুন এবং \"পরবর্তী প্রশ্ন লোড করুন\" ক্লিক করে আপনার অভিযোজিত শেখার সেশন শুরু করুন।",
+        emptyStateStep1: "আপনার বিষয় নির্বাচন করুন",
+        emptyStateStep2: "একটি প্রশ্ন লোড করুন",
+        emptyStateStep3: "আপনার উত্তর ও যুক্তি জমা দিন",
       },
       status: {
         ACTIVE: "সক্রিয় ভ্রান্ত ধারণা (০/২)",

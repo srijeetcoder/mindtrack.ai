@@ -12,7 +12,7 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
 
   if (loading && !dashboard) {
     return (
-      <div className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-secondary-text">
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
         Loading...
       </div>
     );
@@ -27,7 +27,7 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
       label: t("history.totalAttempts"),
       value: dashboard.stats.totalAttempts,
       icon: Clock,
-      tone: "text-secondary-text bg-secondary/10 border border-border",
+      tone: "text-slate-700 bg-slate-100 border border-slate-200",
     },
     {
       label: t("history.active"),
@@ -39,7 +39,7 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
       label: t("history.reinforcing"),
       value: dashboard.stats.reinforcingMisconceptions,
       icon: CheckCircle2,
-      tone: "text-amber-800 bg-amber-50 border border-amber-200",
+      tone: "text-amber-700 bg-amber-50 border border-amber-200",
     },
     {
       label: t("history.mastered"),
@@ -50,7 +50,7 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-[1100px] mx-auto">
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {statCards.map((card) => {
@@ -58,28 +58,28 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
           return (
             <div
               key={card.label}
-              className="rounded-2xl border border-border bg-surface p-4 shadow-sm"
+              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-secondary-text">{card.label}</span>
+                <span className="text-xs font-medium text-slate-500">{card.label}</span>
                 <span className={`rounded-lg p-1.5 ${card.tone}`}>
                   <Icon className="h-4 w-4" />
                 </span>
               </div>
-              <p className="mt-2 text-2xl font-bold text-primary-text">{card.value}</p>
+              <p className="mt-2 text-2xl font-bold text-slate-900">{card.value}</p>
             </div>
           );
         })}
       </div>
 
       {/* Tracked Misconceptions */}
-      <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-4">
-        <h2 className="text-base font-semibold text-primary-text">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+        <h2 className="text-base font-semibold text-slate-900">
           {t("history.misconceptionsTitle")}
         </h2>
 
         {dashboard.misconceptions.length === 0 ? (
-          <p className="text-sm text-secondary-text">{t("history.noMisconceptions")}</p>
+          <p className="text-sm text-slate-500">{t("history.noMisconceptions")}</p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {dashboard.misconceptions.map((m) => {
@@ -87,14 +87,14 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
               return (
                 <div
                   key={m.id}
-                  className="rounded-xl border border-border bg-surface p-4 space-y-2.5"
+                  className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-primary-accent">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
                         {m.topic}
                       </span>
-                      <p className="font-mono text-xs text-primary-text font-semibold">
+                      <p className="font-mono text-xs text-slate-900 font-semibold">
                         {m.misconceptionKey}
                       </p>
                     </div>
@@ -111,9 +111,9 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
                     </span>
                   </div>
 
-                  <p className="text-xs text-secondary-text leading-relaxed">{m.description}</p>
+                  <p className="text-xs text-slate-600 leading-relaxed">{m.description}</p>
 
-                  <div className="h-1.5 w-full rounded-full bg-secondary/10 border border-border overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-slate-100 border border-slate-200 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all ${
                         m.status === "MASTERED"
@@ -133,15 +133,15 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
       </div>
 
       {/* Attempt History */}
-      <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-4">
-        <h2 className="text-base font-semibold text-primary-text">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+        <h2 className="text-base font-semibold text-slate-900">
           {t("history.attemptsTitle")}
         </h2>
 
         {dashboard.attempts.length === 0 ? (
-          <p className="text-sm text-secondary-text">{t("history.noAttempts")}</p>
+          <p className="text-sm text-slate-500">{t("history.noAttempts")}</p>
         ) : (
-          <div className="divide-y divide-border">
+          <div className="divide-y divide-slate-100">
             {dashboard.attempts.map((a) => (
               <div key={a.id} className="py-4 first:pt-0 last:pb-0 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -151,35 +151,35 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
                     ) : (
                       <XCircle className="h-4 w-4 text-rose-500 shrink-0" />
                     )}
-                    <span className="text-xs font-semibold text-primary-accent">{a.topic}</span>
+                    <span className="text-xs font-semibold text-emerald-700">{a.topic}</span>
                     {a.isTargeted && (
                       <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 border border-amber-200">
                         {t("quiz.targetedBadge")}
                       </span>
                     )}
                   </div>
-                  <span className="text-xs text-secondary-text">
+                  <span className="text-xs text-slate-400">
                     {new Date(a.createdAt).toLocaleString()}
                   </span>
                 </div>
 
-                <p className="text-sm font-medium text-primary-text">{a.questionText}</p>
-                <div className="grid sm:grid-cols-2 gap-2 text-xs text-secondary-text bg-secondary/5 rounded-lg p-3">
+                <p className="text-sm font-medium text-slate-900">{a.questionText}</p>
+                <div className="grid sm:grid-cols-2 gap-2 text-xs text-slate-600 bg-slate-50 rounded-lg p-3">
                   <div>
-                    <span className="font-semibold text-secondary-text">
+                    <span className="font-semibold text-slate-700">
                       {t("history.answerLabel")}:
                     </span>{" "}
                     {a.studentAnswer}
                   </div>
                   <div>
-                    <span className="font-semibold text-secondary-text">
+                    <span className="font-semibold text-slate-700">
                       {t("history.reasoningLabel")}:
                     </span>{" "}
                     {a.studentReasoning}
                   </div>
                 </div>
-                <p className="text-xs text-secondary-text">
-                  <span className="font-semibold text-secondary-text">
+                <p className="text-xs text-slate-600">
+                  <span className="font-semibold text-slate-700">
                     {t("history.feedbackLabel")}:
                   </span>{" "}
                   {a.aiFeedback}

@@ -61,15 +61,15 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-4">
+    <div className="space-y-6 max-w-[1100px] mx-auto">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
         <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-primary-accent/10 p-2.5 text-primary-accent">
+          <div className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700">
             <Brain className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-primary-text">{t("memory.title")}</h2>
-            <p className="text-xs text-secondary-text">{t("memory.subtitle")}</p>
+            <h2 className="text-base font-semibold text-slate-900">{t("memory.title")}</h2>
+            <p className="text-xs text-slate-500">{t("memory.subtitle")}</p>
           </div>
         </div>
 
@@ -85,12 +85,12 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("memory.queryPlaceholder")}
-            className="flex-1 rounded-xl border border-border px-3.5 py-2 text-sm focus:border-primary-accent focus:outline-none focus:ring-2 focus:ring-primary-accent/20"
+            className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
           />
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-secondary px-4 py-2 text-sm font-medium text-white hover:bg-secondary/90 disabled:opacity-50 transition"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 transition"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -109,32 +109,32 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
 
         {data && (
           <div className="space-y-5 pt-2">
-            <div className="rounded-xl border border-primary-accent/20 bg-primary-accent/5 p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-primary-accent mb-2">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-emerald-700 mb-2">
                 {t("memory.contextHeading")}
               </h3>
-              <p className="text-sm text-primary-text whitespace-pre-wrap leading-relaxed">
+              <p className="text-sm text-slate-900 whitespace-pre-wrap leading-relaxed">
                 {data.context}
               </p>
             </div>
 
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-secondary-text mb-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">
                 {t("memory.recordsHeading")} ({data.memories.length})
               </h3>
 
               {data.memories.length === 0 ? (
-                <p className="text-sm text-secondary-text">{t("memory.noRecords")}</p>
+                <p className="text-sm text-slate-500">{t("memory.noRecords")}</p>
               ) : (
                 <div className="space-y-2.5">
                   {data.memories.map((m) => (
                     <div
                       key={m.id}
-                      className="flex items-start justify-between gap-3 rounded-xl border border-border bg-surface p-3.5"
+                      className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5"
                     >
                       <div className="space-y-1">
-                        <p className="text-sm text-primary-text">{m.text}</p>
-                        <div className="flex flex-wrap gap-2 text-[11px] text-secondary-text">
+                        <p className="text-sm text-slate-900">{m.text}</p>
+                        <div className="flex flex-wrap gap-2 text-[11px] text-slate-500">
                           <span>ID: #{m.id}</span>
                           <span>• {m.kind}</span>
                           <span>• {m.status}</span>
@@ -181,15 +181,15 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
       {/* Confirmation Modal */}
       {confirmForgetMe && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-xl space-y-4">
-            <h3 className="text-lg font-bold text-primary-text">{t("memory.confirmTitle")}</h3>
-            <p className="text-sm text-secondary-text">{t("memory.confirmDesc")}</p>
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">{t("memory.confirmTitle")}</h3>
+            <p className="text-sm text-slate-600">{t("memory.confirmDesc")}</p>
             <div className="flex justify-end gap-3 pt-2">
               <button
                 type="button"
                 disabled={erasingAll}
                 onClick={() => setConfirmForgetMe(false)}
-                className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-secondary-text hover:bg-secondary transition"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 transition"
               >
                 {t("memory.cancel")}
               </button>
