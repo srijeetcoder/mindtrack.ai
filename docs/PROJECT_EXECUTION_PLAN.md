@@ -66,3 +66,14 @@ External PostgreSQL credentials and deployment accounts are still required for t
 - [x] Live correction job persisted and completed (`attemptCount=1`, `status=COMPLETED`).
 - [x] Browser rendered the selected Mathematics/Fractions tutor and question form with no console errors.
 - [x] Dashboard circles were moved behind the interface stacking context and given opaque tutor surfaces for readability.
+
+## Follow-up subject switching and quiz action verification
+
+- [x] Tutor dropdown uses the saved subject list and fetches full details on every switch.
+- [x] Added visible `Add another subject` action with manual, recommended, and custom subject paths.
+- [x] New subject creation refreshes the list, selects the new subject, and returns to Tutor.
+- [x] Browser verified independent Maths and Science subjects repeatedly switch with isolated topics (`Integration` vs no Science topics).
+- [x] Defined Tailwind v4 semantic color tokens and added explicit green primary quiz action styles.
+- [x] Browser verified `Load Next Question` is visible, enabled for Maths/Integration, and generated a real Gemini question.
+- [x] Browser submitted a real answer/reasoning pair and displayed AI evaluation feedback plus `Continue Learning (Next Question)`.
+- [x] Browser network verified question `200`, submission `201`, and dashboard refresh `200`; no application console errors.

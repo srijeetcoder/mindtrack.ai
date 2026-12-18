@@ -4,6 +4,15 @@
 @tailwind components;
 @tailwind utilities;
 
+@theme {
+  --color-primary-accent: #315b4c;
+  --color-primary-text: #252b29;
+  --color-secondary-text: #747c76;
+  --color-secondary: #315b4c;
+  --color-surface: #ffffff;
+  --color-border: #e6e5de;
+}
+
 :root {
   color: #252b29;
   background: #f5f4ef;

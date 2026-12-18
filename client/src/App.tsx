@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
   GraduationCap, History, Languages, LayoutDashboard, LogOut, Menu, Plus, Settings,
@@ -42,6 +42,8 @@ export default function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [setupPreset, setSetupPreset] = useState<RecommendedSubject | undefined>();
+  const [setupReturnScreen, setSetupReturnScreen] = useState<Screen>("subjects");
+  const subjectRequestRef = useRef(0);
 
   const refresh = useCallback(async () => {
     const [nextSubjects, nextDashboard] = await Promise.all([api.listSubjects(), api.getDashboard()]);
@@ -64,15 +66,19 @@ export default function App() {
   }
 
   async function selectSubject(subject: Subject) {
+    const requestId = ++subjectRequestRef.current;
+    setSelectedSubject(subject);
     try {
-      setSelectedSubject(await api.getSubject(subject.id));
+      const detail = await api.getSubject(subject.id);
+      if (requestId === subjectRequestRef.current) setSelectedSubject(detail);
     } catch {
-      setSelectedSubject(subject);
+      if (requestId === subjectRequestRef.current) setSelectedSubject(subject);
     }
   }
 
-  function openSubjectSetup(preset?: RecommendedSubject) {
+  function openSubjectSetup(preset?: RecommendedSubject, returnScreen: Screen = "subjects") {
     setSetupPreset(preset);
+    setSetupReturnScreen(returnScreen);
     setShowSetup(true);
   }
 
@@ -92,7 +98,7 @@ export default function App() {
     setSetupPreset(undefined);
     setSelectedSubject(await api.getSubject(subject.id).catch(() => subject));
     await refresh();
-    setScreen("subjects");
+    setScreen(setupReturnScreen);
   }
 
   if (loading) return <div className="min-h-[100dvh] grid place-items-center bg-[#F5F4EF] text-[#747C76]">{t("common.loading")}</div>;
@@ -124,7 +130,7 @@ export default function App() {
            <div className="relative z-10 mb-8 flex items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-[#315B4C]">{t(activeNav.label)}</p><h1 className="mt-2 text-3xl font-semibold tracking-tight lg:text-4xl">{screen === "home" ? `${t("home.greeting")} ${user.name.split(" ")[0]}.` : t(activeNav.label)}</h1><p className="mt-2 max-w-2xl text-sm text-[#747C76]">{screen === "home" ? t("home.subtitle") : t("home.workspace")}</p></div>{(screen === "subjects" || screen === "home") && <button onClick={() => openSubjectSetup()} className="hidden min-h-11 items-center gap-2 rounded-xl bg-[#315B4C] px-4 py-2.5 text-sm font-semibold text-white sm:inline-flex"><Plus className="h-4 w-4" strokeWidth={1.8} /> {t("subjects.setup.title")}</button>}</div>
           {screen === "home" && <HomeView subjects={subjects} dashboard={dashboard} activeMisconceptions={activeMisconceptions} totalAttempts={totalAttempts} onSubjects={() => setScreen("subjects")} onTutor={() => { if (subjects[0]) void selectSubject(subjects[0]); setScreen("tutor"); }} onSelect={(subject) => { void selectSubject(subject); setScreen("subjects"); }} onCreate={openSubjectSetup} />}
           {screen === "subjects" && <SubjectsView subjects={subjects} selected={selectedSubject} onSelect={(subject) => void selectSubject(subject)} onTutor={() => setScreen("tutor")} onAdd={() => openSubjectSetup()} onCreate={openSubjectSetup} />}
-          {screen === "tutor" && <TutorView subjects={subjects} selected={selectedSubject} onSelect={(subject) => void selectSubject(subject)} onAddTopics={() => setScreen("subjects")} onCreate={openSubjectSetup} onRefresh={() => void refresh()} onAttempt={() => void refresh()} />}
+          {screen === "tutor" && <TutorView subjects={subjects} selected={selectedSubject} onSelect={(subject) => void selectSubject(subject)} onAddTopics={() => setScreen("subjects")} onAddSubject={() => openSubjectSetup(undefined, "tutor")} onCreate={(preset) => openSubjectSetup(preset, "tutor")} onRefresh={() => void refresh()} onAttempt={() => void refresh()} />}
           {screen === "progress" && <HistoryPanel dashboard={dashboard} loading={!dashboard} />}
           {screen === "memory" && <MemoryPanel onForgotten={logout} />}
           {screen === "plan" && <EmptyView icon={Target} title="Build a plan that fits your week" copy="Choose a subject, set a weekly rhythm, and let MindTrack turn your confirmed topics into a focused sequence." action="Choose a subject" onClick={() => setScreen("subjects")} />}
@@ -145,5 +151,15 @@ function HomeView({ subjects, dashboard, activeMisconceptions, totalAttempts, on
 function Metric({ icon: Icon, label, value }: { icon: typeof BookOpen; label: string; value: number }) { return <Surface className="p-5"><Icon className="h-5 w-5 text-[#315B4C]" /><p className="mt-4 text-3xl font-semibold">{value}</p><p className="mt-1 text-sm text-[#747C76]">{label}</p></Surface>; }
 function EmptyView({ icon: Icon, title, copy, action, onClick }: { icon: typeof Target; title: string; copy: string; action: string; onClick: () => void }) { return <Surface className="p-8 text-center"><Icon className="mx-auto h-8 w-8 text-[#315B4C]" /><h2 className="mt-4 text-xl font-semibold">{title}</h2><p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#747C76]">{copy}</p><button onClick={onClick} className="mt-6 rounded-xl bg-[#315B4C] px-4 py-2.5 text-sm font-semibold text-white">{action}</button></Surface>; }
 function SubjectsView({ subjects, selected, onSelect, onTutor, onAdd, onCreate }: { subjects: Subject[]; selected: Subject | null; onSelect: (s: Subject) => void; onTutor: () => void; onAdd: () => void; onCreate: (preset?: RecommendedSubject) => void }) { const { t } = useTranslation(); return <div className="space-y-6"><RecommendedSubjects onCreate={onCreate} /><div className="grid gap-6 lg:grid-cols-[.9fr_1.1fr]"><div className="space-y-3">{subjects.map((subject) => <button key={subject.id} onClick={() => onSelect(subject)} className={`w-full rounded-2xl border p-5 text-left ${selected?.id === subject.id ? "border-[#315B4C] bg-white" : "border-[#E6E5DE] bg-white/60"}`}><div className="flex items-center justify-between"><span className="font-semibold">{subject.name}</span><ChevronRight className="h-4 w-4 text-[#747C76]" /></div><p className="mt-2 text-sm text-[#747C76]">{subject._count?.topics ?? 0} {t("home.topics")}</p></button>)}{subjects.length === 0 && <EmptyView icon={BookOpen} title={t("subjects.emptyTitle")} copy={t("subjects.emptyCopy")} action={t("subjects.setup.title")} onClick={onAdd} />}</div>{selected ? <Surface className="p-6"><p className="text-xs font-bold uppercase tracking-widest text-[#315B4C]">{t("home.learningPath")}</p><h2 className="mt-2 text-2xl font-semibold">{selected.name}</h2><p className="mt-2 text-sm text-[#747C76]">{selected.description || selected.learningGoal || t("home.addGoal")}</p><div className="mt-7 space-y-3">{(selected.topics || []).map((topic, index) => <div key={topic.id} className="flex items-center gap-3 rounded-xl bg-[#F5F4EF] p-4"><span className="grid h-7 w-7 place-items-center rounded-full bg-white text-xs font-semibold text-[#315B4C]">{index + 1}</span><div><p className="text-sm font-semibold">{topic.title}</p><p className="text-xs text-[#747C76]">{topic.status.replace("_", " ").toLowerCase()}</p></div></div>)}</div><div className="mt-5"><TopicQuickAdd subjectId={selected.id} onCreated={() => void onSelect(selected)} /></div><button onClick={onTutor} className="mt-7 inline-flex items-center gap-2 rounded-xl bg-[#315B4C] px-4 py-3 text-sm font-semibold text-white">{t("home.continueTutor")} <ChevronRight className="h-4 w-4" /></button></Surface> : <EmptyView icon={BookOpen} title={t("home.chooseSubject")} copy={t("home.chooseSubjectCopy")} action={t("subjects.setup.title")} onClick={onAdd} />}</div></div>; }
-function TutorView({ subjects, selected, onSelect, onAddTopics, onCreate, onRefresh, onAttempt }: { subjects: Subject[]; selected: Subject | null; onSelect: (s: Subject) => void; onAddTopics: () => void; onCreate: (preset?: RecommendedSubject) => void; onRefresh: () => void; onAttempt: () => void }) { const { t } = useTranslation(); const refreshSelected = () => { if (selected) void api.getSubject(selected.id).then(onSelect); onRefresh(); }; return <div className="space-y-5">{subjects.length === 0 && <RecommendedSubjects onCreate={onCreate} />}{subjects.length > 0 && <select aria-label={t("tutor.chooseSubject")} value={selected?.id ?? ""} onChange={(e) => { const found = subjects.find((s) => s.id === e.target.value); if (found) onSelect(found); }} className="min-h-11 rounded-xl border border-[#D8D8D0] bg-white px-3 py-2.5 text-sm"><option value="">{t("tutor.chooseSubject")}</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}{selected && selected.topics?.length === 0 && <div className="grid gap-3 sm:grid-cols-2"><TopicQuickAdd subjectId={selected.id} onCreated={refreshSelected} /><TopicSuggestionPanel subjectId={selected.id} onCreated={refreshSelected} /></div>}<QuizPanel key={selected?.id ?? "none"} subjectId={selected?.id} topics={selected?.topics?.map((topic) => ({ id: topic.id, title: topic.title }))} onAddTopics={onAddTopics} onAttemptCompleted={onAttempt} /></div>; }
+function TutorView({ subjects, selected, onSelect, onAddTopics, onAddSubject, onCreate, onRefresh, onAttempt }: { subjects: Subject[]; selected: Subject | null; onSelect: (s: Subject) => void; onAddTopics: () => void; onAddSubject: () => void; onCreate: (preset?: RecommendedSubject) => void; onRefresh: () => void; onAttempt: () => void }) {
+  const { t } = useTranslation();
+  const [showRecommendations, setShowRecommendations] = useState(false);
+  const refreshSelected = () => { if (selected) void api.getSubject(selected.id).then(onSelect); onRefresh(); };
+  return <div className="space-y-5">
+    {subjects.length === 0 && <div className="space-y-4"><RecommendedSubjects onCreate={onCreate} /><button type="button" onClick={onAddSubject} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#315B4C] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#26493D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2"><Plus className="h-4 w-4" strokeWidth={1.8} /> {t("tutor.addAnotherSubject")}</button></div>}
+    {subjects.length > 0 && <div className="space-y-3"><div className="flex flex-col gap-3 sm:flex-row sm:items-end"><label className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-[#747C76]">{t("tutor.chooseSubject")}<select aria-label={t("tutor.chooseSubject")} value={selected?.id ?? ""} onChange={(e) => { const found = subjects.find((s) => s.id === e.target.value); if (found) onSelect(found); }} className="mt-2 min-h-11 w-full rounded-xl border border-[#D8D8D0] bg-white px-3 py-2.5 text-sm text-[#252B29] outline-none focus:border-[#315B4C] focus:ring-2 focus:ring-[#315B4C]/20"><option value="">{t("tutor.chooseSubject")}</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label><button type="button" onClick={onAddSubject} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#315B4C] px-4 text-sm font-semibold text-[#315B4C] transition hover:bg-[#EEF4EF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2"><Plus className="h-4 w-4" strokeWidth={1.8} /> {t("tutor.addAnotherSubject")}</button></div><button type="button" onClick={() => setShowRecommendations((current) => !current)} className="text-sm font-semibold text-[#315B4C] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C]">{showRecommendations ? t("tutor.hideRecommendations") : t("tutor.browseRecommendations")}</button>{showRecommendations && <RecommendedSubjects onCreate={onCreate} />}</div>}
+    {selected && selected.topics?.length === 0 && <div className="grid gap-3 sm:grid-cols-2"><TopicQuickAdd subjectId={selected.id} onCreated={refreshSelected} /><TopicSuggestionPanel subjectId={selected.id} onCreated={refreshSelected} /></div>}
+    <QuizPanel key={selected?.id ?? "none"} subjectId={selected?.id} topics={selected?.topics?.map((topic) => ({ id: topic.id, title: topic.title }))} onAddTopics={onAddTopics} onAttemptCompleted={onAttempt} />
+  </div>;
+}
 function SettingsView({ user, onLanguage }: { user: AuthUser; onLanguage: () => void }) { const { t } = useTranslation(); return <div className="max-w-2xl space-y-5"><Surface className="p-6"><div className="flex items-center gap-4"><div className="grid h-12 w-12 place-items-center rounded-full bg-[#315B4C] text-white"><CircleUserRound strokeWidth={1.8} /></div><div><h2 className="font-semibold">{user.name}</h2><p className="text-sm text-[#747C76]">{user.email}</p></div></div></Surface><Surface className="divide-y divide-[#E6E5DE]"><button onClick={onLanguage} className="flex min-h-16 w-full items-center justify-between p-5 text-left"><span><span className="block text-sm font-semibold">{t("settings.language")}</span><span className="mt-1 block text-xs text-[#747C76]">{t("settings.languageCopy")}</span></span><Languages className="h-4 w-4" strokeWidth={1.8} /></button><div className="p-5"><p className="text-sm font-semibold">{t("settings.preferences")}</p><p className="mt-1 text-xs text-[#747C76]">{t("settings.preferencesCopy")}</p></div></Surface></div>; }

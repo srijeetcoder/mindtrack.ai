@@ -112,7 +112,12 @@ const resources = {
         },
         emptyTitle: "No subjects yet",
         emptyCopy: "Your library will appear here.",
-      tutor: { chooseSubject: "Choose a subject" },
+      tutor: {
+        chooseSubject: "Choose a subject",
+        addAnotherSubject: "Add another subject",
+        browseRecommendations: "Browse recommended subjects",
+        hideRecommendations: "Hide recommended subjects",
+      },
       settings: { preferences: "Learning preferences", preferencesCopy: "Difficulty and weekly goals will be used by your study plan.", language: "Language", languageCopy: "English and Bengali" },
       auth: {
         loginTab: "Sign In",
@@ -322,7 +327,12 @@ const resources = {
         },
         emptyTitle: "এখনো কোনো বিষয় নেই",
         emptyCopy: "আপনার লাইব্রেরি এখানে দেখা যাবে।",
-      tutor: { chooseSubject: "একটি বিষয় বেছে নিন" },
+      tutor: {
+        chooseSubject: "একটি বিষয় বেছে নিন",
+        addAnotherSubject: "আরেকটি বিষয় যোগ করুন",
+        browseRecommendations: "প্রস্তাবিত বিষয় দেখুন",
+        hideRecommendations: "প্রস্তাবিত বিষয় লুকান",
+      },
       settings: { preferences: "শেখার পছন্দ", preferencesCopy: "পড়ার পরিকল্পনায় আপনার কঠিনতার স্তর ও সাপ্তাহিক লক্ষ্য ব্যবহার করা হবে।", language: "ভাষা", languageCopy: "ইংরেজি ও বাংলা" },
       tabs: {
         quiz: "অভিযোজিত কুইজ",
