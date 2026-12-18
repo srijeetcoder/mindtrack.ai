@@ -72,6 +72,16 @@ const resources = {
           topicName: "Topic name",
           saveTopic: "Save topic",
         },
+        topics: {
+          suggest: "Suggest topics with AI",
+          suggestTitle: "Build topics with syllabus AI",
+          suggestCopy: "Review and edit the suggestions before saving them to this subject.",
+          syllabusPlaceholder: "Paste at least one paragraph from your syllabus...",
+          syllabusRequired: "Paste at least 20 characters so AI can suggest useful topics.",
+          generate: "Generate suggestions",
+          review: "Review before saving",
+          save: "Save topics",
+        },
       },
       home: {
         greeting: "Good to see you,",
@@ -271,6 +281,16 @@ const resources = {
           addTopic: "বিষয় যোগ করুন",
           topicName: "বিষয়ের নাম",
           saveTopic: "বিষয় সংরক্ষণ করুন",
+        },
+        topics: {
+          suggest: "এআই দিয়ে বিষয় সাজান",
+          suggestTitle: "সিলেবাস এআই দিয়ে বিষয় তৈরি করুন",
+          suggestCopy: "এই বিষয়ে সংরক্ষণ করার আগে প্রস্তাবগুলো পর্যালোচনা ও সম্পাদনা করুন।",
+          syllabusPlaceholder: "সিলেবাসের অন্তত একটি অনুচ্ছেদ পেস্ট করুন...",
+          syllabusRequired: "এআইকে কার্যকর বিষয় সাজাতে অন্তত ২০টি অক্ষর পেস্ট করুন।",
+          generate: "প্রস্তাব তৈরি করুন",
+          review: "সংরক্ষণের আগে পর্যালোচনা করুন",
+          save: "বিষয়গুলো সংরক্ষণ করুন",
         },
       },
       home: {

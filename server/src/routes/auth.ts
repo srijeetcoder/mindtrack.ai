@@ -60,9 +60,16 @@ router.post("/register", async (req, res) => {
     },
   });
 
+  // Enrollment is explicit: a private subject can provide tutoring context
+  // without silently joining the first teacher-owned batch.
   const targetBatch = batchCode
     ? await prisma.batch.findUnique({ where: { code: batchCode } })
-    : await prisma.batch.findFirst({ orderBy: { createdAt: "asc" } });
+    : null;
+  if (batchCode && !targetBatch) {
+    await prisma.user.delete({ where: { id: user.id } });
+    res.status(404).json({ error: "Batch code not found" });
+    return;
+  }
 
   if (targetBatch) {
     await prisma.enrollment.create({

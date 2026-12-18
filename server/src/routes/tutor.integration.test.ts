@@ -42,6 +42,7 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
   let teacherOtherId = "";
   let teacherOtherToken = "";
   let batchId = "";
+  let standaloneStudentId = "";
 
   const briefingMock = vi.fn();
   const contextMock = vi.fn();
@@ -111,7 +112,7 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
     await prisma.enrollment.deleteMany({ where: { batchId } });
     await prisma.batch.deleteMany({ where: { id: batchId } });
     await prisma.user.deleteMany({
-      where: { id: { in: [studentAId, studentBId, teacherOwnerId, teacherOtherId].filter(Boolean) } },
+      where: { id: { in: [studentAId, studentBId, standaloneStudentId, teacherOwnerId, teacherOtherId].filter(Boolean) } },
     });
     await prisma.$disconnect();
   });
@@ -166,6 +167,71 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
       evaluateAttempt: aiImpl.evaluateAttempt ?? vi.fn(),
     });
   }
+
+  it("allows a newly registered student with a private subject and no batch enrollment to tutor", async () => {
+    const email = `new_student_${suffix}@mindtrack.test`;
+    const register = await request(app).post("/api/auth/register").send({
+      email,
+      name: "New Student",
+      password: "Password123!",
+    });
+    expect(register.status).toBe(201);
+    standaloneStudentId = register.body.user.id;
+    const token = register.body.token as string;
+
+    const subjectResponse = await request(app)
+      .post("/api/subjects")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ name: "Mathematics", learningGoal: "Understand fractions" });
+    expect(subjectResponse.status).toBe(201);
+
+    const topicResponse = await request(app)
+      .post(`/api/subjects/${subjectResponse.body.id}/topics`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "Fractions" });
+    expect(topicResponse.status).toBe(201);
+
+    installMocks({
+      generateQuestion: vi.fn().mockResolvedValue({
+        topic: "Fractions",
+        questionText: "What is 1/2 + 1/3?",
+        hints: ["Find a common denominator."],
+        targetedMisconceptionKey: null,
+      }),
+      evaluateAttempt: vi.fn().mockResolvedValue({
+        isCorrect: false,
+        reasoningValid: false,
+        misconceptionKey: "fractions_add_denominators",
+        misconceptionDescription: "Adds denominators directly.",
+        feedback: "Use a common denominator.",
+      }),
+    });
+
+    const question = await request(app)
+      .get(`/api/tutor/next-question?subjectId=${subjectResponse.body.id}&topicId=${topicResponse.body.id}`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(question.status).toBe(200);
+
+    const submit = await request(app)
+      .post("/api/tutor/submit")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        questionId: question.body.questionId,
+        studentAnswer: "2/5",
+        studentReasoning: "Add the top and bottom numbers.",
+      });
+    expect(submit.status).toBe(201);
+    expect(submit.body.misconception.misconceptionKey).toBe("fractions_add_denominators");
+
+    const [attempt, misconception, enrollments] = await Promise.all([
+      prisma.attempt.findUnique({ where: { id: submit.body.attemptId } }),
+      prisma.misconceptionRecord.findFirst({ where: { studentId: standaloneStudentId } }),
+      prisma.enrollment.count({ where: { studentId: standaloneStudentId } }),
+    ]);
+    expect(attempt?.batchId).toBeNull();
+    expect(misconception?.batchId).toBeNull();
+    expect(enrollments).toBe(0);
+  });
 
   it("runs full Fractions workflow with server-tracked questionIds: diagnose -> briefing -> 1/2 REINFORCING -> unrelated fail does not reset -> 2/2 MASTERED + memories.correct", async () => {
     const evaluateMock = vi

@@ -62,24 +62,48 @@ button {
 .dashboard-atmosphere {
   position: absolute;
   inset: 0;
+  z-index: 0;
   overflow: hidden;
   pointer-events: none;
 }
 
 .dashboard-orb {
   position: absolute;
-  width: 90px;
-  height: 62px;
+  width: 42vw;
+  height: 42vw;
+  max-width: 620px;
+  max-height: 620px;
+  min-width: 260px;
+  min-height: 260px;
   border-radius: 50%;
-  background: rgb(120 170 133 / 13%);
-  filter: blur(1px);
-  box-shadow: inset -8px -10px 18px rgb(49 91 76 / 8%), inset 8px 7px 14px rgb(255 255 255 / 35%);
+  background:
+    radial-gradient(circle at 32% 26%, rgb(255 255 255 / 78%) 0 9%, transparent 36%),
+    radial-gradient(circle at 54% 58%, rgb(255 244 216 / 72%) 0 48%, rgb(255 253 246 / 34%) 72%, transparent 100%);
+  box-shadow: inset -24px -28px 50px rgb(210 174 93 / 8%), inset 20px 18px 42px rgb(255 255 255 / 58%);
   animation: cotton-float 15s ease-in-out infinite;
 }
 
-.dashboard-orb:nth-child(1) { left: 8%; top: 18%; transform: rotate(18deg); }
-.dashboard-orb:nth-child(2) { right: 9%; top: 34%; width: 66px; height: 48px; animation-delay: -6s; }
-.dashboard-orb:nth-child(3) { left: 42%; bottom: 4%; width: 72px; height: 50px; animation-delay: -11s; }
+.dashboard-orb:nth-child(1) { left: -17%; top: 10%; transform: rotate(18deg); }
+.dashboard-orb:nth-child(2) {
+  right: -18%;
+  top: 30%;
+  width: 48vw;
+  height: 48vw;
+  background:
+    radial-gradient(circle at 38% 24%, rgb(255 255 255 / 82%) 0 10%, transparent 38%),
+    radial-gradient(circle at 50% 56%, rgb(255 244 216 / 68%) 0 45%, rgb(255 253 246 / 42%) 75%, transparent 100%);
+  animation-delay: -6s;
+}
+.dashboard-orb:nth-child(3) {
+  left: 32%;
+  bottom: -35%;
+  width: 36vw;
+  height: 36vw;
+  background:
+    radial-gradient(circle at 42% 20%, rgb(255 255 255 / 76%) 0 12%, transparent 40%),
+    radial-gradient(circle at 50% 52%, rgb(255 244 216 / 58%) 0 45%, rgb(255 253 246 / 30%) 76%, transparent 100%);
+  animation-delay: -11s;
+}
 
 .subject-orbit {
   animation: subject-breathe 5s ease-in-out infinite;

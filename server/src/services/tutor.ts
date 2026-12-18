@@ -535,7 +535,7 @@ async function isDuplicateQuestion(
  */
 async function getMisconceptionsByStatus(
   studentId: string,
-  batchId: string,
+  batchId: string | null,
   topic: string
 ): Promise<{
   active: Array<{ misconceptionKey: string; description: string; correctTargetedStreak: number }>;
@@ -680,23 +680,71 @@ export interface NextQuestionResult {
   briefingUsed: string;
 }
 
-export async function getNextQuestion(
+export interface NextQuestionInput {
+  topic?: string;
+  subjectId?: string;
+  topicId?: string;
+  language?: "en" | "bn";
+}
+
+async function resolveTutoringContext(
   studentId: string,
-  topic: string,
-  language: "en" | "bn" = "en"
-): Promise<NextQuestionResult> {
+  input: NextQuestionInput
+): Promise<{ topic: string; batchId: string | null }> {
+  if (input.topicId) {
+    const topic = await prisma.topic.findFirst({
+      where: {
+        id: input.topicId,
+        ...(input.subjectId ? { subjectId: input.subjectId } : {}),
+        subject: { studentId, archivedAt: null },
+      },
+      select: { title: true, subject: { select: { batchId: true } } },
+    });
+    if (!topic) throw new TutorError(404, "Topic not found");
+    return { topic: topic.title, batchId: topic.subject.batchId ?? null };
+  }
+
+  if (input.subjectId) {
+    const subject = await prisma.subject.findFirst({
+      where: { id: input.subjectId, studentId, archivedAt: null },
+      select: { batchId: true },
+    });
+    if (!subject) throw new TutorError(404, "Subject not found");
+    if (!input.topic) throw new TutorError(400, "A topic is required");
+    const topic = await prisma.topic.findFirst({
+      where: { subjectId: input.subjectId, title: input.topic },
+      select: { title: true },
+    });
+    if (!topic) throw new TutorError(404, "Topic not found");
+    return { topic: topic.title, batchId: subject.batchId ?? null };
+  }
+
   const enrollment = await prisma.enrollment.findFirst({
     where: { studentId },
     orderBy: { joinedAt: "asc" },
   });
-  if (!enrollment) {
-    throw new TutorError(400, "Student is not enrolled in any batch");
-  }
+  if (!enrollment) throw new TutorError(400, "Student has no tutoring context");
+  if (!input.topic) throw new TutorError(400, "A topic is required");
+  return { topic: input.topic, batchId: enrollment.batchId };
+}
+
+export async function getNextQuestion(
+  studentId: string,
+  input: NextQuestionInput | string,
+  legacyLanguage: "en" | "bn" = "en"
+): Promise<NextQuestionResult> {
+  const request = typeof input === "string"
+    ? { topic: input, language: legacyLanguage }
+    : input;
+  const context = await resolveTutoringContext(studentId, request);
+  const topic = context.topic;
+  const batchId = context.batchId;
+  const language = request.language ?? "en";
 
   // SQLite is authoritative: fetch all misconceptions grouped by status
   const { active, reinforcing, mastered } = await getMisconceptionsByStatus(
     studentId,
-    enrollment.batchId,
+    batchId,
     topic
   );
 
@@ -719,16 +767,16 @@ export async function getNextQuestion(
 
   // Retrieve student memories via Geniffy briefing (historical context only)
   const studentBriefing = await recallBriefingAsContext(studentId, topic);
-  const batchContext = await recall_batch_context(enrollment.batchId, topic).catch(
-    () => ""
-  );
+  const batchContext = batchId
+    ? await recall_batch_context(batchId, topic).catch(() => "")
+    : "";
 
   // Find an active or reinforcing misconception on this topic to target.
   // MASTERED misconceptions are explicitly excluded from targeting.
   const targetRecord = await prisma.misconceptionRecord.findFirst({
     where: {
       studentId,
-      batchId: enrollment.batchId,
+      batchId,
       topic,
       status: { in: ["ACTIVE", "REINFORCING"] },
     },
@@ -783,7 +831,7 @@ export async function getNextQuestion(
   const savedQuestion = await prisma.generatedQuestion.create({
     data: {
       studentId,
-      batchId: enrollment.batchId,
+      batchId,
       topic: generated.topic,
       questionText: generated.questionText,
       isTargeted,
@@ -1082,37 +1130,33 @@ export async function submitAttempt(
     attemptGeniffySourceId = savedMem.geniffySourceId;
     attemptGeniffyMemoryId = savedMem.geniffyMemoryId;
 
-    const upserted = await prisma.misconceptionRecord.upsert({
-      where: {
-        studentId_batchId_misconceptionKey: {
-          studentId,
-          batchId,
-          misconceptionKey: evaluation.misconceptionKey,
-        },
-      },
-      update: {
-        description,
-        status: "ACTIVE",
-        correctTargetedStreak: 0,
-        lastSeenAt: attemptDate,
-        masteredAt: null,
-        geniffySourceId: savedMem.geniffySourceId,
-        geniffyMemoryId: savedMem.geniffyMemoryId,
-      },
-      create: {
-        studentId,
-        batchId,
-        topic,
-        misconceptionKey: evaluation.misconceptionKey,
-        description,
-        status: "ACTIVE",
-        correctTargetedStreak: 0,
-        lastSeenAt: attemptDate,
-        geniffySourceId: savedMem.geniffySourceId,
-        geniffyMemoryId: savedMem.geniffyMemoryId,
-      },
+    const misconceptionData = {
+      description,
+      status: "ACTIVE" as const,
+      correctTargetedStreak: 0,
+      lastSeenAt: attemptDate,
+      masteredAt: null,
+      geniffySourceId: savedMem.geniffySourceId,
+      geniffyMemoryId: savedMem.geniffyMemoryId,
+    };
+    const misconceptionCreateData = {
+      studentId,
+      batchId,
+      topic,
+      misconceptionKey: evaluation.misconceptionKey,
+      ...misconceptionData,
+    };
+    const existingMisconception = await prisma.misconceptionRecord.findFirst({
+      where: { studentId, batchId, misconceptionKey: evaluation.misconceptionKey },
     });
-
+    const upserted = existingMisconception
+      ? await prisma.misconceptionRecord.update({
+        where: { id: existingMisconception.id },
+        data: misconceptionData,
+      })
+      : await prisma.misconceptionRecord.create({
+        data: misconceptionCreateData,
+      });
     resolvedTargetMisconceptionId = upserted.id;
     updatedMisconception = {
       id: upserted.id,

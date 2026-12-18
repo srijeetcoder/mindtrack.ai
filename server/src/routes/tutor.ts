@@ -23,8 +23,12 @@ router.get("/dashboard", async (req, res) => {
 });
 
 const nextQuestionQuerySchema = z.object({
-  topic: z.string().trim().min(1).max(100).default("Fractions"),
+  topic: z.string().trim().min(1).max(100).optional(),
+  subjectId: z.string().cuid().optional(),
+  topicId: z.string().cuid().optional(),
   language: z.enum(["en", "bn"]).optional().default("en"),
+}).refine((value) => Boolean(value.topicId || value.topic), {
+  message: "A topic or topicId is required",
 });
 
 // Client supplies ONLY questionId, answer, reasoning, and language.
@@ -46,8 +50,12 @@ router.get("/next-question", async (req, res) => {
   try {
     const result = await getNextQuestion(
       req.user!.id,
-      parsed.data.topic,
-      parsed.data.language
+      {
+        topic: parsed.data.topic,
+        subjectId: parsed.data.subjectId,
+        topicId: parsed.data.topicId,
+        language: parsed.data.language,
+      }
     );
     res.json(result);
   } catch (err) {

@@ -13,9 +13,9 @@
 - [x] Client production build passes
 - [x] Follow-up startup regression fixed on 2026-12-19
 - [ ] Dedicated subject route tests
-- [ ] Live Gemini/Geniffy test
+- [x] Live Gemini/Geniffy acceptance loop with disposable student data
 - [ ] PostgreSQL/Neon verification
-- [ ] Browser acceptance and screenshots
+- [x] Browser acceptance and screenshots
 - [ ] Vercel and Render deployment
 - [x] Premium animated login atmosphere and reduced-motion fallback
 - [x] Dashboard floating background orbs with pointer-events isolation
@@ -40,7 +40,7 @@ npm run dev            PASS - server listens on port 3001 and starts the worker
 
 ## Remaining blockers
 
-External PostgreSQL credentials, live AI/memory credentials, deployment accounts, and browser runtime resources are still required for their respective acceptance gates. No deployment or commit has been performed.
+External PostgreSQL credentials and deployment accounts are still required for their respective gates. The local SQLite and live Gemini/Geniffy gates are complete.
 
 ## UI polish verification
 
@@ -52,3 +52,17 @@ External PostgreSQL credentials, live AI/memory credentials, deployment accounts
 - [x] Bengali browser check verified translated navigation, dashboard headings, recommendation wheel, and setup CTA.
 - [x] Latest verification: client typecheck/build/translation check pass; server typecheck/build/tests pass (31 tests).
 - [ ] Full authenticated create/AI approval/tutor/memory flow remains dependent on live AI credentials and disposable data.
+
+## Core tutoring restoration verification
+
+- [x] Separated lightweight subject list state from full selected-subject detail state.
+- [x] Stable refresh no longer depends on selected subject or reinitializes authentication.
+- [x] Tutor requests now carry owned `subjectId` and `topicId`; invalid/stale topics are not submitted.
+- [x] Private subjects can tutor without a batch enrollment; batch-backed records still preserve teacher reporting.
+- [x] Added migration `20261218192941_optional_private_tutoring_context`.
+- [x] Added regression coverage for a newly registered student with no enrollment: **32 server tests pass**.
+- [x] Live disposable journey: register → Mathematics → Fractions → Gemini question → incorrect evaluation → SQLite attempt/misconception → Geniffy memory → targeted retrieval.
+- [x] Live targeted mastery: two correct answers with valid reasoning progressed `ACTIVE → REINFORCING → MASTERED`.
+- [x] Live correction job persisted and completed (`attemptCount=1`, `status=COMPLETED`).
+- [x] Browser rendered the selected Mathematics/Fractions tutor and question form with no console errors.
+- [x] Dashboard circles were moved behind the interface stacking context and given opaque tutor surfaces for readability.

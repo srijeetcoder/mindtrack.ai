@@ -166,8 +166,8 @@ export const api = {
   getDashboard() {
     return apiFetch<DashboardResponse>("/api/tutor/dashboard");
   },
-  getNextQuestion(topic: string, language: "en" | "bn") {
-    const params = new URLSearchParams({ topic, language });
+  getNextQuestion(input: { subjectId: string; topicId: string; language: "en" | "bn" }) {
+    const params = new URLSearchParams({ subjectId: input.subjectId, topicId: input.topicId, language: input.language });
     return apiFetch<NextQuestionResponse>(`/api/tutor/next-question?${params}`);
   },
   submitAttempt(payload: {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
@@ -16,15 +16,16 @@ import {
 
 interface QuizPanelProps {
   onAttemptCompleted: () => void;
-  topics?: string[];
+  subjectId?: string;
+  topics?: Array<{ id: string; title: string }>;
   onAddTopics?: () => void;
 }
 
-export function QuizPanel({ onAttemptCompleted, topics = [], onAddTopics }: QuizPanelProps) {
+export function QuizPanel({ subjectId, onAttemptCompleted, topics = [], onAddTopics }: QuizPanelProps) {
   const { t, i18n } = useTranslation();
   const lang = (i18n.language === "bn" ? "bn" : "en") as "en" | "bn";
 
-  const [topic, setTopic] = useState(topics[0] ?? "Choose a topic");
+  const [topicId, setTopicId] = useState("");
   const [question, setQuestion] = useState<NextQuestionResponse | null>(null);
   const [showHints, setShowHints] = useState(false);
   const [studentAnswer, setStudentAnswer] = useState("");
@@ -33,8 +34,36 @@ export function QuizPanel({ onAttemptCompleted, topics = [], onAddTopics }: Quiz
   const [loadingQuestion, setLoadingQuestion] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const topicSignature = topics.map((item) => `${item.id}:${item.title}`).join("|");
 
-  async function loadNextQuestion(selectedTopic = topic) {
+  useEffect(() => {
+    const current = topics.find((item) => item.id === topicId);
+    const nextTopicId = current?.id ?? topics[0]?.id ?? "";
+    setTopicId(nextTopicId);
+    setQuestion(null);
+    setResult(null);
+    setError(null);
+    setStudentAnswer("");
+    setStudentReasoning("");
+    setShowHints(false);
+  }, [subjectId, topicSignature]);
+
+  function selectTopic(nextTopicId: string) {
+    setTopicId(nextTopicId);
+    setQuestion(null);
+    setResult(null);
+    setError(null);
+    setStudentAnswer("");
+    setStudentReasoning("");
+    setShowHints(false);
+  }
+
+  async function loadNextQuestion(selectedTopicId = topicId) {
+    const selectedTopic = topics.find((item) => item.id === selectedTopicId);
+    if (!subjectId || !selectedTopic) {
+      setError(t("quiz.selectTopic"));
+      return;
+    }
     setLoadingQuestion(true);
     setError(null);
     setResult(null);
@@ -43,7 +72,11 @@ export function QuizPanel({ onAttemptCompleted, topics = [], onAddTopics }: Quiz
     setShowHints(false);
 
     try {
-      const data = await api.getNextQuestion(selectedTopic, lang);
+      const data = await api.getNextQuestion({
+        subjectId,
+        topicId: selectedTopic.id,
+        language: lang,
+      });
       setQuestion(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("quiz.loadError"));
@@ -77,7 +110,7 @@ export function QuizPanel({ onAttemptCompleted, topics = [], onAddTopics }: Quiz
   return (
     <div className="space-y-6">
       {/* Topic Selector & Load Button */}
-      <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div className="rounded-2xl border border-border bg-white p-5 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-end gap-4 justify-between">
           <div className="flex-1">
             <label className="block text-xs font-semibold uppercase tracking-wide text-secondary-text mb-2">
@@ -88,16 +121,16 @@ export function QuizPanel({ onAttemptCompleted, topics = [], onAddTopics }: Quiz
                 <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-secondary-text">{t("quiz.noTopics")}</p>{onAddTopics && <button type="button" onClick={onAddTopics} className="min-h-11 rounded-xl border border-primary-accent px-3 text-xs font-semibold text-primary-accent">{t("quiz.addTopics")}</button>}</div>
               ) : topics.map((item) => (
                 <button
-                  key={item}
+                  key={item.id}
                   type="button"
-                  onClick={() => setTopic(item)}
+            onClick={() => selectTopic(item.id)}
                   className={`rounded-lg px-3 py-1.5 text-sm font-medium border transition ${
-                    topic === item
+                    topicId === item.id
                       ? "border-primary-accent bg-primary-accent/10 text-primary-accent"
-                      : "border-border bg-surface text-secondary-text hover:bg-secondary"
+                   : "border-border bg-white text-secondary-text hover:bg-secondary"
                   }`}
                 >
-                  {item}
+                  {item.title}
                 </button>
               ))}
             </div>
@@ -105,8 +138,8 @@ export function QuizPanel({ onAttemptCompleted, topics = [], onAddTopics }: Quiz
 
             <button
               type="button"
-              disabled={loadingQuestion || topics.length === 0}
-            onClick={() => loadNextQuestion(topic)}
+              disabled={loadingQuestion || !subjectId || !topicId}
+            onClick={() => void loadNextQuestion()}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-accent/90 disabled:opacity-50 transition"
           >
             {loadingQuestion && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -123,7 +156,7 @@ export function QuizPanel({ onAttemptCompleted, topics = [], onAddTopics }: Quiz
 
       {/* Active Question Card */}
       {question && (
-        <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm space-y-5">
+        <div className="rounded-2xl border border-border bg-white p-6 shadow-sm space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
@@ -272,7 +305,7 @@ export function QuizPanel({ onAttemptCompleted, topics = [], onAddTopics }: Quiz
 
               <button
                 type="button"
-                onClick={() => loadNextQuestion(topic)}
+                onClick={() => void loadNextQuestion()}
                 className="inline-flex items-center gap-2 rounded-xl bg-secondary py-2 text-xs font-semibold text-white hover:bg-secondary/90 transition"
               >
                 {t("quiz.nextQuestionBtn")}
