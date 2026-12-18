@@ -4,9 +4,10 @@ import { recall, recall_batch_context, remember, recallBriefingAsContext } from 
 
 const MAX_REGENERATION_ATTEMPTS = 3;
 const RECENT_QUESTION_LOOKBACK = 5;
+const MAX_TOTAL_ATTEMPTS = 4;
 const MAX_CORRECTION_RETRIES = 3;
 
-// Exponential backoff schedule: 30s, 2min, 10min (4 total attempts: initial + 3 retries)
+// Exponential backoff schedule: 30s, 2min, 10min
 const RETRY_DELAYS_MS = [30_000, 120_000, 600_000];
 const LOCK_TTL_MS = 60_000; // Lock expires after 60 seconds
 const LEASE_RENEWAL_INTERVAL_MS = 20_000; // Renew lease every 20 seconds during long operations
@@ -25,7 +26,7 @@ function generateCorrectionId(misconceptionRecordId: string, masteryEventId: str
  * attemptCount = 0 (initial) -> 30s
  * attemptCount = 1 (first retry) -> 30s
  * attemptCount = 2 (second retry) -> 2min
- * attemptCount = 2 (third retry) -> 10min
+ * attemptCount = 3 (third retry) -> 10min
  * Returns delay in milliseconds.
  */
 function calculateNextRetryDelay(attemptCount: number): number {
