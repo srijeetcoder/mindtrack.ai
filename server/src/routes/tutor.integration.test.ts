@@ -6,7 +6,22 @@ import { prisma } from "../db.js";
 import { hashPassword, signAuthToken } from "../lib/auth.js";
 import { _setAIProviderForTest, type AIProvider } from "../services/ai.js";
 import { _setGeniffyClientForTest } from "../services/memory.js";
-import { processAllCorrectionJobs } from "../services/tutor.js";
+import {
+  processAllCorrectionJobs,
+  generateCorrectionId,
+  calculateNextRetryDelay,
+  isJobExhausted,
+  acquireJobLock,
+  releaseJobLock,
+  type WorkerToken,
+} from "../services/tutor.js";
+import {
+  startWorker,
+  stopWorker,
+  recoverJobs,
+  isWorkerRunning,
+  hasActiveJobs,
+} from "../services/worker.js";
 
 function makeAsyncGenerator(items: Memory[]) {
   return async function* () {
@@ -617,6 +632,7 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
         lastSeenAt: new Date(),
         geniffySourceId: "src_mastered_1",
         geniffyMemoryId: 88,
+        masteryEventId: "mastery_event_existing",
       },
     });
 
@@ -665,4 +681,53 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
     expect(q.body.targetMisconceptionId).not.toBe(masteredRec.id);
     expect(q.body.targetMisconceptionKey).toBe(activeRec.misconceptionKey);
   });
+});
+
+// Milestone 3.5 specific tests - imports already at top
+describe("Milestone 3.5: Stable masteryEventId and correctionId", () => {
+  const suffix = Date.now() + "-m35";
+
+  it("generates stable correctionId from misconceptionRecordId and masteryEventId", () => {
+    const misconceptionRecordId = "miscon_123";
+    const masteryEventId = "event_abc";
+
+    const correctionId = generateCorrectionId(misconceptionRecordId, masteryEventId);
+
+    expect(correctionId).toBe(`corr_${misconceptionRecordId}_${masteryEventId}`);
   });
+
+  it("generates different correctionIds for different masteryEventIds", () => {
+    const misconceptionRecordId = "miscon_123";
+
+    const id1 = generateCorrectionId(misconceptionRecordId, "event_1");
+    const id2 = generateCorrectionId(misconceptionRecordId, "event_2");
+
+    expect(id1).not.toBe(id2);
+    expect(id1).toBe("corr_miscon_123_event_1");
+    expect(id2).toBe("corr_miscon_123_event_2");
+  });
+});
+
+describe("Milestone 3.5: Retry timing and exhaustion", () => {
+  it("calculates correct retry delays for 4 total attempts", () => {
+    // After attempt 1 (initial), next retry delay is 30s
+    expect(calculateNextRetryDelay(0)).toBe(30_000);
+    // After attempt 2 (first failure), next retry at 2min
+    expect(calculateNextRetryDelay(1)).toBe(120_000);
+    // After attempt 3 (second failure), next retry at 10min
+    expect(calculateNextRetryDelay(2)).toBe(600_000);
+    // After attempt 4 (third failure), exhausted - no more retries
+    expect(calculateNextRetryDelay(3)).toBeNull();
+  });
+
+  it("detects exhausted jobs after 4 attempts", () => {
+    // attemptCount 0-3: not exhausted (we can still retry)
+    expect(isJobExhausted(0)).toBe(false);
+    expect(isJobExhausted(1)).toBe(false);
+    expect(isJobExhausted(2)).toBe(false);
+    expect(isJobExhausted(3)).toBe(false);
+    // attemptCount 4+: exhausted (4 attempts done)
+    expect(isJobExhausted(4)).toBe(true);
+    expect(isJobExhausted(5)).toBe(true);
+  });
+});

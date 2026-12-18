@@ -1,1 +1,17 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root {
+    height: 100%;
+  }
+}
+
+@layer utilities {
+  /* Custom focus styles for accessibility */
+  .focus-visible {
+    outline: 2px solid #315B4C;
+    outline-offset: 2px;
+  }
+}

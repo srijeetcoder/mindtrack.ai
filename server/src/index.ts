@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import { prisma } from "./db.js";
 import { recoverPendingDeletions } from "./services/erasure.js";
+import { startWorker, stopWorker, recoverJobs, isWorkerRunning } from "./services/worker.js";
 import authRouter from "./routes/auth.js";
 import tutorRouter from "./routes/tutor.js";
 import memoryRouter from "./routes/memory.js";
@@ -37,7 +38,7 @@ app.use(express.json());
 // Public health check and auth endpoints; all student, memory, attempt, and
 // teacher routes require authentication middleware.
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, service: "mindtrack-ai-server" });
+  res.json({ ok: true, service: "mindtrack-ai-server", workerRunning: isWorkerRunning() });
 });
 
 app.use("/api/auth", authRouter);
@@ -45,15 +46,65 @@ app.use("/api/tutor", tutorRouter);
 app.use("/api/memory", memoryRouter);
 app.use("/api/teacher", teacherRouter);
 
-if (process.env.NODE_ENV !== "test") {
-  void recoverPendingDeletions(prisma).then(({ recovered, failed }) => {
-    if (recovered.length > 0 || failed.length > 0) {
-      console.log("Startup deletion recovery:", { recovered, failed });
+let server: ReturnType<typeof app.listen> | null = null;
+
+/**
+ * Graceful shutdown handler.
+ * Stops accepting new requests, stops worker, disconnects Prisma cleanly.
+ */
+async function shutdown(signal: string): Promise<void> {
+  console.log(`\nReceived ${signal}, starting graceful shutdown...`);
+
+  // Stop the worker and wait for active jobs to complete
+  await stopWorker();
+
+  // Stop accepting new requests
+  if (server) {
+    await new Promise<void>((resolve, reject) => {
+      server!.close((err) => {
+        if (err) {
+          console.error("Error closing server:", err);
+          reject(err);
+        } else {
+          console.log("HTTP server closed");
+          resolve();
+        }
+      });
+    });
+  }
+
+  // Disconnect Prisma
+  await prisma.$disconnect();
+  console.log("Prisma disconnected");
+
+  process.exit(0);
+}
+
+async function start(): Promise<void> {
+  // Recover jobs after server restart (must complete before worker starts)
+  const { recovered, failed } = await recoverJobs();
+  console.log("Job recovery:", { recovered, failed });
+
+  // Recover pending deletions before starting server
+  void recoverPendingDeletions(prisma).then(({ recovered: delRecovered, failed: delFailed }) => {
+    if (delRecovered.length > 0 || delFailed.length > 0) {
+      console.log("Startup deletion recovery:", { recovered: delRecovered, failed: delFailed });
     }
   });
-  app.listen(port, () => {
+
+  // Set up signal handlers for graceful shutdown
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+
+  server = app.listen(port, () => {
     console.log(`MindTrack AI server listening on http://localhost:${port}`);
+    // Start the background correction worker (after server is ready, after recovery completes)
+    startWorker();
   });
+}
+
+if (process.env.NODE_ENV !== "test") {
+  start();
 }
 
 export default app;
