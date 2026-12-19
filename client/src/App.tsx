@@ -297,17 +297,6 @@ export default function App() {
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setMobileNav((open) => !open)}
-              aria-label={mobileNav ? t("common.closeMenu") : t("common.openMenu")}
-              aria-expanded={mobileNav}
-              aria-controls="app-navigation"
-              className="btn-quiet min-h-11 shrink-0 px-2 text-xs font-semibold lg:hidden"
-            >
-              {mobileNav && <X className="h-4 w-4" strokeWidth={1.8} />}
-              {mobileNav ? t("common.closeMenu") : t("common.menu")}
-            </button>
-            <button
-              type="button"
               onClick={() => navigate("home")}
               className="flex min-w-0 items-center gap-2.5 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2"
               aria-label={t("appTitle")}
@@ -321,6 +310,16 @@ export default function App() {
                 </span>
                 <span className="hidden truncate text-[11px] text-[#747C76] sm:block">{t("brandTagline")}</span>
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileNav((open) => !open)}
+              aria-label={mobileNav ? t("common.closeMenu") : t("common.openMenu")}
+              aria-expanded={mobileNav}
+              aria-controls="app-navigation"
+              className="btn-quiet min-h-11 shrink-0 px-2 text-xs font-semibold lg:hidden"
+            >
+              {mobileNav ? t("common.closeMenu") : t("common.menu")}
             </button>
           </div>
 
