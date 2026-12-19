@@ -7,7 +7,7 @@ import { requireAuth } from "../middleware/auth.js";
 const router = Router();
 
 const registerSchema = z.object({
-  email: z.string().email().max(255),
+  email: z.string().trim().email().max(255),
   name: z.string().trim().min(1).max(120),
   password: z.string().min(8).max(128),
   preferredLang: z.enum(["en", "bn"]).optional().default("en"),
@@ -15,7 +15,7 @@ const registerSchema = z.object({
 });
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email().max(255),
   password: z.string().min(1),
 });
 

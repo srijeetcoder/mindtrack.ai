@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
   GraduationCap, History, Languages, LayoutDashboard, LogOut, Menu, Plus, Search,
@@ -540,13 +540,13 @@ function HomeView({
             <p className="text-xs font-bold uppercase tracking-[.18em] text-[#FFF4D8]">{t("home.continue")}</p>
             <h2 className="mt-4 text-3xl font-semibold tracking-tight">{latest ? latest.topic : next ? next.name : t("home.firstSubject")}</h2>
             <p className="mt-3 text-sm leading-relaxed text-white/80">{latest ? latest.questionText : next?.learningGoal || next?.description || t("home.createPath")}</p>
-            {latest ? <div className="mt-3 space-y-1 text-xs text-white/80"><p>{formatDate(latest.createdAt, lang)} Â· {latest.isCorrect ? t("home.correct") : t("home.needsRevision")}</p><p className="line-clamp-2">{latest.aiFeedback || latest.studentAnswer}</p></div> : (
+            {latest ? <div className="mt-3 space-y-1 text-xs text-white/80"><p>{formatDate(latest.createdAt, lang)} · {latest.isCorrect ? t("home.correct") : t("home.needsRevision")}</p><p className="line-clamp-2">{latest.aiFeedback || latest.studentAnswer}</p></div> : (
               <p className="mt-3 text-sm text-white/80">{t("home.noActivity")}</p>
             )}
             {next && next.progress && next.progress.attempts > 0 && (
               <p className="mt-3 inline-flex flex-wrap items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90">
                 <span>{t("subjects.library.progressMastery", { percent: next.progress.percent ?? 0 })}</span>
-                {nextDate && <span>Â· {t("subjects.library.lastStudied")}: {nextDate}</span>}
+                {nextDate && <span>· {t("subjects.library.lastStudied")}: {nextDate}</span>}
               </p>
             )}
             <button
@@ -903,7 +903,7 @@ function SubjectsView({
                             <p className="text-sm font-semibold leading-snug text-[#252B29]">{topic.title}</p>
                             <p className="mt-0.5 text-xs text-[#747C76]">
                               {t(`subjects.topicStatus.${effectiveStatus}`)}
-                              {typeof masteryLevel === "number" ? ` Â· ${t("subjects.library.progressMastery", { percent: masteryLevel })}` : ""}
+                              {typeof masteryLevel === "number" ? ` · ${t("subjects.library.progressMastery", { percent: masteryLevel })}` : ""}
                             </p>
                           </div>
                           <button

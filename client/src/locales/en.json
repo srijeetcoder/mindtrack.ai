@@ -62,7 +62,16 @@
     "error": "Sign-in failed. Check your details and try again.",
     "registerError": "Registration failed. Check your details and try again.",
     "submitting": "Signing in...",
-    "registering": "Creating account..."
+    "registering": "Creating account...",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "invalidEmail": "Enter a valid email address, e.g. name@example.com.",
+    "passwordStrength": "Password strength",
+    "strengthWeak": "Weak",
+    "strengthFair": "Fair",
+    "strengthGood": "Good",
+    "strengthStrong": "Strong",
+    "passwordHint": "Use 8+ characters with upper/lowercase letters, a number, and a symbol."
   },
   "subjects": {
     "library": {
@@ -355,6 +364,7 @@
     "error": "Study plan generation failed. Please try again."
     ,"regenerate": "Regenerate remaining plan",
     "completed": "completed",
+    "progress": "Plan progress",
     "reopen": "Reopen session",
     "reschedule": "Reschedule",
     "month": "Month",

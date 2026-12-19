@@ -89,6 +89,26 @@ curl https://<render-service-domain>/readyz
 
 Then verify registration, login, subject creation, topic creation, tutor question generation, answer submission, memory inspection, and memory deletion with disposable accounts.
 
+## Keeping the free Render service warm (UptimeRobot)
+
+Free Render web services spin down after roughly 15 minutes without inbound
+traffic, so the first request after idle can take a while. A free
+[UptimeRobot](https://uptimerobot.com) monitor pinging the health endpoint
+keeps the service warm and alerts you if it goes down:
+
+1. Create a free UptimeRobot account and add a new monitor.
+2. Monitor type: **HTTP(s)**.
+3. Friendly name: `MindTrack AI API`.
+4. URL: `https://mindtrack-ai-nz04.onrender.com/healthz`
+5. Monitoring interval: **5 minutes** (the free-plan minimum at the time of
+   writing; check current free limits if the option differs).
+6. Add your email as the alert contact so downtime is reported.
+
+This is a keep-warm and alerting convenience, not a guarantee of uptime:
+free-tier limits, deploys, and provider incidents can still cause slow or
+failed requests. Do not ping authenticated or AI endpoints for this; the
+unauthenticated `/healthz` check is enough.
+
 ## Rollback
 
 Rollback the Render service to the previous release. For schema changes, use a forward-compatible migration or restore a tested database backup; do not reset production or delete the Neon database. Rotate any credential that may have been exposed.

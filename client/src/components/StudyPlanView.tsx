@@ -1,9 +1,17 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Loader2, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { api, type StudyPlan, type Subject } from "../lib/api";
+import { api, type StudyPlan, type StudySession, type Subject } from "../lib/api";
 import { asLanguage, formatDate } from "../lib/format";
 import { parseStudyPlanList } from "../lib/studyPlanView";
+
+const SESSION_TYPE_STYLES: Record<StudySession["sessionType"], { badge: string; border: string }> = {
+  LEARNING: { badge: "bg-[#EEF5F1] text-[#315B4C]", border: "border-l-[#315B4C]" },
+  PRACTICE: { badge: "bg-[#FFF4D8] text-[#8A5A12]", border: "border-l-[#E3B341]" },
+  REVISION: { badge: "bg-[#EAF0FB] text-[#35507E]", border: "border-l-[#7FA3D9]" },
+  MOCK_PREPARATION: { badge: "bg-[#F6EAF7] text-[#6E3A78]", border: "border-l-[#B07CC0]" },
+  FINAL_REVISION: { badge: "bg-[#FDECEA] text-[#8C3A30]", border: "border-l-[#D98A7E]" },
+};
 
 export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
   const { t, i18n } = useTranslation();
@@ -28,6 +36,8 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
   const selected = subjectDetail ?? subjects.find((subject) => subject.id === subjectId);
   const activePlan = plans.find((plan) => plan.id === selectedPlanId) ?? plans[0];
   const completed = activePlan?.sessions.filter((session) => session.status === "COMPLETED").length ?? 0;
+  const totalSessions = activePlan?.sessions.length ?? 0;
+  const progressPercent = totalSessions > 0 ? Math.round((completed / totalSessions) * 100) : 0;
   const visibleSessions = activePlan?.sessions.filter((session) => {
     const date = new Date(session.sessionDate);
     const now = calendarDate;
@@ -39,6 +49,9 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
     }
     return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
   }) ?? [];
+  const calendarLabel = calendarView === "month"
+    ? calendarDate.toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { month: "long", year: "numeric" })
+    : formatDate(calendarDate.toISOString(), lang);
 
   function moveCalendar(direction: number) {
     setCalendarDate((current) => {
@@ -63,7 +76,7 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
     if (!subjectId || !examDate || values.length === 0) { setError(t("plan.validation")); return; }
     if (new Date(`${examDate}T23:59:59`) <= new Date()) { setError(t("plan.futureDate")); return; }
     setLoading(true);
-    try { const plan = await api.generateStudyPlan({ subjectId, examDate, topics: values, dailyHours, notes }); setPlans((current) => [plan, ...current]); }
+    try { const plan = await api.generateStudyPlan({ subjectId, examDate, topics: values, dailyHours, notes }); setPlans((current) => [plan, ...current]); setSelectedPlanId(plan.id); }
     catch (err) { setError(err instanceof Error ? err.message : t("plan.error")); }
     finally { setLoading(false); }
   }
@@ -74,6 +87,15 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
       const updated = await api.updateStudySession(plan.id, sessionId, payload);
       setPlans((current) => current.map((item) => item.id === plan.id ? { ...item, sessions: item.sessions.map((session) => session.id === sessionId ? updated : session) } : item));
     } catch (err) { setError(err instanceof Error ? err.message : t("plan.error")); }
+    finally { setUpdating(false); }
+  }
+
+  async function regenerate(plan: StudyPlan) {
+    setUpdating(true);
+    try {
+      const updated = await api.regenerateStudyPlan(plan.id);
+      setPlans((current) => current.map((item) => item.id === updated.id ? updated : item));
+    } catch (err) { setError(err instanceof Error ? String(err) : t("plan.error")); }
     finally { setUpdating(false); }
   }
 
@@ -91,8 +113,98 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
       <button type="button" onClick={() => void generate()} disabled={loading} className="btn-primary mt-5 min-h-11 px-4">{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarDays className="h-4 w-4" />}{loading ? t("common.loading") : t("plan.generate")}</button>
     </section>
     {loadError && <p className="rounded-xl bg-[#FBEEEE] px-3 py-2 text-sm text-[#A3392F]">{loadError}</p>}
-    {plans.length > 0 && <section className="rounded-[24px] border border-[#E6E5DE] bg-white p-5 shadow-[0_12px_30px_rgba(37,43,41,.04)] sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><select value={activePlan?.id ?? ""} onChange={(event) => setSelectedPlanId(event.target.value)} className="input-field min-h-11 px-3">{plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} Â· {plan.subject.name}</option>)}</select>{activePlan && <button type="button" disabled={updating} onClick={async () => { setUpdating(true); try { const plan = await api.regenerateStudyPlan(activePlan.id); setPlans((current) => current.map((item) => item.id === plan.id ? plan : item)); } catch (err) { setError(err instanceof Error ? String(err) : t("plan.error")); } finally { setUpdating(false); } }} className="btn-secondary min-h-11 px-3 text-xs"><RefreshCw className="h-4 w-4" />{t("plan.regenerate")}</button>}</div>{activePlan && <><div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-[#747C76]"><span className="rounded-full bg-[#EEF5F1] px-3 py-1">{completed}/{activePlan.sessions.length} {t("plan.completed")}</span><span className="rounded-full bg-[#FFF4D8] px-3 py-1">{t("plan.examDate")}: {activePlan.examDate ? formatDate(activePlan.examDate, lang) : ""}</span></div><div className="mt-5 flex flex-wrap items-center justify-between gap-2"><div className="flex gap-2"><button type="button" onClick={() => moveCalendar(-1)} className="btn-secondary min-h-9 px-3 text-xs" aria-label="Previous period">‹</button><button type="button" onClick={() => { setCalendarDate(new Date()); setCalendarView("today"); }} className="btn-secondary min-h-9 px-3 text-xs">{t("plan.today")}</button><button type="button" onClick={() => moveCalendar(1)} className="btn-secondary min-h-9 px-3 text-xs" aria-label="Next period">›</button></div><div className="flex gap-2" role="tablist">{(["month", "week", "today"] as const).map((view) => <button key={view} type="button" onClick={() => setCalendarView(view)} className={`btn-secondary min-h-9 px-3 text-xs ${calendarView === view ? "border-[#315B4C] bg-[#EEF5F1] text-[#315B4C]" : ""}`}>{t(`plan.${view}`)}</button>)}</div></div><div className="mt-6 grid gap-3 md:grid-cols-2">{visibleSessions.map((session) => <article key={session.id} className={`rounded-2xl border p-4 ${session.status === "COMPLETED" ? "border-[#BBD7C5] bg-[#F2F8F4]" : "border-[#E6E5DE] bg-[#FFFDF6]"}`}><button type="button" onClick={() => { setSelectedSessionId(session.id); setRescheduleDate(session.sessionDate.slice(0, 10)); }} className="w-full text-left"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-[#747C76]">{formatDate(session.sessionDate, lang)} Â· {session.sessionType.replaceAll("_", " ")}</p><h3 className="mt-1 font-semibold">{session.title}</h3><p className="mt-1 text-sm text-[#747C76]">{session.topic} Â· {session.durationMinutes} {t("plan.minutes")}</p></div>{session.status === "COMPLETED" ? <CheckCircle2 className="h-5 w-5 text-[#315B4C]" /> : <Clock3 className="h-5 w-5 text-[#C28A28]" />}</div></button>{selectedSessionId === session.id && <div className="mt-4 space-y-4 border-t border-[#E6E5DE] pt-4 text-sm text-[#56625C]"><div><h4 className="font-semibold text-[#252B29]">{t("plan.sessionOverview")}</h4><p className="mt-1">{session.topic} ? {formatDate(session.sessionDate, lang)} ? {session.durationMinutes} {t("plan.minutes")} ? {t(`plan.status.${session.status.toLowerCase()}`)}</p></div><div><h4 className="font-semibold text-[#252B29]">{t("plan.learningObjectives")}</h4>{parseStudyPlanList(session.objectives).length ? <ul className="mt-1 list-disc space-y-1 pl-5">{parseStudyPlanList(session.objectives).map((item) => <li key={item}>{item}</li>)}</ul> : <p className="mt-1">{t("plan.noDetails")}</p>}</div><div><h4 className="font-semibold text-[#252B29]">{t("plan.activities")}</h4>{parseStudyPlanList(session.activities).length ? <ul className="mt-1 list-disc space-y-1 pl-5">{parseStudyPlanList(session.activities).map((item) => <li key={item}>{item}</li>)}</ul> : <p className="mt-1">{t("plan.noDetails")}</p>}</div><div><h4 className="font-semibold text-[#252B29]">{t("plan.studyInstructions")}</h4><p className="mt-1 whitespace-pre-wrap">{session.instructions || t("plan.noDetails")}</p></div><div><h4 className="font-semibold text-[#252B29]">{t("plan.preparationNotes")}</h4><p className="mt-1">{activePlan.notes || t("plan.noNotes")}</p></div><div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={updating} onClick={() => void updateSession(activePlan, session.id, { status: session.status === "COMPLETED" ? "PENDING" : "COMPLETED" })} className="btn-secondary min-h-9 px-3 text-xs">{session.status === "COMPLETED" ? t("plan.reopen") : t("plan.complete")}</button><input type="date" value={rescheduleDate} onChange={(event) => setRescheduleDate(event.target.value)} className="input-field min-h-9 px-2 text-xs" /><button type="button" disabled={updating} onClick={() => void updateSession(activePlan, session.id, { sessionDate: rescheduleDate })} className="btn-secondary min-h-9 px-3 text-xs">{t("plan.reschedule")}</button></div></div>}</article>)}{visibleSessions.length === 0 && <p className="text-sm text-[#747C76]">{t("plan.noSessions")}</p>}</div></>}</section>}
+
+    {plans.length > 0 && activePlan && (
+      <section className="rounded-[24px] border border-[#E6E5DE] bg-white/90 p-5 shadow-[0_12px_30px_rgba(37,43,41,.05)] sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <select value={activePlan.id} onChange={(event) => setSelectedPlanId(event.target.value)} className="input-field min-h-11 px-3" aria-label={t("plan.centerTitle")}>
+            {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {plan.subject.name}</option>)}
+          </select>
+          <button type="button" disabled={updating} onClick={() => void regenerate(activePlan)} className="btn-secondary min-h-11 px-3 text-xs">
+            <RefreshCw className={`h-4 w-4 ${updating ? "animate-spin" : ""}`} />{t("plan.regenerate")}
+          </button>
+        </div>
+
+        <div className="mt-5 rounded-2xl bg-[#F7F8F3] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#56625C]">
+            <span>{t("plan.progress")}: {completed}/{totalSessions} {t("plan.completed")} · {progressPercent}%</span>
+            {activePlan.examDate && <span className="rounded-full bg-[#FFF4D8] px-3 py-1 text-[#8A5A12]">{t("plan.examDate")}: {formatDate(activePlan.examDate, lang)}</span>}
+          </div>
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[#E6E5DE]" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label={t("plan.progress")}>
+            <div className="h-full rounded-full bg-gradient-to-r from-[#315B4C] to-[#7FB069] transition-[width] duration-700 ease-out" style={{ width: `${progressPercent}%` }} />
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => moveCalendar(-1)} className="btn-secondary min-h-9 px-2.5 text-xs" aria-label={t("plan.previousPeriod")}><ChevronLeft className="h-4 w-4" /></button>
+            <span className="min-w-28 text-center text-sm font-semibold text-[#252B29]">{calendarLabel}</span>
+            <button type="button" onClick={() => moveCalendar(1)} className="btn-secondary min-h-9 px-2.5 text-xs" aria-label={t("plan.nextPeriod")}><ChevronRight className="h-4 w-4" /></button>
+            <button type="button" onClick={() => { setCalendarDate(new Date()); setCalendarView("today"); }} className="btn-secondary min-h-9 px-3 text-xs">{t("plan.today")}</button>
+          </div>
+          <div className="flex rounded-xl bg-[#F5F4EF] p-1" role="tablist" aria-label={t("plan.centerTitle")}>
+            {(["month", "week", "today"] as const).map((view) => (
+              <button key={view} type="button" role="tab" aria-selected={calendarView === view} onClick={() => setCalendarView(view)}
+                className={`min-h-9 rounded-lg px-3 text-xs font-semibold transition-all duration-200 ${calendarView === view ? "bg-[#315B4C] text-white shadow-sm" : "text-[#747C76] hover:bg-white hover:text-[#252B29]"}`}>
+                {t(`plan.${view}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-6 grid items-start gap-3 md:grid-cols-2">
+          {visibleSessions.map((session) => {
+            const isSelected = selectedSessionId === session.id;
+            const isCompleted = session.status === "COMPLETED";
+            const typeStyle = SESSION_TYPE_STYLES[session.sessionType];
+            const sessionDate = new Date(session.sessionDate);
+            return (
+              <article key={session.id}
+                className={`rounded-2xl border border-l-4 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(37,43,41,.10)] ${typeStyle.border} ${isCompleted ? "border-[#BBD7C5] bg-[#F2F8F4]" : "border-[#E6E5DE] bg-[#FFFDF6]"} ${isSelected ? "ring-2 ring-[#315B4C]/40 shadow-[0_14px_30px_rgba(49,91,76,.14)]" : ""}`}>
+                <button type="button" aria-expanded={isSelected}
+                  onClick={() => { setSelectedSessionId(isSelected ? null : session.id); setRescheduleDate(session.sessionDate.slice(0, 10)); }}
+                  className="w-full text-left">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-white shadow-[inset_0_0_0_1px_#E6E5DE]">
+                      <span className="text-base font-bold leading-none text-[#252B29]">{sessionDate.getDate()}</span>
+                      <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wide text-[#747C76]">{sessionDate.toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { month: "short" })}</span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${typeStyle.badge}`}>{session.sessionType.replaceAll("_", " ")}</span>
+                        <span className="text-xs font-semibold text-[#747C76]">{formatDate(session.sessionDate, lang)}</span>
+                      </div>
+                      <h3 className={`mt-1.5 font-semibold leading-snug ${isCompleted ? "text-[#56625C] line-through decoration-[#7FB069]" : ""}`}>{session.title}</h3>
+                      <p className="mt-1 text-sm text-[#747C76]">{session.topic} · {session.durationMinutes} {t("plan.minutes")}</p>
+                    </div>
+                    {isCompleted ? <CheckCircle2 className="h-5 w-5 shrink-0 text-[#315B4C]" /> : <Clock3 className="h-5 w-5 shrink-0 text-[#C28A28]" />}
+                  </div>
+                </button>
+                {isSelected && (
+                  <div className="mt-4 space-y-4 border-t border-[#E6E5DE] pt-4 text-sm text-[#56625C]">
+                    <div><h4 className="font-semibold text-[#252B29]">{t("plan.sessionOverview")}</h4><p className="mt-1">{session.topic} · {formatDate(session.sessionDate, lang)} · {session.durationMinutes} {t("plan.minutes")} · {t(`plan.status.${session.status.toLowerCase()}`)}</p></div>
+                    <div><h4 className="font-semibold text-[#252B29]">{t("plan.learningObjectives")}</h4>{parseStudyPlanList(session.objectives).length ? <ul className="mt-1 list-disc space-y-1 pl-5">{parseStudyPlanList(session.objectives).map((item) => <li key={item}>{item}</li>)}</ul> : <p className="mt-1">{t("plan.noDetails")}</p>}</div>
+                    <div><h4 className="font-semibold text-[#252B29]">{t("plan.activities")}</h4>{parseStudyPlanList(session.activities).length ? <ul className="mt-1 list-disc space-y-1 pl-5">{parseStudyPlanList(session.activities).map((item) => <li key={item}>{item}</li>)}</ul> : <p className="mt-1">{t("plan.noDetails")}</p>}</div>
+                    <div><h4 className="font-semibold text-[#252B29]">{t("plan.studyInstructions")}</h4><p className="mt-1 whitespace-pre-wrap">{session.instructions || t("plan.noDetails")}</p></div>
+                    <div><h4 className="font-semibold text-[#252B29]">{t("plan.preparationNotes")}</h4><p className="mt-1">{activePlan.notes || t("plan.noNotes")}</p></div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" disabled={updating} onClick={() => void updateSession(activePlan, session.id, { status: isCompleted ? "PENDING" : "COMPLETED" })} className="btn-secondary min-h-9 px-3 text-xs">{isCompleted ? t("plan.reopen") : t("plan.complete")}</button>
+                      <input type="date" value={rescheduleDate} onChange={(event) => setRescheduleDate(event.target.value)} className="input-field min-h-9 px-2 text-xs" aria-label={t("plan.reschedule")} />
+                      <button type="button" disabled={updating} onClick={() => void updateSession(activePlan, session.id, { sessionDate: rescheduleDate })} className="btn-secondary min-h-9 px-3 text-xs">{t("plan.reschedule")}</button>
+                    </div>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+          {visibleSessions.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-[#D9E4DD] bg-[#F7F8F3] px-4 py-10 text-center md:col-span-2">
+              <CalendarDays className="mx-auto h-8 w-8 text-[#9DB8AA]" />
+              <p className="mt-2 text-sm font-medium text-[#747C76]">{t("plan.noSessions")}</p>
+            </div>
+          )}
+        </div>
+      </section>
+    )}
   </div>;
 }
-
-
