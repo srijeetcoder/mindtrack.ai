@@ -318,6 +318,11 @@ model StudyPlan {
   description   String?
   learningGoal  String?
   targetDate    DateTime?
+  examDate      DateTime?
+  preparationStartDate DateTime?
+  topicsText    String?
+  dailyHours    Float?
+  notes         String?
   difficulty    String?
   weeklyHours   Float?
   preferredLang String      @default("en")
@@ -326,9 +331,47 @@ model StudyPlan {
   updatedAt     DateTime    @updatedAt
 
   steps StudyPlanStep[]
+  sessions StudySession[]
 
   @@index([studentId])
   @@index([subjectId])
+}
+
+enum StudySessionType {
+  LEARNING
+  PRACTICE
+  REVISION
+  MOCK_PREPARATION
+  FINAL_REVISION
+}
+
+enum StudySessionStatus {
+  PENDING
+  COMPLETED
+  MISSED
+}
+
+model StudySession {
+  id              String             @id @default(cuid())
+  studyPlanId     String
+  sessionDate     DateTime
+  title           String
+  topic           String
+  objectives      String
+  durationMinutes Int
+  sessionType     StudySessionType
+  instructions    String?
+  activities      String?
+  status          StudySessionStatus @default(PENDING)
+  completedAt     DateTime?
+  rescheduledFrom DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  studyPlan StudyPlan @relation(fields: [studyPlanId], references: [id], onDelete: Cascade)
+
+  @@index([studyPlanId, sessionDate])
+  @@index([studyPlanId, status])
 }
 
 model StudyPlanStep {

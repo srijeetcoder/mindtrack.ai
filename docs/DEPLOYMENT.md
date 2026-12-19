@@ -61,7 +61,12 @@ Create a Node.js Web Service with root directory `server`.
 - Health check path: `/healthz`
 - Bind address: Express listens on the platform `PORT`.
 
-Set `NODE_ENV=production`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `GEMINI_API_KEY`, `GENIFFY_API_KEY`, `LLM_PROVIDER=gemini`, `LLM_MODEL`, and `FRONTEND_ORIGIN`.
+Set `NODE_ENV=production`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `GEMINI_API_KEY`, `STUDY_PLAN_GEMINI_API_KEY`, `STUDY_PLAN_LLM_MODEL`, `GENIFFY_API_KEY`, `LLM_PROVIDER=gemini`, `LLM_MODEL`, and `FRONTEND_ORIGIN`. `STUDY_PLAN_GEMINI_API_KEY` is a separate server-only key and must never be a `VITE_` variable.
+
+The study planner uses `POST /api/study-plans/generate`. The server verifies
+subject ownership, validates the future exam date and topics, asks Gemini for
+structured JSON, validates every session and persists the plan and sessions.
+Session completion is updated through the authenticated session PATCH endpoint.
 
 Run migrations as a controlled release step with `npx prisma migrate deploy` before traffic is sent to a schema that changed. Do not put secrets in the repository or in client variables.
 

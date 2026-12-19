@@ -297,6 +297,10 @@
     "firstSubject": "Your first subject is waiting.",
     "createPath": "Create a subject to turn your goals into an adaptive learning path.",
     "openTutor": "Open tutor",
+    "reviewActivity": "Review in Progress & History",
+    "noActivity": "Your first learning activity will appear here.",
+    "correct": "Correct",
+    "needsRevision": "Needs revision",
     "addFirst": "Add your first subject",
     "todaySignal": "Today's signal",
     "activeConcepts": "active concepts need another look",
@@ -334,7 +338,40 @@
   "plan": {
     "title": "Build a plan that fits your week",
     "copy": "Choose a subject, set a weekly rhythm, and let MindTrack turn your confirmed topics into a focused sequence.",
-    "action": "Choose a subject"
+    "action": "Choose a subject",
+    "centerTitle": "Exam Preparation Center",
+    "centerCopy": "Build a focused schedule from your saved subject and the topics you need to prepare.",
+    "subject": "Subject",
+    "chooseSubject": "Choose a saved subject",
+    "examDate": "Exam date",
+    "topics": "Topics to prepare",
+    "hours": "Daily study hours",
+    "notes": "Preparation notes",
+    "generate": "Generate Study Plan",
+    "complete": "Mark completed",
+    "minutes": "min",
+    "validation": "Choose a subject, future exam date, and at least one topic.",
+    "futureDate": "Exam date must be in the future.",
+    "error": "Study plan generation failed. Please try again."
+    ,"regenerate": "Regenerate remaining plan",
+    "completed": "completed",
+    "reopen": "Reopen session",
+    "reschedule": "Reschedule",
+    "month": "Month",
+    "week": "Week",
+    "today": "Today",
+    "noSessions": "No sessions in this view."
+    ,"dailyLimit": "Daily limit"
+    ,"preparationNotes": "Preparation notes"
+    ,"noNotes": "No preparation notes added."
+    ,"previousPeriod": "Previous period"
+    ,"nextPeriod": "Next period"
+    ,"sessionOverview": "Session overview"
+    ,"learningObjectives": "Learning objectives"
+    ,"activities": "Activities"
+    ,"studyInstructions": "Study instructions"
+    ,"noDetails": "No details provided."
+    ,"status": {"pending": "Pending", "completed": "Completed", "missed": "Missed"}
   },
   "tabs": {
     "quiz": "Adaptive Quiz",
