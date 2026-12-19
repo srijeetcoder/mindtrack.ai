@@ -173,13 +173,23 @@ button {
 }
 
 /* Semantic interactive controls */
+@layer components {
+  .btn-primary,
+  .btn-secondary,
+  .btn-quiet,
+  .btn-destructive,
+  .btn-warning,
+  .btn-icon {
+    display: inline-flex;
+  }
+}
+
 .btn-primary,
 .btn-secondary,
 .btn-quiet,
 .btn-destructive,
 .btn-warning,
 .btn-icon {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
