@@ -280,9 +280,6 @@ export const api = {
   listSubjects() {
     return apiFetch<Subject[]>("/api/subjects");
   },
-  getSubject(id: string) {
-    return apiFetch<Subject>(`/api/subjects/${id}`);
-  },
   listStudyPlans() {
     return apiFetch<StudyPlan[]>("/api/study-plans");
   },
@@ -291,6 +288,9 @@ export const api = {
   },
   updateStudySession(planId: string, sessionId: string, payload: { status?: StudySession["status"]; sessionDate?: string }) {
     return apiFetch<StudySession>(`/api/study-plans/${planId}/sessions/${sessionId}`, { method: "PATCH", body: JSON.stringify(payload) });
+  },
+  regenerateStudyPlan(planId: string) {
+    return apiFetch<StudyPlan>(`/api/study-plans/${planId}/regenerate`, { method: "POST" });
   },
   createSubject(payload: { name: string; description?: string; academicLevel?: string; learningGoal?: string; preferredLang?: "en" | "bn" }) {
     return apiFetch<Subject>("/api/subjects", { method: "POST", body: JSON.stringify(payload) });

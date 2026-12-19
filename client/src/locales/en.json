@@ -349,6 +349,10 @@
     "validation": "Choose a subject, future exam date, and at least one topic.",
     "futureDate": "Exam date must be in the future.",
     "error": "Study plan generation failed. Please try again."
+    ,"regenerate": "Regenerate remaining plan",
+    "completed": "completed",
+    "reopen": "Reopen session",
+    "reschedule": "Reschedule"
   },
   "tabs": {
     "quiz": "Adaptive Quiz",

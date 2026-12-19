@@ -54,21 +54,36 @@ function parseOutput(raw: string): StudyPlanOutput {
   return parsed.data;
 }
 
-function dateOnly(date: Date): string {
-  return date.toISOString().slice(0, 10);
+export function dateOnly(date: Date): string { return date.toISOString().slice(0, 10); }
+function validCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return dateOnly(date) === value;
 }
+function normalizeTopic(value: string): string { return value.trim().toLocaleLowerCase().replace(/\s+/g, " "); }
 
-export function validateStudyPlanSchedule(output: StudyPlanOutput, examDate: Date, topics: string[], dailyHours: number): void {
+export function validateStudyPlanSchedule(output: StudyPlanOutput, examDate: Date, topics: string[], dailyHours: number, preparationStart = new Date()): void {
   const exam = dateOnly(examDate);
-  const required = new Set(topics.map((topic) => topic.toLowerCase()));
-  const covered = new Set(output.sessions.map((session) => session.topic.toLowerCase()));
-  for (const topic of required) if (![...covered].some((value) => value.includes(topic) || topic.includes(value))) {
+  const start = dateOnly(preparationStart);
+  if (!validCalendarDate(output.examDate) || output.examDate !== exam) throw new Error("Study plan exam date does not match the requested date");
+  if (!validCalendarDate(output.preparationStartDate) || output.preparationStartDate !== start) throw new Error("Study plan preparation start date is invalid");
+  const required = new Set(topics.map(normalizeTopic));
+  const covered = new Set(output.sessions.map((session) => normalizeTopic(session.topic)));
+  for (const topic of required) if (!covered.has(topic)) {
     throw new Error(`Study plan does not schedule required topic: ${topic}`);
   }
+  const daily = new Map<string, number>();
+  const sessionIds = new Set<string>();
   for (const session of output.sessions) {
-    if (session.date >= exam) throw new Error("Study plan contains a session on or after the exam date");
-    if (session.durationMinutes > dailyHours * 60) throw new Error("Study plan exceeds the daily study-hours limit");
+    if (!validCalendarDate(session.date) || session.date < start || session.date >= exam) throw new Error("Study plan contains an invalid session date");
+    if (session.durationMinutes < 15 || session.durationMinutes > dailyHours * 60) throw new Error("Study plan contains an invalid session duration");
+    const key = `${session.date}|${normalizeTopic(session.topic)}|${session.title}`;
+    if (sessionIds.has(key)) throw new Error("Study plan contains duplicate sessions");
+    sessionIds.add(key);
+    daily.set(session.date, (daily.get(session.date) ?? 0) + session.durationMinutes);
   }
+  for (const [date, minutes] of daily) if (minutes > dailyHours * 60) throw new Error(`Study plan exceeds the daily limit on ${date}`);
 }
 
 export async function generateStudyPlan(input: {
@@ -87,7 +102,7 @@ export async function generateStudyPlan(input: {
     } as never);
     const raw = (interaction as { output_text?: string }).output_text ?? "";
     const output = parseOutput(raw);
-    validateStudyPlanSchedule(output, input.examDate, input.topics, input.dailyHours);
+    validateStudyPlanSchedule(output, input.examDate, input.topics, input.dailyHours, start);
     return output;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
