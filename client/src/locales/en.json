@@ -334,7 +334,21 @@
   "plan": {
     "title": "Build a plan that fits your week",
     "copy": "Choose a subject, set a weekly rhythm, and let MindTrack turn your confirmed topics into a focused sequence.",
-    "action": "Choose a subject"
+    "action": "Choose a subject",
+    "centerTitle": "Exam Preparation Center",
+    "centerCopy": "Build a focused schedule from your saved subject and the topics you need to prepare.",
+    "subject": "Subject",
+    "chooseSubject": "Choose a saved subject",
+    "examDate": "Exam date",
+    "topics": "Topics to prepare",
+    "hours": "Daily study hours",
+    "notes": "Preparation notes",
+    "generate": "Generate Study Plan",
+    "complete": "Mark completed",
+    "minutes": "min",
+    "validation": "Choose a subject, future exam date, and at least one topic.",
+    "futureDate": "Exam date must be in the future.",
+    "error": "Study plan generation failed. Please try again."
   },
   "tabs": {
     "quiz": "Adaptive Quiz",

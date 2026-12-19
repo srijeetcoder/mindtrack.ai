@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
-  GraduationCap, History, Languages, LayoutDashboard, LogOut, Plus, Search,
+  GraduationCap, History, Languages, LayoutDashboard, LogOut, Menu, Plus, Search,
   Settings, Sparkles, Target, Trash2, X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +13,7 @@ import { QuizPanel } from "./components/QuizPanel";
 import { RecommendedSubjects, type RecommendedSubject } from "./components/RecommendedSubjects";
 import { BackToTop, SectionNav } from "./components/SectionNav";
 import { SubjectSetupModal } from "./components/SubjectSetupModal";
+import { StudyPlanView } from "./components/StudyPlanView";
 import { useToast } from "./components/Toast";
 import { TopicQuickAdd } from "./components/TopicQuickAdd";
 import { TopicSuggestionPanel } from "./components/TopicSuggestionPanel";
@@ -297,10 +298,17 @@ export default function App() {
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={() => {
-                navigate("home");
-                if (window.innerWidth < 1024) setMobileNav(true);
-              }}
+              onClick={() => setMobileNav((open) => !open)}
+              aria-label={mobileNav ? t("common.closeMenu") : t("common.openMenu")}
+              aria-expanded={mobileNav}
+              aria-controls="app-navigation"
+              className="btn-secondary grid h-11 w-11 shrink-0 place-items-center rounded-xl lg:hidden"
+            >
+              {mobileNav ? <X className="h-5 w-5" strokeWidth={1.8} /> : <Menu className="h-5 w-5" strokeWidth={1.8} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("home")}
               className="flex min-w-0 items-center gap-2.5 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2"
               aria-label={t("appTitle")}
             >
@@ -480,15 +488,7 @@ export default function App() {
 
           {screen === "progress" && <HistoryPanel dashboard={dashboard} loading={dashboardLoading} onRefresh={() => void refresh()} />}
           {screen === "memory" && <MemoryPanel onForgotten={logout} />}
-          {screen === "plan" && (
-            <EmptyView
-              icon={Target}
-              title={t("plan.title")}
-              copy={t("plan.copy")}
-              action={t("plan.action")}
-              onClick={() => navigate("subjects")}
-            />
-          )}
+          {screen === "plan" && <StudyPlanView subjects={subjects} />}
           {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} />}
         </main>
       </div>

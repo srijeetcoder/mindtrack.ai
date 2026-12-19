@@ -173,6 +173,29 @@ export interface Topic {
   children?: Topic[];
 }
 
+export interface StudySession {
+  id: string;
+  sessionDate: string;
+  title: string;
+  topic: string;
+  objectives: string;
+  durationMinutes: number;
+  sessionType: "LEARNING" | "PRACTICE" | "REVISION" | "MOCK_PREPARATION" | "FINAL_REVISION";
+  instructions?: string | null;
+  activities?: string | null;
+  status: "PENDING" | "COMPLETED" | "MISSED";
+  completedAt?: string | null;
+}
+export interface StudyPlan {
+  id: string;
+  name: string;
+  examDate?: string | null;
+  topicsText?: string | null;
+  dailyHours?: number | null;
+  subject: Subject;
+  sessions: StudySession[];
+}
+
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(init.headers);
@@ -256,6 +279,18 @@ export const api = {
   },
   listSubjects() {
     return apiFetch<Subject[]>("/api/subjects");
+  },
+  getSubject(id: string) {
+    return apiFetch<Subject>(`/api/subjects/${id}`);
+  },
+  listStudyPlans() {
+    return apiFetch<StudyPlan[]>("/api/study-plans");
+  },
+  generateStudyPlan(payload: { subjectId: string; examDate: string; topics: string[]; dailyHours: number; notes?: string }) {
+    return apiFetch<StudyPlan>("/api/study-plans/generate", { method: "POST", body: JSON.stringify(payload) });
+  },
+  updateStudySession(planId: string, sessionId: string, payload: { status?: StudySession["status"]; sessionDate?: string }) {
+    return apiFetch<StudySession>(`/api/study-plans/${planId}/sessions/${sessionId}`, { method: "PATCH", body: JSON.stringify(payload) });
   },
   createSubject(payload: { name: string; description?: string; academicLevel?: string; learningGoal?: string; preferredLang?: "en" | "bn" }) {
     return apiFetch<Subject>("/api/subjects", { method: "POST", body: JSON.stringify(payload) });

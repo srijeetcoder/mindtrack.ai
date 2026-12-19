@@ -1,0 +1,61 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../db.js";
+import { requireAuth, requireRole } from "../middleware/auth.js";
+import { generateStudyPlan, serializeStudyPlan } from "../services/studyPlan.js";
+
+const router = Router();
+router.use(requireAuth, requireRole("STUDENT"));
+
+const generateSchema = z.object({
+  subjectId: z.string().cuid(),
+  examDate: z.coerce.date(),
+  topics: z.array(z.string().trim().min(1)).min(1).max(50),
+  dailyHours: z.number().positive().max(16).default(2),
+  notes: z.string().max(3000).optional(),
+}).superRefine((value, ctx) => {
+  if (value.examDate <= new Date()) ctx.addIssue({ code: "custom", path: ["examDate"], message: "Exam date must be in the future" });
+});
+
+router.post("/generate", async (req, res) => {
+  const parsed = generateSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid study plan details", details: parsed.error.flatten() });
+  const subject = await prisma.subject.findFirst({ where: { id: parsed.data.subjectId, studentId: req.user!.id, archivedAt: null }, include: { topics: true } });
+  if (!subject) return res.status(404).json({ error: "Subject not found" });
+  try {
+    const output = await generateStudyPlan({ ...parsed.data, subjectName: subject.name, academicLevel: subject.academicLevel });
+    const plan = await prisma.studyPlan.create({
+      data: {
+        studentId: req.user!.id, subjectId: subject.id, name: output.title, examDate: parsed.data.examDate,
+        targetDate: parsed.data.examDate, preparationStartDate: new Date(), topicsText: parsed.data.topics.join(", "),
+        dailyHours: parsed.data.dailyHours, notes: parsed.data.notes, preferredLang: subject.preferredLang,
+        sessions: { create: output.sessions.map((session) => ({ sessionDate: new Date(`${session.date}T12:00:00.000Z`), title: session.title, topic: session.topic, objectives: JSON.stringify(session.objectives), durationMinutes: session.durationMinutes, sessionType: session.sessionType, instructions: session.instructions, activities: JSON.stringify(session.activities) })) },
+      },
+      include: { subject: true, sessions: { orderBy: { sessionDate: "asc" } } },
+    });
+    res.status(201).json(plan);
+  } catch (error) {
+    res.status(502).json({ error: error instanceof Error ? error.message : "Study plan generation failed" });
+  }
+});
+
+router.get("/", async (req, res) => {
+  res.json(await prisma.studyPlan.findMany({ where: { studentId: req.user!.id }, include: { subject: true, sessions: { orderBy: { sessionDate: "asc" } } }, orderBy: { updatedAt: "desc" } }));
+});
+
+router.get("/:id", async (req, res) => {
+  const plan = await serializeStudyPlan(req.params.id, req.user!.id);
+  if (!plan) return res.status(404).json({ error: "Study plan not found" });
+  res.json(plan);
+});
+
+router.patch("/:id/sessions/:sessionId", async (req, res) => {
+  const body = z.object({ status: z.enum(["PENDING", "COMPLETED", "MISSED"]).optional(), sessionDate: z.coerce.date().optional() }).safeParse(req.body);
+  if (!body.success) return res.status(400).json({ error: "Invalid session update" });
+  const session = await prisma.studySession.findFirst({ where: { id: req.params.sessionId, studyPlanId: req.params.id, studyPlan: { studentId: req.user!.id } } });
+  if (!session) return res.status(404).json({ error: "Session not found" });
+  const updated = await prisma.studySession.update({ where: { id: session.id }, data: { ...body.data, completedAt: body.data.status === "COMPLETED" ? new Date() : body.data.status ? null : undefined, rescheduledFrom: body.data.sessionDate ? session.sessionDate : undefined } });
+  res.json(updated);
+});
+
+export default router;

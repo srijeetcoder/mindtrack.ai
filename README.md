@@ -11,6 +11,7 @@ MindTrack AI is an adaptive tutor that helps a student **save a mistake, return 
 - Geniffy long-term memory for prior mistakes, context, and mastery corrections
 - English and Bengali UI with localized dates and dynamic historical translation
 - Progress, provenance, synchronization status, and original-text disclosure
+- AI Exam Preparation Center with saved-subject planning, persisted study sessions, and completion tracking
 - Recoverable memory synchronization and idempotent correction jobs
 
 ## Architecture
@@ -35,6 +36,7 @@ The implementation is in:
 - `server/src/services/memory.ts`
 - `server/src/services/tutor.ts`
 - `server/src/services/worker.ts`
+- `server/src/services/studyPlan.ts`
 
 Each student is bound to a separate Geniffy space with `space_for(studentId)`. An incorrect evaluated attempt is persisted first, then written to that space with explicit `AttemptId`, `GeneratedQuestionId`, misconception, and answer/reasoning provenance. The memory payload includes `saidAt` from the attempt date. The resulting Geniffy source ID and memory ID are stored on the Prisma attempt and misconception records.
 
