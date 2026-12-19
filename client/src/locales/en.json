@@ -511,6 +511,8 @@
     "correctAnswer": "Correct answer",
     "back": "Back",
     "noHistory": "No previous examinations.",
-    "error": "Unable to load the mock examination."
+    "error": "Unable to load the mock examination.",
+    "yourAnswer": "Your answer",
+    "unanswered": "Unanswered"
   }
 }
