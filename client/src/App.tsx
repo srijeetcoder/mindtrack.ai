@@ -492,15 +492,6 @@ export default function App() {
           {screen === "progress" && <HistoryPanel dashboard={dashboard} loading={dashboardLoading} onRefresh={() => void refresh()} />}
           {screen === "memory" && <MemoryPanel onForgotten={logout} />}
           {screen === "plan" && <StudyPlanView subjects={subjects} />}
-          {screen === "plan" && (
-            <EmptyView
-              icon={Target}
-              title={t("plan.title")}
-              copy={t("plan.copy")}
-              action={t("plan.action")}
-              onClick={() => navigate("subjects")}
-            />
-          )}
           {screen === "mock" && <MockExamsView subjects={subjects} />}
 
           {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} />}
