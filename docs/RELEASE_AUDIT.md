@@ -19,8 +19,8 @@ Audited branch: `feature/subject-library-localization-polish`
 | Translation completeness | PASS | 393-key parity, 306 used keys, no fallback leaks |
 | Client production build | PASS | Vite build, 1,625 modules |
 | Browser acceptance | PASS (recorded) | In-app and headless Chrome evidence recorded in the execution plan |
-| Responsive sidebar/header refinement | NOT RUN in this audit | Latest visual changes are typechecked; fresh multi-viewport screenshot run remains required |
-| Fresh live Gemini first-student journey | BLOCKED | Requires a fresh disposable account and live Gemini question/evaluation run |
+| Responsive sidebar/header refinement | PASS | Fresh headless Chrome runs at 1440x900, 1920x1080, 390x844, and 320x700; screenshots captured outside the repository |
+| Fresh live Gemini first-student journey | PASS | Fresh disposable account completed register → Mathematics → Fractions → live Gemini question → incorrect evaluation → persisted attempt/misconception → Geniffy sync → targeted follow-up |
 | PostgreSQL/Neon deployment | NOT RUN | External credentials and deployment environment are not available locally |
 | Vercel/Render hosted smoke test | NOT RUN | External deployment is not present in this audit environment |
 | Push to `main` | BLOCKED | Mandatory fresh live Gemini and latest visual gates are not both complete |
@@ -39,6 +39,12 @@ The client translation checker validates static resource parity and literal-key 
 - The local `dev.db` and `test.db` were copied to `C:\Users\srije\AppData\Local\Temp\opencode` before Prisma checks.
 - The discontinued `setup/opencode-actions-bridge` PR was not merged.
 
+## Gate evidence
+
+The fresh live journey used a new `release-<timestamp>@mindtrack.test` account against the isolated local Prisma database. Live Gemini generated the Fractions question and evaluated the incorrect answer with invalid reasoning. The API returned a persisted attempt ID; a direct Prisma inspection verified `isCorrect=false`, `reasoningValid=false`, `geniffySyncStatus=COMPLETED`, non-null Geniffy source/memory IDs, and the generated-question link. The next tutor request returned `isTargeted=true` with the same active misconception ID.
+
+The visual regression run found zero horizontal overflow and zero console errors. At both desktop widths the sidebar remained 240px and sticky, the orbit remained visible with ten untruncated bubbles, and the selected ring remained green. At both mobile widths the orbit was replaced by the mobile grid, the drawer opened with body scroll lock, navigation closed the drawer, and reduced motion disabled animations and smooth scrolling. Screenshots were captured to the approved temporary directory and were not added to the repository.
+
 ## Release decision
 
-Do not publish this branch directly to `main` yet. The branch is suitable for updating the existing consolidated PR, but the release gate remains blocked until a fresh disposable-student Gemini journey and a fresh multi-viewport visual run verify the latest sidebar/header changes.
+Both remaining implementation gates pass. Final regression checks must still be run on the release commit before merging PR #5. PostgreSQL/Neon and hosted Vercel/Render deployment verification remain external limitations.
