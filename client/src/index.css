@@ -93,6 +93,7 @@ button {
 .login-wave:nth-child(3) { bottom: -22%; opacity: .52; animation-delay: -9s; animation-duration: 18s; }
 
 .dashboard-atmosphere {
+  contain: strict;
   position: fixed;
   inset: 0;
   z-index: 0;
@@ -140,7 +141,6 @@ button {
     radial-gradient(circle at 52% 56%, rgb(250 224 150 / 62%) 0 30%, rgb(255 240 196 / 45%) 52%, rgb(255 250 232 / 30%) 74%, transparent 100%);
   box-shadow: inset -30px -34px 60px rgb(194 138 40 / 16%), inset 22px 20px 46px rgb(255 255 255 / 70%), 0 30px 80px rgb(210 174 93 / 18%);
   filter: blur(16px) saturate(1.05);
-  will-change: transform;
   animation: dashboard-orb-drift-a 14s ease-in-out infinite;
 }
 
@@ -757,4 +757,40 @@ button {
   .boot-loader__bar-fill { width: 100%; opacity: .55; }
   .landing-header-in, .landing-rise, .hero-card-in, .corner-chip { animation: none; }
   .corner-chip { transform: rotate(var(--chip-rot, 0deg)); }
+}
+
+/* --- Mobile / low-power performance -------------------------------------
+   Full-screen mix-blend grain over blurred animated orbs and
+   background-attachment:fixed force whole-screen repaints on scroll and
+   every animation frame on phones. Keep the look, drop the cost. */
+.landing-defer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
+@media (max-width: 820px), (pointer: coarse) and (max-width: 1100px) {
+  body { background-attachment: scroll; }
+  .dashboard-orb {
+    filter: none;
+    box-shadow: none;
+    animation-duration: 30s;
+    opacity: .75;
+    -webkit-mask-image: radial-gradient(circle, black 52%, transparent 71%);
+    mask-image: radial-gradient(circle, black 52%, transparent 71%);
+  }
+  .dashboard-atmosphere::after {
+    /* vignette only: no grain, no blend */
+    background-image: radial-gradient(ellipse 125% 110% at 50% 40%, transparent 60%, rgb(90 74 40 / 9%) 100%);
+    background-size: cover;
+    background-position: center;
+    opacity: 1;
+    mix-blend-mode: normal;
+  }
+  .dashboard-atmosphere::before { display: none; }
+  .login-atmosphere::before { display: none; }
+  .login-wave { animation: none; box-shadow: none; }
+  .subject-orbit, .wheel-orbit-ring { animation: none; }
+}
+@media (prefers-reduced-data: reduce) {
+  .dashboard-orb, .login-wave { animation: none; }
+  .dashboard-atmosphere::after, .login-atmosphere::before { display: none; }
 }

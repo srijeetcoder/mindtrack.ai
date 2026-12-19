@@ -7,4 +7,16 @@ export default defineConfig({
   server: {
     port: 5173,
   },
+  build: {
+    target: "es2020",
+    cssCodeSplit: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: ["react", "react-dom", "react-dom/client", "scheduler"],
+          i18n: ["i18next", "react-i18next"],
+        },
+      },
+    },
+  },
 });

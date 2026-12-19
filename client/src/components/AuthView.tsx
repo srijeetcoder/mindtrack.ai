@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { setLanguage } from "../i18n";
 import { BrainCircuit, Eye, EyeOff, Languages, Loader2 } from "lucide-react";
 import { api, setStoredToken, type AuthUser } from "../lib/api";
 import { asLanguage } from "../lib/format";
@@ -85,7 +86,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
       )}
       <button
         type="button"
-        onClick={() => void i18n.changeLanguage(i18n.language === "bn" ? "en" : "bn")}
+        onClick={() => void setLanguage(i18n.language === "bn" ? "en" : "bn")}
         aria-label={t("common.switchLanguage")}
         className="btn-secondary btn-pill absolute right-4 top-4 z-20 min-h-11 px-4 text-xs"
       >

@@ -1,26 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import {
   BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
   ArrowLeft, GraduationCap, History, Languages, LayoutDashboard, LogOut, Menu, Plus, Search,
   Settings, Sparkles, Target, Trash2, X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { AuthView } from "./components/AuthView";
 import { BootLoader } from "./components/BootLoader";
 import { LandingPage } from "./components/LandingPage";
 import { ConfirmDialog } from "./components/ConfirmDialog";
-import { HistoryPanel } from "./components/HistoryPanel";
-import { MemoryPanel } from "./components/MemoryPanel";
-import { MockExamsView } from "./components/MockExamsView";
-import { QuizPanel } from "./components/QuizPanel";
-import { RecommendedSubjects, type RecommendedSubject } from "./components/RecommendedSubjects";
+import type { RecommendedSubject } from "./components/RecommendedSubjects";
 import { BackToTop, SectionNav } from "./components/SectionNav";
-import { SubjectSetupModal } from "./components/SubjectSetupModal";
-import { StudyPlanView } from "./components/StudyPlanView";
 import { useToast } from "./components/Toast";
 import { TopicQuickAdd } from "./components/TopicQuickAdd";
-import { TopicSuggestionPanel } from "./components/TopicSuggestionPanel";
-import { getStoredLanguage } from "./i18n";
+import { getStoredLanguage, setLanguage } from "./i18n";
+
+// Heavy views load on demand so the landing page ships a small bundle.
+const AuthView = lazy(() => import("./components/AuthView").then((m) => ({ default: m.AuthView })));
+const HistoryPanel = lazy(() => import("./components/HistoryPanel").then((m) => ({ default: m.HistoryPanel })));
+const MemoryPanel = lazy(() => import("./components/MemoryPanel").then((m) => ({ default: m.MemoryPanel })));
+const MockExamsView = lazy(() => import("./components/MockExamsView").then((m) => ({ default: m.MockExamsView })));
+const QuizPanel = lazy(() => import("./components/QuizPanel").then((m) => ({ default: m.QuizPanel })));
+const RecommendedSubjects = lazy(() => import("./components/RecommendedSubjects").then((m) => ({ default: m.RecommendedSubjects })));
+const SubjectSetupModal = lazy(() => import("./components/SubjectSetupModal").then((m) => ({ default: m.SubjectSetupModal })));
+const StudyPlanView = lazy(() => import("./components/StudyPlanView").then((m) => ({ default: m.StudyPlanView })));
+const TopicSuggestionPanel = lazy(() => import("./components/TopicSuggestionPanel").then((m) => ({ default: m.TopicSuggestionPanel })));
+
+function ViewFallback() {
+  return <div aria-busy="true" className="min-h-[40vh] animate-pulse rounded-[22px] border border-[#E6E5DE] bg-white/60" />;
+}
 import { api, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type Subject } from "./lib/api";
 import { asLanguage, formatDate, prefersReducedMotion, scrollToSection } from "./lib/format";
 
@@ -97,7 +104,7 @@ export default function App() {
         const preferredLanguage = asLanguage(nextUser.preferredLang);
         const targetLanguage = storedLanguage ?? preferredLanguage;
         if (asLanguage(i18n.language) !== targetLanguage) {
-          await i18n.changeLanguage(targetLanguage);
+          await setLanguage(targetLanguage);
         }
         if (storedLanguage && storedLanguage !== preferredLanguage) {
           // The local choice is the source of truth for this browser; sync the
@@ -117,12 +124,12 @@ export default function App() {
   }, []);
 
   // Fade the boot loader out once the session resolves. A short minimum
-  // (~550ms from first paint) avoids a flash on fast loads; content mounts
+  // (~320ms from first paint) avoids a flash on fast loads; content mounts
   // underneath as the fade begins, so nothing is artificially delayed.
   useEffect(() => {
     if (loading) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const wait = reduced ? 0 : Math.max(0, 550 - (Date.now() - bootStartRef.current));
+    const wait = reduced ? 0 : Math.max(0, 320 - (Date.now() - bootStartRef.current));
     const leaveTimer = window.setTimeout(() => setBootPhase("leaving"), wait);
     const doneTimer = window.setTimeout(() => setBootPhase("done"), wait + (reduced ? 60 : 480));
     return () => { window.clearTimeout(leaveTimer); window.clearTimeout(doneTimer); };
@@ -216,7 +223,7 @@ export default function App() {
     const next = i18n.language === "bn" ? "en" : "bn";
     setDashboard(null);
     setDashboardLoading(true);
-    await i18n.changeLanguage(next);
+    await setLanguage(next);
     try {
       await api.updatePreferences({ preferredLang: next });
       setUser((current) => current ? { ...current, preferredLang: next } : current);
@@ -281,7 +288,7 @@ export default function App() {
     if (authMode === "landing") {
       return <>{bootOverlay}<LandingPage onStart={() => setAuthMode("register")} onSignIn={() => setAuthMode("login")} /></>;
     }
-    return <>{bootOverlay}<AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} /></>;
+    return <>{bootOverlay}<Suspense fallback={<BootLoader />}><AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} /></Suspense></>;
   }
 
   if (showLanding) {
@@ -473,6 +480,7 @@ export default function App() {
         </aside>
 
         <main id="main-content" className="relative z-10 min-w-0 flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+          <Suspense fallback={<ViewFallback />}>
           <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-[.18em] text-[#315B4C]">{t(activeNav.label)}</p>
@@ -534,16 +542,18 @@ export default function App() {
             />
           )}
 
-          {screen === "progress" && <HistoryPanel dashboard={dashboard} loading={dashboardLoading} onRefresh={() => void refresh()} />}
-          {screen === "memory" && <MemoryPanel onForgotten={logout} />}
-          {screen === "plan" && <StudyPlanView subjects={subjects} />}
-          {screen === "mock" && <MockExamsView subjects={subjects} />}
+          {screen === "progress" && <Suspense fallback={<ViewFallback />}><HistoryPanel dashboard={dashboard} loading={dashboardLoading} onRefresh={() => void refresh()} /></Suspense>}
+          {screen === "memory" && <Suspense fallback={<ViewFallback />}><MemoryPanel onForgotten={logout} /></Suspense>}
+          {screen === "plan" && <Suspense fallback={<ViewFallback />}><StudyPlanView subjects={subjects} /></Suspense>}
+          {screen === "mock" && <Suspense fallback={<ViewFallback />}><MockExamsView subjects={subjects} /></Suspense>}
 
           {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} />}
+          </Suspense>
         </main>
       </div>
 
       {showSetup && (
+        <Suspense fallback={null}>
         <SubjectSetupModal
           open={showSetup}
           preset={setupPreset}
@@ -551,6 +561,7 @@ export default function App() {
           onClose={() => { setShowSetup(false); setSetupPreset(undefined); }}
           onCreated={(subject) => void handleSubjectCreated(subject)}
         />
+        </Suspense>
       )}
 
       <BackToTop />
