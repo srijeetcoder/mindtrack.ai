@@ -297,6 +297,10 @@
     "firstSubject": "Your first subject is waiting.",
     "createPath": "Create a subject to turn your goals into an adaptive learning path.",
     "openTutor": "Open tutor",
+    "reviewActivity": "Review in Progress & History",
+    "noActivity": "Your first learning activity will appear here.",
+    "correct": "Correct",
+    "needsRevision": "Needs revision",
     "addFirst": "Add your first subject",
     "todaySignal": "Today's signal",
     "activeConcepts": "active concepts need another look",
@@ -357,6 +361,17 @@
     "week": "Week",
     "today": "Today",
     "noSessions": "No sessions in this view."
+    ,"dailyLimit": "Daily limit"
+    ,"preparationNotes": "Preparation notes"
+    ,"noNotes": "No preparation notes added."
+    ,"previousPeriod": "Previous period"
+    ,"nextPeriod": "Next period"
+    ,"sessionOverview": "Session overview"
+    ,"learningObjectives": "Learning objectives"
+    ,"activities": "Activities"
+    ,"studyInstructions": "Study instructions"
+    ,"noDetails": "No details provided."
+    ,"status": {"pending": "Pending", "completed": "Completed", "missed": "Missed"}
   },
   "tabs": {
     "quiz": "Adaptive Quiz",

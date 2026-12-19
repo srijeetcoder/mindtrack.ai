@@ -297,6 +297,10 @@
     "firstSubject": "আপনার প্রথম বিষয় অপেক্ষা করছে।",
     "createPath": "আপনার লক্ষ্যকে অভিযোজিত শেখার পথে রূপ দিতে একটি বিষয় তৈরি করুন।",
     "openTutor": "টিউটর খুলুন",
+    "reviewActivity": "অগ্রগতি ও ইতিহাসে দেখুন",
+    "noActivity": "আপনার প্রথম শেখার কার্যক্রম এখানে দেখা যাবে।",
+    "correct": "সঠিক",
+    "needsRevision": "পুনরাবৃত্তি দরকার",
     "addFirst": "প্রথম বিষয় যোগ করুন",
     "todaySignal": "আজকের সংকেত",
     "activeConcepts": "সক্রিয় ধারণার আবার অনুশীলন দরকার",
@@ -357,6 +361,17 @@
     "week": "সপ্তাহ",
     "today": "আজ",
     "noSessions": "এই দৃশ্যে কোনো সেশন নেই।"
+    ,"dailyLimit": "দৈনিক সীমা"
+    ,"preparationNotes": "প্রস্তুতির নোট"
+    ,"noNotes": "কোনো প্রস্তুতির নোট যোগ করা হয়নি।"
+    ,"previousPeriod": "আগের সময়কাল"
+    ,"nextPeriod": "পরের সময়কাল"
+    ,"sessionOverview": "সেশনের সারাংশ"
+    ,"learningObjectives": "শেখার লক্ষ্য"
+    ,"activities": "কার্যক্রম"
+    ,"studyInstructions": "পড়ার নির্দেশনা"
+    ,"noDetails": "কোনো তথ্য দেওয়া হয়নি।"
+    ,"status": {"pending": "অপেক্ষমাণ", "completed": "সম্পন্ন", "missed": "মিস হয়েছে"}
   },
   "tabs": {
     "quiz": "অভিযোজিত কুইজ",

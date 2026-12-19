@@ -450,7 +450,8 @@ export default function App() {
               activeMisconceptions={activeMisconceptions}
               totalAttempts={totalAttempts}
               onSubjects={() => navigate("subjects")}
-              onTutor={() => {
+               onProgress={() => navigate("progress")}
+               onTutor={() => {
                 if (subjects[0]) void selectSubject(subjects[0]);
                 navigate("tutor");
               }}
@@ -509,13 +510,14 @@ export default function App() {
 }
 
 function HomeView({
-  subjects, dashboard, activeMisconceptions, totalAttempts, onSubjects, onTutor, onSelect, onCreate,
+  subjects, dashboard, activeMisconceptions, totalAttempts, onSubjects, onProgress, onTutor, onSelect, onCreate,
 }: {
   subjects: Subject[];
   dashboard: DashboardResponse | null;
   activeMisconceptions: number;
   totalAttempts: number;
   onSubjects: () => void;
+  onProgress: () => void;
   onTutor: () => void;
   onSelect: (subject: Subject) => void;
   onCreate: (preset?: RecommendedSubject) => void;
@@ -524,17 +526,19 @@ function HomeView({
   const lang = asLanguage(i18n.language);
   const next = subjects[0];
   const nextDate = next?.progress?.lastStudiedAt ? formatDate(next.progress.lastStudiedAt, lang) : null;
+  const latest = dashboard?.attempts?.[0];
 
   return (
     <div className="space-y-6">
       <div className="grid gap-5 lg:grid-cols-[1.35fr_.65fr]">
-        <Surface className="relative overflow-hidden border-none bg-[#315B4C] p-7 text-white shadow-[0_20px_50px_rgba(49,91,76,.2)]">
+        <Surface className="relative overflow-hidden border-none !bg-[#315B4C] p-7 text-white shadow-[0_20px_50px_rgba(49,91,76,.2)]">
           <div className="relative z-10 max-w-lg">
             <p className="text-xs font-bold uppercase tracking-[.18em] text-[#FFF4D8]">{t("home.continue")}</p>
-            <h2 className="mt-4 text-3xl font-semibold tracking-tight">{next ? next.name : t("home.firstSubject")}</h2>
-            <p className="mt-3 text-sm leading-relaxed text-white/80">
-              {next?.learningGoal || next?.description || t("home.createPath")}
-            </p>
+            <h2 className="mt-4 text-3xl font-semibold tracking-tight">{latest ? latest.topic : next ? next.name : t("home.firstSubject")}</h2>
+            <p className="mt-3 text-sm leading-relaxed text-white/80">{latest ? latest.questionText : next?.learningGoal || next?.description || t("home.createPath")}</p>
+            {latest ? <div className="mt-3 space-y-1 text-xs text-white/80"><p>{formatDate(latest.createdAt, lang)} · {latest.isCorrect ? t("home.correct") : t("home.needsRevision")}</p><p className="line-clamp-2">{latest.aiFeedback || latest.studentAnswer}</p></div> : (
+              <p className="mt-3 text-sm text-white/80">{t("home.noActivity")}</p>
+            )}
             {next && next.progress && next.progress.attempts > 0 && (
               <p className="mt-3 inline-flex flex-wrap items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90">
                 <span>{t("subjects.library.progressMastery", { percent: next.progress.percent ?? 0 })}</span>
@@ -543,10 +547,10 @@ function HomeView({
             )}
             <button
               type="button"
-              onClick={next ? onTutor : onSubjects}
+              onClick={latest ? onProgress : next ? onTutor : onSubjects}
               className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#315B4C] transition hover:bg-[#FFF4D8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#315B4C]"
             >
-              {next ? t("home.openTutor") : t("home.addFirst")}
+              {latest ? t("home.reviewActivity") : next ? t("home.openTutor") : t("home.addFirst")}
               <ChevronRight className="h-4 w-4" strokeWidth={1.9} />
             </button>
           </div>

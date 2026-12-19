@@ -192,6 +192,7 @@ export interface StudyPlan {
   examDate?: string | null;
   topicsText?: string | null;
   dailyHours?: number | null;
+  notes?: string | null;
   subject: Subject;
   sessions: StudySession[];
 }
