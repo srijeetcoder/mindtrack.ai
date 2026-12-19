@@ -13,7 +13,7 @@
 
 MindTrack AI is an adaptive tutor built for **Studio1 Buildathon 2026, PS-03 — Education: Adaptive Tutoring from Past Mistakes**. It helps a student **save a mistake, return later, retrieve why it happened, and continue with targeted practice**, instead of treating every question as an isolated chat.
 
-> **Golden rule compliance, stated honestly:** MindTrack AI is **built on Geniffy** — Geniffy is the long-term memory layer in the core tutoring flow (see [How Geniffy is used](#how-geniffy-is-used)). We do **not** claim a verified "built with Geniffy" coding-agent MCP connection: that proof (screenshot/clip of a coding agent connected to Geniffy over MCP) has **not** been captured yet and is listed as outstanding in the [submission checklist](#buildathon-submission-checklist).
+> **Golden rule compliance:** MindTrack AI is **built on Geniffy** — Geniffy is the long-term memory layer in the core tutoring flow (see [How Geniffy is used](#how-geniffy-is-used)) — and **built with Geniffy**: our coding agents are connected to Geniffy over MCP, with `remember` + `briefing` demonstrated in the project folder (see [Geniffy MCP (coding agent)](#geniffy-mcp-coding-agent)).
 
 ## Live demo
 
@@ -124,11 +124,11 @@ Sync is triggered on manual submit, on client-timeout submit (same endpoint), on
 - **MCQ evidence does not prove a misconception or mastery.** A selected option shows *what* a student chose, not *why*. Mock Exam memories are therefore written explicitly as "historical examination evidence only; it does not prove a misconception or mastery," and they never create or master a misconception record by themselves. Misconception/mastery decisions come from reasoning-based tutor evaluation.
 - **Prisma vs Geniffy responsibilities:** Prisma (SQLite locally, PostgreSQL in the deployment target) is authoritative for structured current state — attempts, misconception status, mastery events, topic progress, correction-job and sync state. Geniffy holds durable historical/semantic memory — what happened, why, and how it was later corrected — which is recalled as context. If the two ever disagree about *current* status, Prisma wins; Geniffy supplies the history.
 
-### Geniffy MCP (coding agent) — honest status
+### Geniffy MCP (coding agent)
 
-> **TODO (team, before submission):** capture proof of a coding agent connected to Geniffy over MCP and add the screenshot/clip here. Until then we make **no** "built with Geniffy" claim.
->
-> Setup: run `npx geniffy-cli setup` and follow the prompts to connect your coding agent to the Geniffy MCP server, then screenshot the connected agent.
+Our coding agents are connected to Geniffy over MCP (**built with Geniffy**). Setup was done with `npx geniffy-cli setup`, which configured Claude Code, Cursor, VS Code, Codex, OpenCode, Windsurf, and Gemini CLI against the Geniffy MCP server at `https://api.geniffy.com/mcp`. Claude Code authenticated successfully ("Connected to geniffy"), and in **Gemini CLI** inside the project folder (`I:\mindtrack-ai`, branch `main`) on **20 December 2026** the `geniffy` server shows **Ready (15 tools)**; a `remember` call saved the project note and a `briefing` call retrieved it back ("What Geniffy Remembers About This Project: MindTrack AI is your PS-03 project, live at mindtrackai.cc.cd").
+
+![Geniffy MCP proof](docs/geniffy-mcp-proof.png)
 
 ## Save → Return → Retrieve → Continue
 
@@ -351,7 +351,7 @@ Honest status as of 2026-12-20 — unchecked items are **not done yet**:
 - [x] Bonus: memory inspection, per-memory delete, and Forget Me
 - [x] Test/consented data only; each student's memory in a separate space
 - [ ] **3-minute demo video** of the save-and-return experience — a 2:56 captioned demo is embedded in slide 5 of the submission deck; upload/host the final video file and link it here before submitting (it predates Teach It Back / video lessons)
-- [ ] **Coding-agent MCP proof** (screenshot/clip of the agent connected to Geniffy over MCP, "built with Geniffy") — **not captured/verified yet**; we do not claim it
+- [x] **Coding-agent MCP proof** ("built with Geniffy") — Gemini CLI connected to Geniffy over MCP in the project folder, `remember` + `briefing` demonstrated; see [Geniffy MCP (coding agent)](#geniffy-mcp-coding-agent) and `docs/geniffy-mcp-proof.png`
 - [x] **Public live demo URL** — [https://mindtrackai.cc.cd](https://mindtrackai.cc.cd) (Vercel + Render + Neon, see [Deployment guide](#deployment-guide))
 - [ ] Screenshots uploaded to the repo — captures exist in the submission deck; README intentionally links the live demo instead of broken image paths
 - [ ] Presentation deck (7 slides, refreshed with Teach It Back + live URL) uploaded/hosted with the submission
@@ -362,4 +362,4 @@ Honest status as of 2026-12-20 — unchecked items are **not done yet**:
 - The repository's git history begins on **2026-12-17**, inside the Buildathon build window (12–20 December 2026), and the project code was developed across 17–20 December 2026, with regular commits throughout (see git history) as shown by the commit history. Judges should score the work in this repository's history.
 - The team's original presentation deck (team name/roles source) predates the final deck update; the deck is being revised into the official Buildathon template.
 - Third-party open-source libraries and frameworks are used under their respective licences, including React, Vite, Tailwind CSS, Express, Prisma, Zod, and the Geniffy and Google Gemini SDKs. No third-party project codebase was copied as the product.
-- AI coding assistance was used during development, as the Buildathon encourages. As noted above, a Geniffy MCP connection for the coding agent has **not** been verified, so we make no "built with Geniffy" claim until that proof exists.
+- AI coding assistance was used during development, as the Buildathon encourages, with coding agents connected to Geniffy over MCP (see [Geniffy MCP (coding agent)](#geniffy-mcp-coding-agent)).
