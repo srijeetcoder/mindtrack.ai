@@ -56,7 +56,7 @@ sent to a changed schema.
 
 Create a Node.js Web Service with root directory `server`.
 
-- Build command: `npm ci && npm run prisma:generate:postgres && npm run build`
+- Build command: `npm ci --include=dev && npm run prisma:generate:postgres && npm run build`
 - Start command: `node dist/index.js`
 - Health check path: `/healthz`
 - Bind address: Express listens on the platform `PORT`.
@@ -97,7 +97,7 @@ Free tiers may sleep, limit database connections, rate-limit AI calls, and make 
 
 ## Integrated Study Planner and Mock Exams
 
-Render uses root `server`, build `npm ci && npm run prisma:generate:postgres && npm run build`, start `node dist/index.js`, and health check `/readyz`. Configure server-only `NODE_ENV`, `DATABASE_URL` (pooled Neon), `DIRECT_URL` (direct Neon migrations), `JWT_SECRET`, `FRONTEND_ORIGIN`, `GEMINI_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, and `GENIFFY_API_KEY`.
+Render uses root `server`, build `npm ci --include=dev && npm run prisma:generate:postgres && npm run build`, start `node dist/index.js`, and health check `/readyz`. Configure server-only `NODE_ENV`, `DATABASE_URL` (pooled Neon), `DIRECT_URL` (direct Neon migrations), `JWT_SECRET`, `FRONTEND_ORIGIN`, `GEMINI_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, and `GENIFFY_API_KEY`.
 
 Vercel uses root `client`, build `npm ci && npm run build`, output `dist`, and only exposes `VITE_API_BASE_URL`.
 
