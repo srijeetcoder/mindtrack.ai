@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
-import { generateStudyPlan, serializeStudyPlan } from "../services/studyPlan.js";
+import { generateStudyPlan, serializeStudyPlan, dailySessionMinutes, validateRescheduleDate } from "../services/studyPlan.js";
 
 const router = Router();
 router.use(requireAuth, requireRole("STUDENT"));
@@ -58,9 +58,14 @@ router.post("/:id/regenerate", async (req, res) => {
     const output = await generateStudyPlan({ subjectName: plan.subject.name, academicLevel: plan.subject.academicLevel, examDate: plan.examDate, topics: outstanding, dailyHours: plan.dailyHours ?? 2, notes: plan.notes ?? undefined });
     const preservedDates = new Set(completed.map((session) => session.sessionDate.toISOString().slice(0, 10)));
     await prisma.$transaction(async (tx) => {
-      const pending = plan.sessions.filter((session) => session.status !== "COMPLETED");
-      if (pending.length) await tx.studySession.deleteMany({ where: { id: { in: pending.map((session) => session.id) } } });
-      await tx.studySession.createMany({ data: output.sessions.filter((session) => !preservedDates.has(session.date)).map((session) => ({ studyPlanId: plan.id, sessionDate: new Date(`${session.date}T12:00:00.000Z`), title: session.title, topic: session.topic, objectives: JSON.stringify(session.objectives), durationMinutes: session.durationMinutes, sessionType: session.sessionType, instructions: session.instructions, activities: JSON.stringify(session.activities) })) });
+      const existingKeys = new Set(plan.sessions.map((session) => `${session.sessionDate.toISOString().slice(0, 10)}|${session.topic.toLowerCase()}|${session.title.toLowerCase()}`));
+      const additions = output.sessions.filter((session) => {
+        const key = `${session.date}|${session.topic.toLowerCase()}|${session.title.toLowerCase()}`;
+        return !existingKeys.has(key) && !preservedDates.has(session.date);
+      });
+      const totals = dailySessionMinutes([...plan.sessions, ...additions.map((session) => ({ sessionDate: session.date, durationMinutes: session.durationMinutes }))]);
+      for (const minutes of totals.values()) if (minutes > (plan.dailyHours ?? 2) * 60) throw new Error("Regenerated plan exceeds the daily study-hours limit");
+      await tx.studySession.createMany({ data: additions.map((session) => ({ studyPlanId: plan.id, sessionDate: new Date(`${session.date}T12:00:00.000Z`), title: session.title, topic: session.topic, objectives: JSON.stringify(session.objectives), durationMinutes: session.durationMinutes, sessionType: session.sessionType, instructions: session.instructions, activities: JSON.stringify(session.activities) })) });
     });
     res.json(await serializeStudyPlan(plan.id, req.user!.id));
   } catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Study plan regeneration failed" }); }
@@ -71,8 +76,13 @@ router.patch("/:id/sessions/:sessionId", async (req, res) => {
   if (!body.success) return res.status(400).json({ error: "Invalid session update" });
   const session = await prisma.studySession.findFirst({ where: { id: req.params.sessionId, studyPlanId: req.params.id, studyPlan: { studentId: req.user!.id } } });
   if (!session) return res.status(404).json({ error: "Session not found" });
-  const plan = await prisma.studyPlan.findUnique({ where: { id: session.studyPlanId }, select: { examDate: true } });
-  if (body.data.sessionDate && (body.data.sessionDate <= new Date(0) || (plan?.examDate && body.data.sessionDate >= plan.examDate))) return res.status(400).json({ error: "Session date must be before the exam date" });
+  const plan = await prisma.studyPlan.findUnique({ where: { id: session.studyPlanId }, select: { examDate: true, dailyHours: true } });
+  if (body.data.sessionDate && plan?.examDate) {
+    try { validateRescheduleDate(body.data.sessionDate, new Date(), plan.examDate); }
+    catch (error) { return res.status(400).json({ error: error instanceof Error ? error.message : "Invalid session date" }); }
+    const siblings = await prisma.studySession.findMany({ where: { studyPlanId: session.studyPlanId, id: { not: session.id }, sessionDate: { gte: new Date(`${body.data.sessionDate.toISOString().slice(0, 10)}T00:00:00.000Z`), lt: new Date(`${body.data.sessionDate.toISOString().slice(0, 10)}T23:59:59.999Z`) } }, select: { sessionDate: true, durationMinutes: true } });
+    if (dailySessionMinutes([...siblings, { sessionDate: body.data.sessionDate, durationMinutes: session.durationMinutes }]).get(body.data.sessionDate.toISOString().slice(0, 10))! > (plan.dailyHours ?? 2) * 60) return res.status(400).json({ error: "Rescheduling exceeds the daily study-hours limit" });
+  }
   const updated = await prisma.studySession.update({ where: { id: session.id }, data: { ...body.data, completedAt: body.data.status === "COMPLETED" ? new Date() : body.data.status ? null : undefined, rescheduledFrom: body.data.sessionDate ? session.sessionDate : undefined } });
   res.json(updated);
 });

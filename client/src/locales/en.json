@@ -352,7 +352,11 @@
     ,"regenerate": "Regenerate remaining plan",
     "completed": "completed",
     "reopen": "Reopen session",
-    "reschedule": "Reschedule"
+    "reschedule": "Reschedule",
+    "month": "Month",
+    "week": "Week",
+    "today": "Today",
+    "noSessions": "No sessions in this view."
   },
   "tabs": {
     "quiz": "Adaptive Quiz",

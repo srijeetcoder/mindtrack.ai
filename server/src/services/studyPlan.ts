@@ -62,6 +62,23 @@ function validCalendarDate(value: string): boolean {
   return dateOnly(date) === value;
 }
 function normalizeTopic(value: string): string { return value.trim().toLocaleLowerCase().replace(/\s+/g, " "); }
+export function calendarDateKey(value: Date | string): string {
+  return typeof value === "string" ? value.slice(0, 10) : value.toISOString().slice(0, 10);
+}
+export function dailySessionMinutes(sessions: Array<{ sessionDate: Date | string; durationMinutes: number }>): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const session of sessions) {
+    const key = calendarDateKey(session.sessionDate);
+    totals.set(key, (totals.get(key) ?? 0) + session.durationMinutes);
+  }
+  return totals;
+}
+export function validateRescheduleDate(date: Date, today: Date, examDate: Date): void {
+  const day = calendarDateKey(date);
+  const todayKey = calendarDateKey(today);
+  const examKey = calendarDateKey(examDate);
+  if (day < todayKey || day >= examKey) throw new Error("Session date must be today or before the exam date");
+}
 
 export function validateStudyPlanSchedule(output: StudyPlanOutput, examDate: Date, topics: string[], dailyHours: number, preparationStart = new Date()): void {
   const exam = dateOnly(examDate);
@@ -73,7 +90,7 @@ export function validateStudyPlanSchedule(output: StudyPlanOutput, examDate: Dat
   for (const topic of required) if (!covered.has(topic)) {
     throw new Error(`Study plan does not schedule required topic: ${topic}`);
   }
-  const daily = new Map<string, number>();
+  const daily = dailySessionMinutes(output.sessions.map((session) => ({ sessionDate: session.date, durationMinutes: session.durationMinutes })));
   const sessionIds = new Set<string>();
   for (const session of output.sessions) {
     if (!validCalendarDate(session.date) || session.date < start || session.date >= exam) throw new Error("Study plan contains an invalid session date");
@@ -81,7 +98,6 @@ export function validateStudyPlanSchedule(output: StudyPlanOutput, examDate: Dat
     const key = `${session.date}|${normalizeTopic(session.topic)}|${session.title}`;
     if (sessionIds.has(key)) throw new Error("Study plan contains duplicate sessions");
     sessionIds.add(key);
-    daily.set(session.date, (daily.get(session.date) ?? 0) + session.durationMinutes);
   }
   for (const [date, minutes] of daily) if (minutes > dailyHours * 60) throw new Error(`Study plan exceeds the daily limit on ${date}`);
 }
