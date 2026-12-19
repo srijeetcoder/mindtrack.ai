@@ -83,6 +83,7 @@ export interface TranslateContentInput {
 }
 
 export interface AIProvider {
+  generateMockQuestions?(input: { subject: string; topics: string[]; count: number; difficulty: "EASY" | "MEDIUM" | "HARD" }): Promise<unknown>;
   generateQuestion(input: GenerateQuestionInput): Promise<GeneratedQuestion>;
   evaluateAttempt(input: EvaluateAttemptInput): Promise<AttemptEvaluation>;
   translateContent?(input: TranslateContentInput): Promise<ContentTranslation[]>;
@@ -246,6 +247,12 @@ export class GeminiProvider implements AIProvider {
       throw new Error(`Gemini API bad request (400): ${message}`);
     }
     throw err instanceof Error ? err : new Error(message);
+  }
+
+  async generateMockQuestions(input: { subject: string; topics: string[]; count: number; difficulty: "EASY" | "MEDIUM" | "HARD" }): Promise<unknown> {
+    const schema = { type: "object", properties: { questions: { type: "array", items: { type: "object", properties: { questionText: { type: "string" }, topic: { type: "string" }, options: { type: "array", items: { type: "string" } }, correctAnswer: { type: "string" }, explanation: { type: "string" }, difficulty: { type: "string", enum: ["EASY", "MEDIUM", "HARD"] } }, required: ["questionText", "topic", "options", "correctAnswer", "explanation", "difficulty"] } } }, required: ["questions"] };
+    const response = await this.client.models.generateContent({ model: this.model, contents: `Create ${input.count} MCQs for ${input.subject}; topics ${input.topics.join(",")}; difficulty ${input.difficulty}. Exactly four options each.`, config: { responseMimeType: "application/json", responseSchema: schema as never } });
+    return JSON.parse(response.text ?? "{}");
   }
 
   async generateQuestion(input: GenerateQuestionInput): Promise<GeneratedQuestion> {

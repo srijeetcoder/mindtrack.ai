@@ -513,6 +513,9 @@
     "noHistory": "No previous examinations.",
     "error": "Unable to load the mock examination.",
     "yourAnswer": "Your answer",
-    "unanswered": "Unanswered"
+    "unanswered": "Unanswered",
+    "timeTaken": "Time taken",
+    "topicPerformance": "Topic performance",
+    "revisionAreas": "Revision areas"
   }
 }
