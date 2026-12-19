@@ -15,27 +15,20 @@ MindTrack AI is an adaptive tutor built for **Studio1 Buildathon 2026, PS-03 —
 
 > **Golden rule compliance, stated honestly:** MindTrack AI is **built on Geniffy** — Geniffy is the long-term memory layer in the core tutoring flow (see [How Geniffy is used](#how-geniffy-is-used)). We do **not** claim a verified "built with Geniffy" coding-agent MCP connection: that proof (screenshot/clip of a coding agent connected to Geniffy over MCP) has **not** been captured yet and is listed as outstanding in the [submission checklist](#buildathon-submission-checklist).
 
-## Demo
+## Live demo
 
-Screenshots below are from the real running app with a synthetic demo student (no real student data). There is no public live URL yet. A small silent demo video (68 seconds, captioned screen recording of the real app showing the Geniffy save → retrieve → continue loop) is embedded in slide 5 of the presentation (`artifacts/MindTrack_AI_Buildathon_Final.pptx`) and saved alongside it as `artifacts/MindTrack_AI_Geniffy_Demo.mp4`; the full 3-minute submission video is still outstanding.
+**Try it now: [https://mindtrackai.cc.cd](https://mindtrackai.cc.cd)** — deployed on Vercel (client) + Render (API: [health check](https://mindtrack-ai-nz04.onrender.com/healthz)) + Neon PostgreSQL. No demo account: register a disposable student account (takes under a minute; delete it later with Forget Me). Note: the free Render instance may take ~30-60s to wake on the first request.
 
-| Dashboard | AI Tutor — question |
-| --- | --- |
-| ![MindTrack AI dashboard](docs/screenshots/dashboard-home.png) | ![AI Tutor diagnostic question](docs/screenshots/ai-tutor-question.png) |
+> Screenshots and the demo video live in the submission presentation deck (7 slides, video embedded in slide 5) rather than in this repo, so there are no broken image links here. The live site above is the real product.
 
-| AI Tutor — misconception detected | What MindTrack Remembers |
-| --- | --- |
-| ![Misconception detected with feedback](docs/screenshots/ai-tutor-feedback.png) | ![Geniffy memory inspection](docs/screenshots/memory-inspection.png) |
+### Judge quick-start (5 minutes)
 
-| Progress & History | Study Planner |
-| --- | --- |
-| ![Progress and misconception history](docs/screenshots/progress-history.png) | ![Generated study plan sessions](docs/screenshots/study-planner.png) |
-
-| Mock Exams — setup | Mock Exam — runner |
-| --- | --- |
-| ![Mock exam setup](docs/screenshots/mock-exams-setup.png) | ![Timed mock exam question](docs/screenshots/mock-exam-runner.png) |
-
-Demo flow (see [Demo workflow](#demo-workflow)): register a student → answer a question incorrectly with reasoning → inspect the saved misconception and Geniffy memory → return in a new session → retrieve the earlier context → answer targeted revision questions → watch the misconception move `ACTIVE → REINFORCING → MASTERED`.
+1. **Register** a disposable student account at [mindtrackai.cc.cd](https://mindtrackai.cc.cd).
+2. Add a subject and topic (e.g. **Mathematics → Fractions**).
+3. Open **AI Tutor**, load a question, and answer it **wrongly with confident reasoning** — select **Sure** in the Confidence Check before submitting. MindTrack records a confident misconception.
+4. Use **Teach It Back**: explain the idea in your own words and see it judged against the misconception it remembered.
+5. **Log out and log back in** — the misconception is still there (Geniffy memory, not browser state). Check **What MindTrack Remembers** to inspect it with provenance.
+6. On Home, **Mistake Replay** resurfaces your exact old wrong answer: "You said this. Still agree?" — jump into targeted revision and answer correctly twice to watch `ACTIVE → REINFORCING → MASTERED`.
 
 ## The problem — PS-03
 
@@ -59,11 +52,13 @@ MindTrack AI targets that gap: it stores the student's answer **and reasoning**,
 - **AI Exam Preparation / Study Planner** — saved-subject planning, persisted study sessions, and completion tracking.
 - **Subjects, topics, and progress** — private per-student subjects/topics with study history and progress.
 - **English and Bengali UI** — localized interface and dates, with dynamic translation of historical memory text and disclosure of the original text.
+- **Suggested video lessons** — after a misconception, and inside Study Plan sessions, a right-hand rail suggests real YouTube lessons (thumbnails, duration, channel) matched to the subject, topic, and misconception concept, with Khan Academy search as an alternative.
+- **Mindful landing page** — an editorial landing page ("Learn from every wrong turn") in English and Bengali, natural moss palette, optimised for phones as well as desktop.
 - **Recoverable synchronisation** — if a Geniffy call fails, the attempt/exam stays persisted in Prisma and is marked for retry; nothing the student did is lost.
 
 ## How Geniffy is used
 
-Geniffy is not a side feature: remove it and the tutor loses cross-session memory of *why* a student went wrong, which is the core of PS-03. All Geniffy access happens **server-side only**; the API key never reaches the client.
+Geniffy is not a side feature: remove it and the tutor loses cross-session memory of *why* a student went wrong, which is the core of PS-03. All Geniffy access happens **server-side only**; the API key never reaches the client. **Remove Geniffy and the product breaks:** without it there is no cross-session recall of *why* a student went wrong, no briefing before question generation, no memory inspection/correction/forgetting — the tutor would be a stateless quiz, which is exactly the problem PS-03 asks us to solve.
 
 ### Where the code lives
 
@@ -129,6 +124,12 @@ Sync is triggered on manual submit, on client-timeout submit (same endpoint), on
 - **MCQ evidence does not prove a misconception or mastery.** A selected option shows *what* a student chose, not *why*. Mock Exam memories are therefore written explicitly as "historical examination evidence only; it does not prove a misconception or mastery," and they never create or master a misconception record by themselves. Misconception/mastery decisions come from reasoning-based tutor evaluation.
 - **Prisma vs Geniffy responsibilities:** Prisma (SQLite locally, PostgreSQL in the deployment target) is authoritative for structured current state — attempts, misconception status, mastery events, topic progress, correction-job and sync state. Geniffy holds durable historical/semantic memory — what happened, why, and how it was later corrected — which is recalled as context. If the two ever disagree about *current* status, Prisma wins; Geniffy supplies the history.
 
+### Geniffy MCP (coding agent) — honest status
+
+> **TODO (team, before submission):** capture proof of a coding agent connected to Geniffy over MCP and add the screenshot/clip here. Until then we make **no** "built with Geniffy" claim.
+>
+> Setup: run `npx geniffy-cli setup` and follow the prompts to connect your coding agent to the Geniffy MCP server, then screenshot the connected agent.
+
 ## Save → Return → Retrieve → Continue
 
 1. **Save** — A student answers a fractions question incorrectly and explains their (incorrect) reasoning. The attempt and reasoning are persisted, a misconception is recorded as `ACTIVE`, and the mistake is written to their Geniffy space (`student_<id>`) with provenance, then confirmed learned via `sources.wait()`.
@@ -183,18 +184,21 @@ Request flow for the core loop: the client calls the API → the API recalls the
 ├── client/
 │   ├── src/App.tsx            # application shell and navigation
 │   ├── src/components/        # tutor (QuizPanel), MemoryPanel, MockExamsView,
-│   │                          # StudyPlanView, HistoryPanel, subject UI, auth
+│   │                          # StudyPlanView, HistoryPanel, LandingPage,
+│   │                          # TeachBackCard, VideoSuggestions, subject UI, auth
 │   ├── src/lib/               # API client and formatting helpers
 │   ├── src/locales/           # English (en.json) and Bengali (bn.json) resources
 │   └── scripts/check-translations.mjs
 ├── server/
 │   ├── src/routes/            # authenticated API routes: auth, subject, tutor,
-│   │                          # memory, mockExam, studyPlan, teacher
+│   │                          # memory, mockExam, studyPlan, teacher, videos
 │   ├── src/services/
 │   │   ├── memory.ts          # Geniffy spaces, recall, remember, correct, forget
 │   │   ├── tutor.ts           # attempts, misconception lifecycle, correction jobs
 │   │   ├── worker.ts          # mastery-correction retry worker (leases)
 │   │   ├── mockExamMemory.ts  # Mock Exam → Geniffy sync (dedup + lease)
+│   │   ├── teachBack.ts       # Teach It Back judging vs remembered misconception
+│   │   ├── videos.ts          # suggested video lessons (YouTube results, cached)
 │   │   ├── mockExam.ts        # Mock Exam generation/scoring
 │   │   ├── studyPlan.ts       # AI Exam Preparation / study planner
 │   │   ├── ai.ts              # Gemini question/evaluation integration
@@ -317,13 +321,13 @@ Mocked tests verify our sync/lease/dedup logic; they do not by themselves prove 
 
 ## Deployment guide
 
-**Status: not deployed.** There is no public live URL yet. The intended target architecture is:
+**Status: live.** Client at [https://mindtrackai.cc.cd](https://mindtrackai.cc.cd) (Vercel), API at `https://mindtrack-ai-nz04.onrender.com` (Render; [`/healthz`](https://mindtrack-ai-nz04.onrender.com/healthz) and `/readyz` return `{"ok":true}`), database on Neon PostgreSQL. Architecture:
 
-- **Client:** Vercel (static Vite build, `VITE_API_BASE_URL` pointing at the API).
-- **API:** Render (Node/Express service, server-side secrets in Render environment variables only).
+- **Client:** Vercel (static Vite build, `VITE_API_BASE_URL` pointing at the Render API), custom domain `mindtrackai.cc.cd`.
+- **API:** Render (Node/Express service, server-side secrets in Render environment variables only; free tier may sleep when idle).
 - **Database:** Neon PostgreSQL, using `server/prisma-postgres/` and its independent migration history.
 
-Step-by-step instructions, health checks (`/healthz`, `/readyz`), migration order, and rollback notes are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Before any production deployment: run the PostgreSQL migrations against a disposable database, set all secrets only in the hosting providers' environment settings, restrict `FRONTEND_ORIGIN` to the deployed client origin, and smoke-test the full Save → Return → Retrieve → Continue loop with a disposable account. Hosted smoke tests remain an open release gate until this is done.
+Step-by-step instructions, health checks (`/healthz`, `/readyz`), migration order, and rollback notes are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Secrets live only in the hosting providers' environment settings, and `FRONTEND_ORIGIN` is restricted to the deployed client origin. To redeploy: push to `main` (Vercel + Render auto-deploy); run new PostgreSQL migrations with `npm run prisma:migrate:postgres` from `server/` before relying on features that need them.
 
 ## Team
 
@@ -338,7 +342,7 @@ Step-by-step instructions, health checks (`/healthz`, `/readyz`), migration orde
 
 ## Buildathon submission checklist
 
-Honest status as of 2026-12-19 — unchecked items are **not done yet**:
+Honest status as of 2026-12-20 — unchecked items are **not done yet**:
 
 - [x] Working product with Geniffy in the core flow (per-student spaces, recall before tutoring, save from real interactions)
 - [x] Save → Return → Retrieve → Continue loop implemented across sessions
@@ -346,16 +350,16 @@ Honest status as of 2026-12-19 — unchecked items are **not done yet**:
 - [x] `.env.example` included with variable names only; no API keys committed; Geniffy key server-side only
 - [x] Bonus: memory inspection, per-memory delete, and Forget Me
 - [x] Test/consented data only; each student's memory in a separate space
-- [ ] **3-minute demo video** of the save-and-return experience — small 68-second captioned demo recorded and embedded in the deck (slide 5); full 3-minute version still outstanding
+- [ ] **3-minute demo video** of the save-and-return experience — a 2:56 captioned demo is embedded in slide 5 of the submission deck; upload/host the final video file and link it here before submitting (it predates Teach It Back / video lessons)
 - [ ] **Coding-agent MCP proof** (screenshot/clip of the agent connected to Geniffy over MCP, "built with Geniffy") — **not captured/verified yet**; we do not claim it
-- [ ] **Public live demo URL** — **not deployed yet** (Render/Neon/Vercel is the target, see [Deployment guide](#deployment-guide))
-- [x] Screenshots in this README — real app captures with a synthetic demo student (see [Demo](#demo))
-- [ ] Presentation deck finalised in the official template and added to the repo — in progress
+- [x] **Public live demo URL** — [https://mindtrackai.cc.cd](https://mindtrackai.cc.cd) (Vercel + Render + Neon, see [Deployment guide](#deployment-guide))
+- [ ] Screenshots uploaded to the repo — captures exist in the submission deck; README intentionally links the live demo instead of broken image paths
+- [ ] Presentation deck (7 slides, refreshed with Teach It Back + live URL) uploaded/hosted with the submission
 - [ ] Developer feedback form submitted — not yet confirmed
 
 ## Pre-existing work disclosure
 
-- The repository's git history begins on **2026-12-17**, inside the Buildathon online build window (12–19 December 2026), and the project code was developed across 17–19 December 2026 as shown by the commit history. Judges should score the work in this repository's history.
+- The repository's git history begins on **2026-12-17**, inside the Buildathon build window (12–20 December 2026), and the project code was developed across 17–20 December 2026, with regular commits throughout (see git history) as shown by the commit history. Judges should score the work in this repository's history.
 - The team's original presentation deck (team name/roles source) predates the final deck update; the deck is being revised into the official Buildathon template.
 - Third-party open-source libraries and frameworks are used under their respective licences, including React, Vite, Tailwind CSS, Express, Prisma, Zod, and the Geniffy and Google Gemini SDKs. No third-party project codebase was copied as the product.
 - AI coding assistance was used during development, as the Buildathon encourages. As noted above, a Geniffy MCP connection for the coding agent has **not** been verified, so we make no "built with Geniffy" claim until that proof exists.
