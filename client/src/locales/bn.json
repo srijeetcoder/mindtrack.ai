@@ -652,6 +652,8 @@
     "title": "একটি ছোট ভিডিও পাঠ দেখুন",
     "copy": "এই ধারণার সহজ ভিডিও ব্যাখ্যা খুঁজুন:",
     "youtube": "YouTube-এ খুঁজুন",
-    "khan": "Khan Academy-তে খুঁজুন"
+    "khan": "Khan Academy-তে খুঁজুন",
+    "loading": "ভিডিও পাঠ খুঁজছি…",
+    "more": "YouTube-এ আরও দেখুন"
   }
 }

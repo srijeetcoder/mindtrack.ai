@@ -652,6 +652,8 @@
     "title": "Watch a short lesson",
     "copy": "Find a clear video explanation of",
     "youtube": "Search on YouTube",
-    "khan": "Search Khan Academy"
+    "khan": "Search Khan Academy",
+    "loading": "Finding gentle video lessons…",
+    "more": "More on YouTube"
   }
 }

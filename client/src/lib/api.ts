@@ -226,7 +226,19 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
+export interface VideoSuggestion {
+  videoId: string;
+  title: string;
+  channel: string;
+  duration: string | null;
+  thumbnailUrl: string;
+  url: string;
+}
+
 export const api = {
+  suggestVideos(q: string) {
+    return apiFetch<{ videos: VideoSuggestion[] }>(`/api/videos/suggest?q=${encodeURIComponent(q)}`);
+  },
   login(email: string, password: string) {
     return apiFetch<{ token: string; user: AuthUser }>("/api/auth/login", {
       method: "POST",

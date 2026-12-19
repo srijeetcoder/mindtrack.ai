@@ -12,6 +12,7 @@ import teacherRouter from "./routes/teacher.js";
 import subjectRouter from "./routes/subject.js";
 import studyPlanRouter from "./routes/studyPlan.js";
 import mockExamRouter from "./routes/mockExam.js";
+import videosRouter from "./routes/videos.js";
 
 
 const app = express();
@@ -86,6 +87,7 @@ app.use("/api/teacher", teacherRouter);
 app.use("/api/subjects", subjectRouter);
 app.use("/api/study-plans", studyPlanRouter);
 app.use("/api/mock-exams", mockExamRouter);
+app.use("/api/videos", videosRouter);
 
 
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
