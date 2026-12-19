@@ -32,6 +32,35 @@ export interface RecallInspectResult {
   memories: Memory[];
 }
 
+export interface MemoryProvenance {
+  attemptId: string | null;
+  generatedQuestionId: string | null;
+  misconceptionRecordId: string | null;
+  masteryEventId: string | null;
+  correctionId: string | null;
+  linked: boolean;
+}
+
+export function parseMemoryProvenance(text: string): MemoryProvenance {
+  const value = (label: string): string | null => {
+    const match = text.match(new RegExp(`${label}:\\s*([^|\\n]+)`));
+    return match?.[1]?.trim() || null;
+  };
+  const attemptId = value("AttemptId");
+  const generatedQuestionId = value("GeneratedQuestionId");
+  const misconceptionRecordId = value("MisconceptionRecordId");
+  const masteryEventId = value("MasteryEventId");
+  const correctionId = value("CorrectionId");
+  return {
+    attemptId,
+    generatedQuestionId,
+    misconceptionRecordId,
+    masteryEventId,
+    correctionId,
+    linked: Boolean(attemptId || masteryEventId),
+  };
+}
+
 export async function recall(
   studentId: string,
   topicOrQuestion: string,

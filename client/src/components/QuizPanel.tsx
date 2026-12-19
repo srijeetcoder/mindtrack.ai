@@ -48,6 +48,15 @@ export function QuizPanel({ subjectId, onAttemptCompleted, topics = [], onAddTop
     setShowHints(false);
   }, [subjectId, topicSignature]);
 
+  useEffect(() => {
+    setQuestion(null);
+    setResult(null);
+    setError(null);
+    setStudentAnswer("");
+    setStudentReasoning("");
+    setShowHints(false);
+  }, [lang]);
+
   function selectTopic(nextTopicId: string) {
     setTopicId(nextTopicId);
     setQuestion(null);

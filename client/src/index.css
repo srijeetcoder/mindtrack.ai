@@ -69,45 +69,41 @@ button {
 .login-wave:nth-child(3) { bottom: -22%; opacity: .52; animation-delay: -9s; animation-duration: 18s; }
 
 .dashboard-atmosphere {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 0;
-  overflow: hidden;
   pointer-events: none;
 }
 
 .dashboard-orb {
   position: absolute;
-  width: 42vw;
-  height: 42vw;
-  max-width: 620px;
-  max-height: 620px;
-  min-width: 260px;
-  min-height: 260px;
+  width: clamp(220px, 34vw, 500px);
+  height: clamp(220px, 34vw, 500px);
   border-radius: 50%;
   background:
-    radial-gradient(circle at 32% 26%, rgb(255 255 255 / 78%) 0 9%, transparent 36%),
-    radial-gradient(circle at 54% 58%, rgb(255 244 216 / 72%) 0 48%, rgb(255 253 246 / 34%) 72%, transparent 100%);
-  box-shadow: inset -24px -28px 50px rgb(210 174 93 / 8%), inset 20px 18px 42px rgb(255 255 255 / 58%);
-  animation: cotton-float 15s ease-in-out infinite;
+    radial-gradient(circle at 32% 26%, rgb(255 255 255 / 88%) 0 9%, transparent 36%),
+    radial-gradient(circle at 54% 58%, rgb(255 244 216 / 78%) 0 48%, rgb(255 253 246 / 50%) 72%, transparent 100%);
+  box-shadow: inset -24px -28px 50px rgb(210 174 93 / 8%), inset 20px 18px 42px rgb(255 255 255 / 62%);
+  animation: dashboard-orb-drift 18s ease-in-out infinite;
 }
 
-.dashboard-orb:nth-child(1) { left: -17%; top: 10%; transform: rotate(18deg); }
+.dashboard-orb:nth-child(1) { left: 4vw; top: 12vh; }
 .dashboard-orb:nth-child(2) {
-  right: -18%;
-  top: 30%;
-  width: 48vw;
-  height: 48vw;
+  right: 4vw;
+  top: 42vh;
+  width: clamp(240px, 38vw, 560px);
+  height: clamp(240px, 38vw, 560px);
   background:
     radial-gradient(circle at 38% 24%, rgb(255 255 255 / 82%) 0 10%, transparent 38%),
     radial-gradient(circle at 50% 56%, rgb(255 244 216 / 68%) 0 45%, rgb(255 253 246 / 42%) 75%, transparent 100%);
   animation-delay: -6s;
 }
 .dashboard-orb:nth-child(3) {
-  left: 32%;
-  bottom: -35%;
-  width: 36vw;
-  height: 36vw;
+  left: 50%;
+  bottom: 5vh;
+  width: clamp(190px, 26vw, 380px);
+  height: clamp(190px, 26vw, 380px);
+  margin-left: clamp(-190px, -13vw, -95px);
   background:
     radial-gradient(circle at 42% 20%, rgb(255 255 255 / 76%) 0 12%, transparent 40%),
     radial-gradient(circle at 50% 52%, rgb(255 244 216 / 58%) 0 45%, rgb(255 253 246 / 30%) 76%, transparent 100%);
@@ -123,9 +119,44 @@ button {
   to { transform: translate3d(2%, 4%, 0) rotate(-4deg) scale(1.04); }
 }
 
-@keyframes cotton-float {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 12px -18px; }
+@keyframes dashboard-orb-drift {
+  0%, 100% { transform: translate3d(-16px, 0, 0); }
+  50% { transform: translate3d(16px, 0, 0); }
+}
+
+@media (max-width: 1023px) {
+  .dashboard-orb {
+    width: clamp(190px, 34vw, 360px);
+    height: clamp(190px, 34vw, 360px);
+  }
+  .dashboard-orb:nth-child(1) { left: 3vw; top: 14vh; }
+  .dashboard-orb:nth-child(2) { right: 3vw; top: 48vh; }
+  .dashboard-orb:nth-child(3) {
+    bottom: 4vh;
+    width: clamp(170px, 28vw, 300px);
+    height: clamp(170px, 28vw, 300px);
+    margin-left: clamp(-150px, -14vw, -85px);
+  }
+}
+
+@media (max-width: 640px) {
+  .dashboard-orb {
+    width: min(58vw, 250px);
+    height: min(58vw, 250px);
+  }
+  .dashboard-orb:nth-child(1) { left: 5vw; top: 13vh; }
+  .dashboard-orb:nth-child(2) {
+    right: 5vw;
+    top: 58vh;
+    width: min(62vw, 270px);
+    height: min(62vw, 270px);
+  }
+  .dashboard-orb:nth-child(3) {
+    bottom: 3vh;
+    width: min(42vw, 180px);
+    height: min(42vw, 180px);
+    margin-left: min(-21vw, -90px);
+  }
 }
 
 @keyframes subject-breathe {
@@ -135,7 +166,7 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   .login-wave,
-  .dashboard-orb,
+   .dashboard-orb,
   .subject-orbit {
     animation: none;
   }

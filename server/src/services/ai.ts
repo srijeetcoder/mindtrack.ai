@@ -20,6 +20,15 @@ export const attemptEvaluationSchema = z.object({
 
 export type AttemptEvaluation = z.infer<typeof attemptEvaluationSchema>;
 
+export const contentTranslationSchema = z.object({
+  translations: z.array(z.object({
+    key: z.string().min(1),
+    text: z.string(),
+  })),
+});
+
+export type ContentTranslation = z.infer<typeof contentTranslationSchema>["translations"][number];
+
 export const syllabusAnalysisSchema = z.object({
   subject: z.object({
     name: z.string().min(1).max(200),
@@ -68,9 +77,15 @@ export interface EvaluateAttemptInput {
   language: "en" | "bn";
 }
 
+export interface TranslateContentInput {
+  language: "bn";
+  items: Array<{ key: string; text: string }>;
+}
+
 export interface AIProvider {
   generateQuestion(input: GenerateQuestionInput): Promise<GeneratedQuestion>;
   evaluateAttempt(input: EvaluateAttemptInput): Promise<AttemptEvaluation>;
+  translateContent?(input: TranslateContentInput): Promise<ContentTranslation[]>;
 }
 
 const GENERATED_QUESTION_JSON_SCHEMA = {
@@ -101,6 +116,26 @@ const ATTEMPT_EVALUATION_JSON_SCHEMA = {
     "misconceptionDescription",
     "feedback",
   ],
+  additionalProperties: false,
+} as const;
+
+const CONTENT_TRANSLATION_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    translations: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          key: { type: "string" },
+          text: { type: "string" },
+        },
+        required: ["key", "text"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["translations"],
   additionalProperties: false,
 } as const;
 
@@ -306,6 +341,39 @@ export class GeminiProvider implements AIProvider {
       }
     );
     return parseJsonResponse(raw, attemptEvaluationSchema);
+  }
+
+  async translateContent(input: TranslateContentInput): Promise<ContentTranslation[]> {
+    if (input.items.length === 0) return [];
+
+    let interaction;
+    try {
+      interaction = await this.client.interactions.create({
+        model: this.model,
+        system_instruction:
+          "You are a careful Bengali localization editor for MindTrack AI. " +
+          "Translate each supplied sentence into natural, readable Bengali. " +
+          "Preserve mathematical expressions, identifiers, IDs, numbers, code, and technical tokens exactly. " +
+          "Return ONLY valid JSON matching the requested schema, with every key exactly once.",
+        input: JSON.stringify({ targetLanguage: "bn", items: input.items }),
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: CONTENT_TRANSLATION_JSON_SCHEMA,
+        } as unknown as Record<string, unknown>,
+      });
+    } catch (err) {
+      this.handleApiError(err);
+    }
+
+    const raw = extractInteractionText(
+      interaction as {
+        status?: string;
+        output_text?: string | null;
+        outputs?: Array<{ type?: string; text?: string }>;
+      }
+    );
+    return parseJsonResponse(raw, contentTranslationSchema).translations;
   }
 
   async analyzeSyllabus(text: string, language: "en" | "bn" = "en"): Promise<SyllabusAnalysis> {

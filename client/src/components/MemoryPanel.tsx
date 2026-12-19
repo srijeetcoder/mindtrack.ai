@@ -8,31 +8,36 @@ interface MemoryPanelProps {
 }
 
 export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
-  const { t } = useTranslation();
-  const [query, setQuery] = useState("What do you remember about my mistakes?");
+  const { t, i18n } = useTranslation();
+  const [query, setQuery] = useState("");
   const [data, setData] = useState<MemoryInspectResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [confirmForgetMe, setConfirmForgetMe] = useState(false);
   const [erasingAll, setErasingAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showOriginal, setShowOriginal] = useState<Record<string, boolean>>({});
+  const [showOriginalContext, setShowOriginalContext] = useState(false);
+  const dateLocale = i18n.language === "bn" ? "bn-BD" : "en-US";
 
   async function loadMemories(searchQuery = query) {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.inspectMemory(searchQuery);
+      const res = await api.inspectMemory(searchQuery, i18n.language === "bn" ? "bn" : "en");
       setData(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load Geniffy memories");
+      setError(err instanceof Error ? err.message : t("memory.loadError"));
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    void loadMemories("What do you remember about my mistakes?");
-  }, []);
+    const defaultQuery = t("memory.defaultQuery");
+    setQuery(defaultQuery);
+    void loadMemories(defaultQuery);
+  }, [i18n.language]);
 
   async function handleDeleteOne(id: number) {
     setDeletingId(id);
@@ -41,7 +46,7 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
       await api.deleteMemory(id);
       await loadMemories(query);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete memory");
+      setError(err instanceof Error ? err.message : t("memory.deleteError"));
     } finally {
       setDeletingId(null);
     }
@@ -54,7 +59,7 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
       await api.forgetMe();
       onForgotten();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Forget me erasure failed");
+      setError(err instanceof Error ? err.message : t("memory.eraseError"));
       setErasingAll(false);
       setConfirmForgetMe(false);
     }
@@ -113,9 +118,32 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
               <h3 className="text-xs font-semibold uppercase tracking-wide text-emerald-700 mb-2">
                 {t("memory.contextHeading")}
               </h3>
+              <p className="mb-2 text-xs text-slate-600">{t("memory.historicalContextNote")}</p>
               <p className="text-sm text-slate-900 whitespace-pre-wrap leading-relaxed">
-                {data.context}
+                {showOriginalContext ? data.originalContext : data.context}
               </p>
+              {data.originalContext !== data.context && <button type="button" onClick={() => setShowOriginalContext((value) => !value)} className="mt-3 text-xs font-semibold text-emerald-700">{showOriginalContext ? t("memory.hideOriginalText") : t("memory.originalText")}</button>}
+            </div>
+
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">
+                {t("memory.currentStatusHeading")}
+              </h3>
+              {data.currentLearningStatus.length === 0 ? <p className="text-sm text-slate-500">{t("history.noMisconceptions")}</p> : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {data.currentLearningStatus.map((status) => <div key={status.id} className="rounded-xl border border-slate-200 bg-white p-3.5">
+                    <div className="flex items-start justify-between gap-2"><div><p className="font-mono text-xs font-semibold text-slate-900">{status.misconceptionKey}</p><p className="mt-1 text-xs text-slate-600">{status.description}</p></div><span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">{t(`status.${status.status}`)}</span></div>
+                    <p className="mt-2 text-[11px] text-slate-500">{t("history.streakLabel")}: {status.correctTargetedStreak}/2 · {new Date(status.lastSeenAt).toLocaleString(dateLocale)}</p>
+                  </div>)}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">{t("memory.timelineHeading")}</h3>
+              <div className="space-y-2">
+                {data.learningTimeline.map((event) => <div key={event.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2.5 text-[11px]"><span>{event.type === "RELAPSE" ? t("history.timelineRelapse") : event.type === "MASTERY_TRANSITION" ? t("history.timelineMastery") : event.type === "CORRECT_TARGETED" ? t("history.timelineCorrect") : t("history.timelineIncorrect")}</span><time className="text-slate-400">{new Date(event.occurredAt).toLocaleString(dateLocale)}</time></div>)}
+              </div>
             </div>
 
             <div>
@@ -133,15 +161,18 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
                       className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5"
                     >
                       <div className="space-y-1">
-                        <p className="text-sm text-slate-900">{m.text}</p>
-                        <div className="flex flex-wrap gap-2 text-[11px] text-slate-500">
-                          <span>ID: #{m.id}</span>
-                          <span>• {m.kind}</span>
-                          <span>• {m.status}</span>
-                          {m.said_at && (
-                            <span>• {new Date(m.said_at).toLocaleDateString()}</span>
-                          )}
-                        </div>
+                         <p className="text-sm text-slate-900">{showOriginal[String(m.id)] ? m.originalText : m.text}</p>
+                         {m.originalText !== m.text && <button type="button" onClick={() => setShowOriginal((current) => ({ ...current, [m.id]: !current[String(m.id)] }))} className="text-left text-[11px] font-semibold text-emerald-700">{showOriginal[String(m.id)] ? t("memory.hideOriginalText") : t("memory.originalText")}</button>}
+                         <div className="flex flex-wrap gap-2 text-[11px] text-slate-500">
+                           <span>ID: #{m.id}</span>
+                           <span>• {m.kind === "detail" ? t("memory.kindDetail") : m.kind === "plan" ? t("memory.kindPlan") : m.kind === "note" ? t("memory.kindNote") : m.kind}</span>
+                           <span>• {m.status === "current" ? t("memory.statusCurrent") : m.status === "clash" ? t("memory.statusClash") : m.status}</span>
+                           {m.said_at && (
+                             <span>• {new Date(m.said_at).toLocaleDateString(dateLocale)}</span>
+                           )}
+                         </div>
+                         <p className="text-[10px] text-slate-500">{m.provenance.linked ? `${t("memory.linkedAttempt")}: ${m.provenance.attemptId ?? m.provenance.masteryEventId}` : t("memory.unlinkedMemory")}</p>
+                         {m.provenance.correctionId && <p className="font-mono text-[10px] text-slate-500">{t("memory.correction")}: {m.provenance.correctionId}</p>}
                       </div>
 
                       <button

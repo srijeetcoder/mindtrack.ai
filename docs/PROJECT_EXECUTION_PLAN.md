@@ -9,7 +9,7 @@
 - [x] Gemini structured syllabus-analysis API implemented
 - [x] Frontend navigation and subject workspace implemented
 - [x] Server TypeScript check passes
-- [x] Server regression suite passes: 31 tests
+- [x] Server regression suite passes: 40 tests
 - [x] Client production build passes
 - [x] Follow-up startup regression fixed on 2026-12-19
 - [ ] Dedicated subject route tests
@@ -34,7 +34,7 @@
 
 ```text
 npx tsc --noEmit       PASS
-npm test               PASS - 31 tests across 5 files
+npm test               PASS - 40 tests across 6 files
 npm run dev            PASS - server listens on port 3001 and starts the worker
 ```
 
@@ -77,3 +77,57 @@ External PostgreSQL credentials and deployment accounts are still required for t
 - [x] Browser verified `Load Next Question` is visible, enabled for Maths/Integration, and generated a real Gemini question.
 - [x] Browser submitted a real answer/reasoning pair and displayed AI evaluation feedback plus `Continue Learning (Next Question)`.
 - [x] Browser network verified question `200`, submission `201`, and dashboard refresh `200`; no application console errors.
+
+## Final localization, memory consistency, and circle polish verification
+
+### Data and provenance
+
+- [x] Added migration `20261218202633_provenance_translation_mastery_events` (10 migrations total; `prisma migrate status` reports up to date).
+- [x] `Attempt` now stores the real `generatedQuestionId`; Geniffy markers use the persisted attempt ID, never the question ID.
+- [x] Attempt rows are written before Geniffy calls; Geniffy failures leave `geniffySyncStatus = FAILED` with the attempt preserved, plus `POST /api/memory/sync/:attemptId` retry support and a History retry action.
+- [x] Added immutable `MasteryEvent` rows. Relapse clears the current `masteredAt`/`masteryEventId` pointer while preserving prior mastery events and correction jobs; re-mastery creates a fresh event and correction ID.
+- [x] Regression test covers initial misconception → mastery → relapse → re-mastery, verifying two distinct events, two distinct correction jobs, six attempts, and dashboard agreement.
+- [x] Integration test asserts the persisted `generatedQuestionId` matches the served question and that Geniffy memory text carries `AttemptId` and `GeneratedQuestionId`.
+- [x] `parseMemoryProvenance` unit tests verify explicit provenance parsing without inventing links.
+
+### Bengali localization
+
+- [x] Added cached Gemini-backed structured translation (`ContentTranslation`, keyed by source hash + language) for dynamic history, memory context, feedback, and briefings; the original English source remains stored and viewable.
+- [x] Translation falls back to the original text when Gemini is unavailable or errors, so history is never hidden.
+- [x] Long historical text is chunked before translation to stay within model input limits.
+- [x] Unit tests cover fallback without provider support, provider failure, cache reuse (single provider call), English pass-through, and multi-chunk translation.
+- [x] History and Memory screens localize headings, statuses, timeline labels, sync state, provenance labels, provider relation labels, dates (`bn-BD`), and errors; teacher shell strings are localized too.
+- [x] `npm run test:translations` passes for 189 literal keys.
+
+### Dashboard circles
+
+- [x] Circles are fully inside the viewport at the tested 905×886 viewport (`getBoundingClientRect` verified for all three orbs).
+- [x] Animation is horizontal only: keyframes translate X only, and measured transforms stay `matrix(1, 0, 0, 1, x, 0)` with constant `top` over a 9-second sample.
+- [x] Container is `position: fixed` with `pointer-events: none`; orbs never intercept clicks.
+- [x] Responsive `clamp()` sizing plus `max-width: 1023px` and `max-width: 640px` rules keep circles proportional on tablet and mobile widths.
+- [x] `prefers-reduced-motion: reduce` disables orb, wave, and subject-orbit animations.
+- [x] Atmosphere lives outside the routed screen container, so circles stay stable across navigation.
+
+### Browser acceptance
+
+- [x] Bengali dashboard, tutor, progress/history, and memory screens rendered localized dynamic content, including statuses, timeline, provenance IDs, and original-source disclosures.
+- [x] Browser network verified question `200`, submission `201`, and localized dashboard refresh `200`/`304`; no application console errors on a fresh load.
+- [x] Real attempt submitted through the UI produced a new persisted attempt and updated the current learning status.
+
+### Checks
+
+```text
+server: npx tsc --noEmit            PASS
+server: npm test                    PASS - 40 tests across 6 files
+client: npm run typecheck           PASS
+client: npm run test:translations   PASS - 189 keys
+client: npm run build               PASS
+prisma: npx prisma validate         PASS
+prisma: npx prisma migrate status   PASS - up to date
+```
+
+### Not run
+
+- [ ] Mobile-width (≤640px) browser viewport acceptance; responsive rules are CSS-verified only because the browser tooling exposes no viewport emulation.
+- [ ] Emulated `prefers-reduced-motion` browser run; the media query rule is present and verified in the compiled stylesheet.
+- [ ] PostgreSQL/Neon and deployment gates remain external.

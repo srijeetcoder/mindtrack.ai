@@ -50,6 +50,7 @@ async function processDueJob(
   job: {
     id: string;
     correctionId: string;
+    masteryEventId: string | null;
     misconceptionRecordId: string;
     attemptCount: number;
     geniffySourceId: string | null;
@@ -76,7 +77,8 @@ async function processDueJob(
 
     if (!record) return;
 
-    const correctionText = `CorrectionId: ${job.correctionId} | Mastered (${record.misconceptionKey}): Correction applied by background worker`;
+    const correctionText = `CorrectionId: ${job.correctionId} | MasteryEventId: ${job.masteryEventId ?? "unknown"} | ` +
+      `MisconceptionRecordId: ${job.misconceptionRecordId} | Mastered (${record.misconceptionKey}): Correction applied by background worker`;
 
     // Increment attempt count (attempt 1 of 4)
     const newAttemptCount = job.attemptCount + 1;
@@ -105,19 +107,30 @@ async function processDueJob(
       correctionText
     );
 
-    if (result) {
-      // Mark as COMPLETED
-      await prisma.correctionJob.update({
-        where: { id: job.id, workerToken },
-        data: {
-          status: "COMPLETED",
-          geniffySourceId: result.geniffySourceId,
-          geniffyMemoryId: result.geniffyMemoryId,
-          errorMessage: null,
-          lockExpiresAt: null,
-          workerToken: null,
-        },
-      });
+      if (result) {
+        // Mark as COMPLETED
+      await prisma.$transaction([
+        prisma.correctionJob.update({
+          where: { id: job.id, workerToken },
+          data: {
+            status: "COMPLETED",
+            geniffySourceId: result.geniffySourceId,
+            geniffyMemoryId: result.geniffyMemoryId,
+            errorMessage: null,
+            lockExpiresAt: null,
+            workerToken: null,
+          },
+        }),
+        ...(job.masteryEventId ? [
+          prisma.masteryEvent.update({
+            where: { id: job.masteryEventId },
+            data: {
+              geniffySourceId: result.geniffySourceId,
+              geniffyMemoryId: result.geniffyMemoryId,
+            },
+          }),
+        ] : []),
+      ]);
     }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);

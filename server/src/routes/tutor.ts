@@ -13,8 +13,9 @@ const router = Router();
 router.use(requireAuth, requireRole("STUDENT"));
 
 router.get("/dashboard", async (req, res) => {
+  const language = req.query.language === "bn" ? "bn" : "en";
   try {
-    const result = await getStudentDashboard(req.user!.id);
+    const result = await getStudentDashboard(req.user!.id, language);
     res.json(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to load dashboard";

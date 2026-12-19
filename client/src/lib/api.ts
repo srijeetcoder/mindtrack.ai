@@ -61,35 +61,68 @@ export interface DashboardResponse {
     topic: string;
     misconceptionKey: string;
     description: string;
+    originalDescription: string;
     status: "ACTIVE" | "REINFORCING" | "MASTERED";
     correctTargetedStreak: number;
     lastSeenAt: string;
     masteredAt: string | null;
+    currentAttemptId: string | null;
   }>;
   attempts: Array<{
     id: string;
     topic: string;
     questionText: string;
+    originalQuestionText: string;
     studentAnswer: string;
     studentReasoning: string;
+    originalStudentReasoning: string;
     isCorrect: boolean;
     reasoningValid: boolean;
     aiFeedback: string;
+    originalAiFeedback: string;
     isTargeted: boolean;
+    generatedQuestionId: string | null;
+    targetMisconceptionId: string | null;
+    geniffySourceId: string | null;
+    geniffyMemoryId: number | null;
+    geniffySyncStatus: string;
+    geniffySyncError: string | null;
     createdAt: string;
+  }>;
+  timeline: Array<{
+    id: string;
+    type: "INCORRECT_ATTEMPT" | "CORRECT_TARGETED" | "MASTERY_TRANSITION" | "RELAPSE";
+    occurredAt: string;
+    attemptId: string | null;
+    masteryEventId: string | null;
+    correctionId: string | null;
+    misconceptionKey: string | null;
+    status: string | null;
   }>;
 }
 
 export interface MemoryInspectResponse {
   context: string;
+  originalContext: string;
   memories: Array<{
     id: number;
     text: string;
+    originalText: string;
     kind: string;
     status: string;
     said_at?: string | null;
     learned_at?: string | null;
+    provenance: {
+      attemptId: string | null;
+      generatedQuestionId: string | null;
+      misconceptionRecordId: string | null;
+      masteryEventId: string | null;
+      correctionId: string | null;
+      linked: boolean;
+    };
   }>;
+  currentLearningStatus: DashboardResponse["misconceptions"];
+  learningTimeline: DashboardResponse["timeline"];
 }
 
 export interface Subject {
@@ -163,8 +196,8 @@ export const api = {
   me() {
     return apiFetch<{ user: AuthUser }>("/api/auth/me");
   },
-  getDashboard() {
-    return apiFetch<DashboardResponse>("/api/tutor/dashboard");
+  getDashboard(language: "en" | "bn" = "en") {
+    return apiFetch<DashboardResponse>(`/api/tutor/dashboard?language=${language}`);
   },
   getNextQuestion(input: { subjectId: string; topicId: string; language: "en" | "bn" }) {
     const params = new URLSearchParams({ subjectId: input.subjectId, topicId: input.topicId, language: input.language });
@@ -181,8 +214,9 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
-  inspectMemory(q: string) {
+  inspectMemory(q: string, language: "en" | "bn" = "en") {
     const params = new URLSearchParams({ q });
+    params.set("language", language);
     return apiFetch<MemoryInspectResponse>(`/api/memory?${params}`);
   },
   deleteMemory(id: number) {
@@ -195,6 +229,9 @@ export const api = {
       "/api/memory/forget-me",
       { method: "DELETE" }
     );
+  },
+  syncAttemptMemory(attemptId: string) {
+    return apiFetch<{ attemptId: string; geniffySourceId: string | null; geniffyMemoryId: number | null; status: string }>(`/api/memory/sync/${attemptId}`, { method: "POST" });
   },
   listSubjects() {
     return apiFetch<Subject[]>("/api/subjects");

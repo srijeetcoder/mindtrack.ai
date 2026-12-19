@@ -24,6 +24,12 @@ enum CorrectionJobStatus {
   FAILED // Geniffy correction failed, may be retried
 }
 
+enum GeniffySyncStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
 model User {
   id            String   @id @default(cuid())
   email         String   @unique
@@ -96,12 +102,17 @@ model Attempt {
   targetMisconceptionId String?
   targetMisconception   MisconceptionRecord? @relation("TargetedAttempts", fields: [targetMisconceptionId], references: [id], onDelete: SetNull)
   language              String               @default("en")
+  generatedQuestionId   String?              @unique
+  geniffySyncStatus     GeniffySyncStatus    @default(PENDING)
+  geniffySyncError      String?
   geniffySourceId       String?
   geniffyMemoryId       Int?
   createdAt             DateTime             @default(now())
 
   student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
   batch   Batch? @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  generatedQuestion GeneratedQuestion? @relation(fields: [generatedQuestionId], references: [id], onDelete: SetNull)
+  masteryEvent MasteryEvent?
 }
 
 model MisconceptionRecord {
@@ -124,6 +135,7 @@ model MisconceptionRecord {
   targetedAttempts   Attempt[]           @relation("TargetedAttempts")
   generatedQuestions GeneratedQuestion[] @relation("GeneratedTargetQuestions")
   correctionJobs     CorrectionJob[]
+  masteryEvents      MasteryEvent[]
 
   @@unique([studentId, batchId, misconceptionKey])
   @@index([batchId, misconceptionKey])
@@ -144,8 +156,25 @@ model GeneratedQuestion {
   student             User                 @relation(fields: [studentId], references: [id], onDelete: Cascade)
   batch               Batch?               @relation(fields: [batchId], references: [id], onDelete: Cascade)
   targetMisconception MisconceptionRecord? @relation("GeneratedTargetQuestions", fields: [targetMisconceptionId], references: [id], onDelete: SetNull)
+  attempt             Attempt?
 
   @@index([studentId, usedAt])
+}
+
+model MasteryEvent {
+  id                    String              @id
+  misconceptionRecordId String
+  attemptId             String              @unique
+  correctionId          String              @unique
+  masteredAt            DateTime            @default(now())
+  geniffySourceId       String?
+  geniffyMemoryId       Int?
+
+  misconceptionRecord MisconceptionRecord @relation(fields: [misconceptionRecordId], references: [id], onDelete: Cascade)
+  attempt             Attempt              @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  correctionJob       CorrectionJob?
+
+  @@index([misconceptionRecordId, masteredAt])
 }
 
 model CorrectionJob {
@@ -153,6 +182,7 @@ model CorrectionJob {
   misconceptionRecord   MisconceptionRecord @relation(fields: [misconceptionRecordId], references: [id], onDelete: Cascade)
   misconceptionRecordId String
   correctionId          String              @unique // Stable identifier for idempotency (masteryEventId)
+  masteryEventId        String?             @unique
   workerToken           String? // Unique token identifying the worker that acquired the lock
   status                CorrectionJobStatus @default(PENDING)
   geniffySourceId       String? // Geniffy source ID of the correction
@@ -166,8 +196,23 @@ model CorrectionJob {
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
 
+  masteryEvent MasteryEvent? @relation(fields: [masteryEventId], references: [id], onDelete: SetNull)
+
   @@index([misconceptionRecordId, status])
   @@index([status, nextRetryAt])
+}
+
+model ContentTranslation {
+  id             String   @id @default(cuid())
+  sourceHash     String
+  sourceText     String
+  language       String
+  translatedText String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([sourceHash, language])
+  @@index([language])
 }
 
 enum SubjectVisibility {

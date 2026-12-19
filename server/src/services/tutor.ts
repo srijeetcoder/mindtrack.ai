@@ -1,6 +1,7 @@
 import { prisma } from "../db.js";
 import { getAIProvider, type AttemptEvaluation } from "./ai.js";
 import { recall, recall_batch_context, remember, recallBriefingAsContext } from "./memory.js";
+import { translateText, translateTexts } from "./translation.js";
 import { randomUUID } from "crypto";
 
 const MAX_REGENERATION_ATTEMPTS = 3;
@@ -184,12 +185,14 @@ export async function processAllCorrectionJobs(studentId: string): Promise<void>
       });
       if (!misconception) continue;
 
-      const correctionText = `CorrectionId: ${job.correctionId} | Mastered (${misconception.misconceptionKey}): Corrected via job ${job.id}`;
+       const correctionText = `CorrectionId: ${job.correctionId} | MasteryEventId: ${job.masteryEventId ?? "unknown"} | ` +
+         `MisconceptionRecordId: ${job.misconceptionRecordId} | Mastered (${misconception.misconceptionKey}): Corrected via job ${job.id}`;
 
       try {
         await processCorrectionJob({
           id: job.id,
           correctionId: job.correctionId,
+          masteryEventId: job.masteryEventId,
           misconceptionRecordId: job.misconceptionRecordId,
           attemptCount: job.attemptCount,
           geniffySourceId: job.geniffySourceId,
@@ -290,6 +293,7 @@ export async function processCorrectionJob(
   job: {
     id: string;
     correctionId: string;
+    masteryEventId?: string | null;
     misconceptionRecordId: string;
     attemptCount: number;
     geniffySourceId: string | null;
@@ -330,15 +334,26 @@ export async function processCorrectionJob(
     );
 
     // Mark as COMPLETED
-    await prisma.correctionJob.update({
-      where: { id: job.id },
-      data: {
-        status: "COMPLETED",
-        geniffySourceId: result.geniffySourceId,
-        geniffyMemoryId: result.geniffyMemoryId,
-        errorMessage: null,
-      },
-    });
+    await prisma.$transaction([
+      prisma.correctionJob.update({
+        where: { id: job.id },
+        data: {
+          status: "COMPLETED",
+          geniffySourceId: result.geniffySourceId,
+          geniffyMemoryId: result.geniffyMemoryId,
+          errorMessage: null,
+        },
+      }),
+      ...(job.masteryEventId ? [
+        prisma.masteryEvent.update({
+          where: { id: job.masteryEventId },
+          data: {
+            geniffySourceId: result.geniffySourceId,
+            geniffyMemoryId: result.geniffyMemoryId,
+          },
+        }),
+      ] : []),
+    ]);
 
     return { completed: true, result };
   } catch (error) {
@@ -602,29 +617,51 @@ export interface StudentDashboardResult {
     topic: string;
     misconceptionKey: string;
     description: string;
+    originalDescription: string;
     status: string;
     correctTargetedStreak: number;
     lastSeenAt: string;
     masteredAt: string | null;
+    currentAttemptId: string | null;
   }>;
   attempts: Array<{
     id: string;
     topic: string;
     questionText: string;
+    originalQuestionText: string;
     studentAnswer: string;
     studentReasoning: string;
+    originalStudentReasoning: string;
     isCorrect: boolean;
     reasoningValid: boolean;
     aiFeedback: string;
+    originalAiFeedback: string;
     isTargeted: boolean;
+    generatedQuestionId: string | null;
+    targetMisconceptionId: string | null;
+    geniffySourceId: string | null;
+    geniffyMemoryId: number | null;
+    geniffySyncStatus: string;
+    geniffySyncError: string | null;
     createdAt: string;
+  }>;
+  timeline: Array<{
+    id: string;
+    type: "INCORRECT_ATTEMPT" | "CORRECT_TARGETED" | "MASTERY_TRANSITION" | "RELAPSE";
+    occurredAt: string;
+    attemptId: string | null;
+    masteryEventId: string | null;
+    correctionId: string | null;
+    misconceptionKey: string | null;
+    status: string | null;
   }>;
 }
 
 export async function getStudentDashboard(
-  studentId: string
+  studentId: string,
+  language: "en" | "bn" = "en"
 ): Promise<StudentDashboardResult> {
-  const [misconceptions, attempts, totalAttempts] = await Promise.all([
+  const [misconceptions, attempts, totalAttempts, masteryEvents] = await Promise.all([
     prisma.misconceptionRecord.findMany({
       where: { studentId },
       orderBy: { lastSeenAt: "desc" },
@@ -635,7 +672,68 @@ export async function getStudentDashboard(
       take: 25,
     }),
     prisma.attempt.count({ where: { studentId } }),
+    prisma.masteryEvent.findMany({
+      where: { misconceptionRecord: { studentId } },
+      orderBy: { masteredAt: "asc" },
+    }),
   ]);
+
+  const translationItems = [
+    ...misconceptions.map((m) => ({ key: `misconception:${m.id}`, text: m.description })),
+    ...attempts.flatMap((a) => [
+      { key: `attempt:${a.id}:question`, text: a.questionText },
+      { key: `attempt:${a.id}:reasoning`, text: a.studentReasoning },
+      { key: `attempt:${a.id}:feedback`, text: a.aiFeedback },
+    ]),
+  ];
+  const translations = await translateTexts(translationItems, language);
+  const display = (key: string, original: string) => translations.get(key) ?? original;
+  const latestAttemptByMisconception = new Map<string, string>();
+  for (const attempt of attempts) {
+    if (attempt.targetMisconceptionId && !latestAttemptByMisconception.has(attempt.targetMisconceptionId)) {
+      latestAttemptByMisconception.set(attempt.targetMisconceptionId, attempt.id);
+    }
+  }
+  const timeline = [
+    ...attempts.map((attempt) => {
+      const failed = !attempt.isCorrect || !attempt.reasoningValid;
+      const type = failed
+        ? (attempt.targetMisconceptionId && masteryEvents.some((event) =>
+          event.misconceptionRecordId === attempt.targetMisconceptionId &&
+          event.masteredAt.getTime() < attempt.createdAt.getTime()
+        ) ? "RELAPSE" : "INCORRECT_ATTEMPT")
+        : (attempt.isTargeted ? "CORRECT_TARGETED" : null);
+      return {
+        id: `attempt:${attempt.id}`,
+        type,
+        occurredAt: attempt.createdAt.toISOString(),
+        attemptId: attempt.id,
+        masteryEventId: null,
+        correctionId: null,
+        misconceptionKey: null,
+        status: null,
+      };
+    }).filter((event): event is {
+      id: string;
+      type: "INCORRECT_ATTEMPT" | "CORRECT_TARGETED";
+      occurredAt: string;
+      attemptId: string;
+      masteryEventId: null;
+      correctionId: null;
+      misconceptionKey: null;
+      status: null;
+    } => event.type !== null),
+    ...masteryEvents.map((event) => ({
+      id: `mastery:${event.id}`,
+      type: "MASTERY_TRANSITION" as const,
+      occurredAt: event.masteredAt.toISOString(),
+      attemptId: event.attemptId,
+      masteryEventId: event.id,
+      correctionId: event.correctionId,
+      misconceptionKey: misconceptions.find((m) => m.id === event.misconceptionRecordId)?.misconceptionKey ?? null,
+      status: "MASTERED",
+    })),
+  ].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
 
   return {
     stats: {
@@ -648,24 +746,36 @@ export async function getStudentDashboard(
       id: m.id,
       topic: m.topic,
       misconceptionKey: m.misconceptionKey,
-      description: m.description,
+      description: display(`misconception:${m.id}`, m.description),
+      originalDescription: m.description,
       status: m.status,
       correctTargetedStreak: m.correctTargetedStreak,
       lastSeenAt: m.lastSeenAt.toISOString(),
       masteredAt: m.masteredAt ? m.masteredAt.toISOString() : null,
+      currentAttemptId: latestAttemptByMisconception.get(m.id) ?? null,
     })),
     attempts: attempts.map((a) => ({
       id: a.id,
       topic: a.topic,
-      questionText: a.questionText,
+      questionText: display(`attempt:${a.id}:question`, a.questionText),
+      originalQuestionText: a.questionText,
       studentAnswer: a.studentAnswer,
-      studentReasoning: a.studentReasoning,
+      studentReasoning: display(`attempt:${a.id}:reasoning`, a.studentReasoning),
+      originalStudentReasoning: a.studentReasoning,
       isCorrect: a.isCorrect,
       reasoningValid: a.reasoningValid,
-      aiFeedback: a.aiFeedback,
+      aiFeedback: display(`attempt:${a.id}:feedback`, a.aiFeedback),
+      originalAiFeedback: a.aiFeedback,
       isTargeted: a.isTargeted,
+      generatedQuestionId: a.generatedQuestionId,
+      targetMisconceptionId: a.targetMisconceptionId,
+      geniffySourceId: a.geniffySourceId,
+      geniffyMemoryId: a.geniffyMemoryId,
+      geniffySyncStatus: a.geniffySyncStatus,
+      geniffySyncError: a.geniffySyncError,
       createdAt: a.createdAt.toISOString(),
     })),
+    timeline,
   };
 }
 
@@ -847,7 +957,7 @@ export async function getNextQuestion(
     isTargeted,
     targetMisconceptionId,
     targetMisconceptionKey: targetRecord?.misconceptionKey ?? generated.targetedMisconceptionKey,
-    briefingUsed: studentBriefing,
+    briefingUsed: await translateText(studentBriefing, language),
   };
 }
 
@@ -867,6 +977,69 @@ export interface SubmitAttemptResult {
     status: string;
     correctTargetedStreak: number;
   } | null;
+}
+
+export async function retryAttemptMemory(
+  studentId: string,
+  attemptId: string
+): Promise<{ attemptId: string; geniffySourceId: string | null; geniffyMemoryId: number | null; status: string }> {
+  const attempt = await prisma.attempt.findFirst({
+    where: { id: attemptId, studentId },
+  });
+  if (!attempt) throw new TutorError(404, "Attempt not found");
+  if (attempt.geniffySyncStatus === "COMPLETED" && attempt.geniffySourceId) {
+    return {
+      attemptId: attempt.id,
+      geniffySourceId: attempt.geniffySourceId,
+      geniffyMemoryId: attempt.geniffyMemoryId,
+      status: attempt.geniffySyncStatus,
+    };
+  }
+
+  const text =
+    `Date: ${attempt.createdAt.toISOString()} | Topic: ${attempt.topic} | Question: ${attempt.questionText} | ` +
+    `Answer: ${attempt.studentAnswer} | Reasoning: ${attempt.studentReasoning} | ` +
+    `Result: ${attempt.isCorrect && attempt.reasoningValid ? "Correct" : "Needs review"} | ` +
+    `Feedback: ${attempt.aiFeedback} | AttemptId: ${attempt.id} | ` +
+    `GeneratedQuestionId: ${attempt.generatedQuestionId ?? "unknown"}` +
+    (attempt.targetMisconceptionId ? ` | MisconceptionRecordId: ${attempt.targetMisconceptionId}` : "");
+
+  try {
+    const saved = await remember(studentId, {
+      text,
+      attemptDate: attempt.createdAt,
+      attemptId: attempt.id,
+    });
+    const updated = await prisma.attempt.update({
+      where: { id: attempt.id },
+      data: {
+        geniffySourceId: saved.geniffySourceId,
+        geniffyMemoryId: saved.geniffyMemoryId,
+        geniffySyncStatus: "COMPLETED",
+        geniffySyncError: null,
+      },
+    });
+    return {
+      attemptId: updated.id,
+      geniffySourceId: updated.geniffySourceId,
+      geniffyMemoryId: updated.geniffyMemoryId,
+      status: updated.geniffySyncStatus,
+    };
+  } catch (error) {
+    const updated = await prisma.attempt.update({
+      where: { id: attempt.id },
+      data: {
+        geniffySyncStatus: "FAILED",
+        geniffySyncError: error instanceof Error ? error.message : String(error),
+      },
+    });
+    return {
+      attemptId: updated.id,
+      geniffySourceId: updated.geniffySourceId,
+      geniffyMemoryId: updated.geniffyMemoryId,
+      status: updated.geniffySyncStatus,
+    };
+  }
 }
 
 export async function submitAttempt(
@@ -918,6 +1091,25 @@ export async function submitAttempt(
   });
 
   const attemptDate = new Date();
+  const attempt = await prisma.attempt.create({
+    data: {
+      studentId,
+      batchId,
+      topic,
+      questionText,
+      studentAnswer: input.studentAnswer,
+      studentReasoning: input.studentReasoning,
+      isCorrect: evaluation.isCorrect,
+      reasoningValid: evaluation.reasoningValid,
+      aiFeedback: evaluation.feedback,
+      isTargeted,
+      targetMisconceptionId,
+      generatedQuestionId: storedQuestion.id,
+      language,
+      createdAt: attemptDate,
+    },
+  });
+
   let updatedMisconception: {
     id: string;
     misconceptionKey: string;
@@ -927,6 +1119,30 @@ export async function submitAttempt(
   let attemptGeniffySourceId: string | null = null;
   let attemptGeniffyMemoryId: number | null = null;
   let resolvedTargetMisconceptionId = targetMisconceptionId;
+  let memorySyncFailed = false;
+
+  const rememberAttempt = async (text: string) => {
+    try {
+      const saved = await remember(studentId, {
+        text,
+        attemptDate,
+        attemptId: attempt.id,
+      });
+      attemptGeniffySourceId = saved.geniffySourceId;
+      attemptGeniffyMemoryId = saved.geniffyMemoryId;
+      return saved;
+    } catch (error) {
+      memorySyncFailed = true;
+      await prisma.attempt.update({
+        where: { id: attempt.id },
+        data: {
+          geniffySyncStatus: "FAILED",
+          geniffySyncError: error instanceof Error ? error.message : String(error),
+        },
+      });
+      return null;
+    }
+  };
 
   // Deterministic two-consecutive-correct-answer mastery state machine
   if (isTargeted && targetMisconceptionId) {
@@ -949,6 +1165,8 @@ export async function submitAttempt(
               status: "REINFORCING",
               correctTargetedStreak: 1,
               lastSeenAt: attemptDate,
+              masteredAt: null,
+              masteryEventId: null,
             },
           });
           updatedMisconception = {
@@ -958,123 +1176,49 @@ export async function submitAttempt(
             correctTargetedStreak: updated.correctTargetedStreak,
           };
         } else {
-          // Second consecutive correct targeted answer with valid reasoning -> MASTERED
-          // Check if this mastery transition has already been processed
-          if (targetRecord.masteryEventId) {
-            // Use the persisted masteryEventId for idempotency
-            const masteryEventId = targetRecord.masteryEventId;
-            const correctionId = generateCorrectionId(targetRecord.id, masteryEventId);
-            const correctionText = `CorrectionId: corr_${targetRecord.id}_${masteryEventId} | Mastered (${targetRecord.misconceptionKey}): Student answered ${questionText} correctly with valid reasoning: ${input.studentReasoning}`;
-
-            // Check for existing job
-            const existingJob = await prisma.correctionJob.findUnique({
-              where: { correctionId },
-            });
-
-            if (existingJob) {
-              // Job already exists - just update misconception status if needed
-              await prisma.misconceptionRecord.update({
-                where: { id: targetRecord.id },
-                data: {
-                  status: "MASTERED",
-                  correctTargetedStreak: nextStreak,
-                  masteredAt: attemptDate,
-                  lastSeenAt: attemptDate,
-                },
-              });
-              updatedMisconception = {
-                id: targetRecord.id,
-                misconceptionKey: targetRecord.misconceptionKey,
+          // Every transition into MASTERED gets a new immutable event and
+          // correction identity. A relapse clears the record's current event,
+          // so an earlier correction can never be reused.
+          const masteryEventId = randomUUID();
+          const correctionId = generateCorrectionId(targetRecord.id, masteryEventId);
+          await prisma.$transaction([
+            prisma.misconceptionRecord.update({
+              where: { id: targetRecord.id },
+              data: {
                 status: "MASTERED",
                 correctTargetedStreak: nextStreak,
-              };
-            } else {
-              // Create the correction job
-              await prisma.correctionJob.create({
-                data: {
-                  misconceptionRecordId: targetRecord.id,
-                  correctionId,
-                  status: "PENDING",
-                  attemptCount: 0,
-                  geniffySourceId: targetRecord.geniffySourceId,
-                  geniffyMemoryId: targetRecord.geniffyMemoryId,
-                  nextRetryAt: new Date(Date.now() + RETRY_DELAYS_MS[0]),
-                },
-              });
-
-              // Update mastery status
-              await prisma.misconceptionRecord.update({
-                where: { id: targetRecord.id },
-                data: {
-                  status: "MASTERED",
-                  correctTargetedStreak: nextStreak,
-                  masteredAt: attemptDate,
-                  lastSeenAt: attemptDate,
-                },
-              });
-
-              updatedMisconception = {
-                id: targetRecord.id,
-                misconceptionKey: targetRecord.misconceptionKey,
-                status: "MASTERED",
-                correctTargetedStreak: nextStreak,
-              };
-            }
-          } else {
-            // First time reaching mastery
-            const masteryEventId = randomUUID();
-            const correctionId = generateCorrectionId(targetRecord.id, masteryEventId);
-            const correctionText = `CorrectionId: corr_${targetRecord.id}_${masteryEventId} | Mastered (${targetRecord.misconceptionKey}): Student answered ${questionText} correctly with valid reasoning: ${input.studentReasoning}`;
-
-            // Check for existing job
-            const existingJob = await prisma.correctionJob.findUnique({
-              where: { correctionId },
-            });
-
-            if (existingJob) {
-              // Job already exists - return existing info
-              updatedMisconception = {
-                id: targetRecord.id,
-                misconceptionKey: targetRecord.misconceptionKey,
-                status: "MASTERED",
-                correctTargetedStreak: nextStreak,
-              };
-            } else {
-              // Atomically create MASTERED update and CorrectionJob in the same transaction
-              await prisma.$transaction([
-                prisma.misconceptionRecord.update({
-                  where: { id: targetRecord.id },
-                  data: {
-                    status: "MASTERED",
-                    correctTargetedStreak: nextStreak,
-                    masteredAt: attemptDate,
-                    lastSeenAt: attemptDate,
-                    masteryEventId,
-                    geniffySourceId: targetRecord.geniffySourceId,
-                    geniffyMemoryId: targetRecord.geniffyMemoryId,
-                  },
-                }),
-                prisma.correctionJob.create({
-                  data: {
-                    misconceptionRecordId: targetRecord.id,
-                    correctionId,
-                    status: "PENDING",
-                    attemptCount: 0,
-                    geniffySourceId: targetRecord.geniffySourceId,
-                    geniffyMemoryId: targetRecord.geniffyMemoryId,
-                    nextRetryAt: new Date(Date.now() + RETRY_DELAYS_MS[0]),
-                  },
-                }),
-              ]);
-
-              updatedMisconception = {
-                id: targetRecord.id,
-                misconceptionKey: targetRecord.misconceptionKey,
-                status: "MASTERED",
-                correctTargetedStreak: nextStreak,
-              };
-            }
-          }
+                masteredAt: attemptDate,
+                lastSeenAt: attemptDate,
+                masteryEventId,
+              },
+            }),
+            prisma.masteryEvent.create({
+              data: {
+                id: masteryEventId,
+                misconceptionRecordId: targetRecord.id,
+                attemptId: attempt.id,
+                correctionId,
+              },
+            }),
+            prisma.correctionJob.create({
+              data: {
+                misconceptionRecordId: targetRecord.id,
+                masteryEventId,
+                correctionId,
+                status: "PENDING",
+                attemptCount: 0,
+                geniffySourceId: targetRecord.geniffySourceId,
+                geniffyMemoryId: targetRecord.geniffyMemoryId,
+                nextRetryAt: new Date(Date.now() + RETRY_DELAYS_MS[0]),
+              },
+            }),
+          ]);
+          updatedMisconception = {
+            id: targetRecord.id,
+            misconceptionKey: targetRecord.misconceptionKey,
+            status: "MASTERED",
+            correctTargetedStreak: nextStreak,
+          };
         }
       } else {
         // Targeted attempt failed or invalid reasoning: reset ONLY this misconception's streak
@@ -1082,15 +1226,10 @@ export async function submitAttempt(
           `Date: ${attemptDate.toISOString()} | Topic: ${topic} | Question: ${questionText} | ` +
           `Incorrect Answer: ${input.studentAnswer} | Reasoning: ${input.studentReasoning} | ` +
           `Misconception: ${targetRecord.misconceptionKey} (${targetRecord.description}) | ` +
-          `AttemptId: ${input.questionId}`;
+          `AttemptId: ${attempt.id} | GeneratedQuestionId: ${storedQuestion.id} | ` +
+          `MisconceptionRecordId: ${targetRecord.id}`;
 
-        const savedMem = await remember(studentId, {
-          text: memText,
-          attemptDate,
-          attemptId: input.questionId, // deduplicate by question ID
-        });
-        attemptGeniffySourceId = savedMem.geniffySourceId;
-        attemptGeniffyMemoryId = savedMem.geniffyMemoryId;
+        const savedMem = await rememberAttempt(memText);
 
         const updated = await prisma.misconceptionRecord.update({
           where: { id: targetRecord.id },
@@ -1098,8 +1237,12 @@ export async function submitAttempt(
             status: "ACTIVE",
             correctTargetedStreak: 0,
             lastSeenAt: attemptDate,
-            geniffySourceId: savedMem.geniffySourceId,
-            geniffyMemoryId: savedMem.geniffyMemoryId ?? targetRecord.geniffyMemoryId,
+            masteredAt: null,
+            masteryEventId: null,
+            ...(savedMem ? {
+              geniffySourceId: savedMem.geniffySourceId,
+              geniffyMemoryId: savedMem.geniffyMemoryId ?? targetRecord.geniffyMemoryId,
+            } : {}),
           },
         });
         updatedMisconception = {
@@ -1120,15 +1263,9 @@ export async function submitAttempt(
       `Date: ${attemptDate.toISOString()} | Topic: ${topic} | Question: ${questionText} | ` +
       `Incorrect Answer: ${input.studentAnswer} | Reasoning: ${input.studentReasoning} | ` +
       `Misconception: ${evaluation.misconceptionKey} (${description}) | ` +
-      `AttemptId: ${input.questionId}`;
+      `AttemptId: ${attempt.id} | GeneratedQuestionId: ${storedQuestion.id}`;
 
-    const savedMem = await remember(studentId, {
-      text: memText,
-      attemptDate,
-      attemptId: input.questionId, // deduplicate by question ID
-    });
-    attemptGeniffySourceId = savedMem.geniffySourceId;
-    attemptGeniffyMemoryId = savedMem.geniffyMemoryId;
+    const savedMem = await rememberAttempt(memText);
 
     const misconceptionData = {
       description,
@@ -1136,8 +1273,9 @@ export async function submitAttempt(
       correctTargetedStreak: 0,
       lastSeenAt: attemptDate,
       masteredAt: null,
-      geniffySourceId: savedMem.geniffySourceId,
-      geniffyMemoryId: savedMem.geniffyMemoryId,
+      geniffySourceId: savedMem?.geniffySourceId ?? null,
+      geniffyMemoryId: savedMem?.geniffyMemoryId ?? null,
+      masteryEventId: null,
     };
     const misconceptionCreateData = {
       studentId,
@@ -1152,7 +1290,12 @@ export async function submitAttempt(
     const upserted = existingMisconception
       ? await prisma.misconceptionRecord.update({
         where: { id: existingMisconception.id },
-        data: misconceptionData,
+        data: {
+          ...misconceptionData,
+          // A failed memory write must not erase the previous Geniffy pointer.
+          geniffySourceId: savedMem?.geniffySourceId ?? existingMisconception.geniffySourceId,
+          geniffyMemoryId: savedMem?.geniffyMemoryId ?? existingMisconception.geniffyMemoryId,
+        },
       })
       : await prisma.misconceptionRecord.create({
         data: misconceptionCreateData,
@@ -1166,23 +1309,25 @@ export async function submitAttempt(
     };
   }
 
-  const attempt = await prisma.attempt.create({
+  if (!attemptGeniffySourceId && !memorySyncFailed) {
+    await rememberAttempt(
+      `Date: ${attemptDate.toISOString()} | Topic: ${topic} | Question: ${questionText} | ` +
+      `Answer: ${input.studentAnswer} | Reasoning: ${input.studentReasoning} | ` +
+      `Result: ${evaluation.isCorrect && evaluation.reasoningValid ? "Correct" : "Needs review"} | ` +
+      `Feedback: ${evaluation.feedback} | AttemptId: ${attempt.id} | ` +
+      `GeneratedQuestionId: ${storedQuestion.id}` +
+      (resolvedTargetMisconceptionId ? ` | MisconceptionRecordId: ${resolvedTargetMisconceptionId}` : "")
+    );
+  }
+
+  await prisma.attempt.update({
+    where: { id: attempt.id },
     data: {
-      studentId,
-      batchId,
-      topic,
-      questionText,
-      studentAnswer: input.studentAnswer,
-      studentReasoning: input.studentReasoning,
-      isCorrect: evaluation.isCorrect,
-      reasoningValid: evaluation.reasoningValid,
-      aiFeedback: evaluation.feedback,
-      isTargeted,
       targetMisconceptionId: resolvedTargetMisconceptionId,
-      language,
       geniffySourceId: attemptGeniffySourceId,
       geniffyMemoryId: attemptGeniffyMemoryId,
-      createdAt: attemptDate,
+      geniffySyncStatus: memorySyncFailed ? "FAILED" : "COMPLETED",
+      ...(memorySyncFailed ? {} : { geniffySyncError: null }),
     },
   });
 

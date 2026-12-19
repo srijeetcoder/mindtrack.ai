@@ -1,19 +1,24 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Award, CheckCircle2, Clock, Flame, XCircle } from "lucide-react";
-import type { DashboardResponse } from "../lib/api";
+import { api, type DashboardResponse } from "../lib/api";
 
 interface HistoryPanelProps {
   dashboard: DashboardResponse | null;
   loading: boolean;
+  onRefresh: () => void;
 }
 
-export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
-  const { t } = useTranslation();
+export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProps) {
+  const { t, i18n } = useTranslation();
+  const [showOriginal, setShowOriginal] = useState<Record<string, boolean>>({});
+  const [syncingId, setSyncingId] = useState<string | null>(null);
+  const dateLocale = i18n.language === "bn" ? "bn-BD" : "en-US";
 
   if (loading && !dashboard) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-        Loading...
+        {t("common.loading")}
       </div>
     );
   }
@@ -74,9 +79,7 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
 
       {/* Tracked Misconceptions */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-        <h2 className="text-base font-semibold text-slate-900">
-          {t("history.misconceptionsTitle")}
-        </h2>
+        <h2 className="text-base font-semibold text-slate-900">{t("history.currentStatusHeading")}</h2>
 
         {dashboard.misconceptions.length === 0 ? (
           <p className="text-sm text-slate-500">{t("history.noMisconceptions")}</p>
@@ -111,7 +114,14 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
                     </span>
                   </div>
 
-                  <p className="text-xs text-slate-600 leading-relaxed">{m.description}</p>
+                   <p className="text-xs text-slate-600 leading-relaxed">{m.description}</p>
+                   {m.originalDescription !== m.description && (
+                     <details className="text-[11px] text-slate-500">
+                       <summary className="cursor-pointer">{t("history.sourceText")}</summary>
+                       <p className="mt-1 whitespace-pre-wrap">{m.originalDescription}</p>
+                     </details>
+                   )}
+                   <p className="text-[11px] text-slate-500">{t("history.streakLabel")}: {m.correctTargetedStreak}/2 · {t("history.latestAttempt")}: {new Date(m.lastSeenAt).toLocaleString(dateLocale)}</p>
 
                   <div className="h-1.5 w-full rounded-full bg-slate-100 border border-slate-200 overflow-hidden">
                     <div
@@ -127,6 +137,27 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
                   </div>
                 </div>
               );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+        <h2 className="text-base font-semibold text-slate-900">{t("history.timelineHeading")}</h2>
+        {dashboard.timeline.length === 0 ? <p className="text-sm text-slate-500">{t("history.noAttempts")}</p> : (
+          <div className="space-y-3">
+            {dashboard.timeline.map((event) => {
+              const label = event.type === "RELAPSE"
+                ? t("history.timelineRelapse")
+                : event.type === "MASTERY_TRANSITION"
+                  ? t("history.timelineMastery")
+                  : event.type === "CORRECT_TARGETED"
+                    ? t("history.timelineCorrect")
+                    : t("history.timelineIncorrect");
+              return <div key={event.id} className="flex items-start justify-between gap-3 rounded-xl bg-slate-50 p-3 text-xs">
+                <div><p className="font-semibold text-slate-800">{label}</p>{event.attemptId && <p className="mt-1 font-mono text-[10px] text-slate-500">{t("history.attemptId")}: {event.attemptId}</p>}{event.masteryEventId && <p className="font-mono text-[10px] text-slate-500">MasteryEventId: {event.masteryEventId}</p>}</div>
+                <time className="shrink-0 text-slate-400">{new Date(event.occurredAt).toLocaleString(dateLocale)}</time>
+              </div>;
             })}
           </div>
         )}
@@ -158,13 +189,14 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
                       </span>
                     )}
                   </div>
-                  <span className="text-xs text-slate-400">
-                    {new Date(a.createdAt).toLocaleString()}
+                   <span className="text-xs text-slate-400">
+                     {new Date(a.createdAt).toLocaleString(dateLocale)}
                   </span>
                 </div>
 
-                <p className="text-sm font-medium text-slate-900">{a.questionText}</p>
-                <div className="grid sm:grid-cols-2 gap-2 text-xs text-slate-600 bg-slate-50 rounded-lg p-3">
+                 <p className="text-sm font-medium text-slate-900">{a.questionText}</p>
+                 {showOriginal[a.id] && a.originalQuestionText !== a.questionText && <p className="rounded-lg bg-amber-50 p-2 text-xs text-slate-600">{a.originalQuestionText}</p>}
+                 <div className="grid sm:grid-cols-2 gap-2 text-xs text-slate-600 bg-slate-50 rounded-lg p-3">
                   <div>
                     <span className="font-semibold text-slate-700">
                       {t("history.answerLabel")}:
@@ -175,15 +207,29 @@ export function HistoryPanel({ dashboard, loading }: HistoryPanelProps) {
                     <span className="font-semibold text-slate-700">
                       {t("history.reasoningLabel")}:
                     </span>{" "}
-                    {a.studentReasoning}
+                     {showOriginal[a.id] ? a.originalStudentReasoning : a.studentReasoning}
                   </div>
                 </div>
                 <p className="text-xs text-slate-600">
                   <span className="font-semibold text-slate-700">
                     {t("history.feedbackLabel")}:
                   </span>{" "}
-                  {a.aiFeedback}
-                </p>
+                     {showOriginal[a.id] ? a.originalAiFeedback : a.aiFeedback}
+                 </p>
+                 <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
+                   <span>{t("history.provenance")}: {t("history.attemptId")} {a.id}</span>
+                   {a.generatedQuestionId && <span>· {t("history.generatedQuestionId")}: {a.generatedQuestionId}</span>}
+                   {a.geniffySourceId && <span>· {t("history.geniffySourceId")}: {a.geniffySourceId}</span>}
+                   <span className={a.geniffySyncStatus === "FAILED" ? "text-rose-700" : a.geniffySyncStatus === "COMPLETED" ? "text-emerald-700" : "text-amber-700"}>
+                     · {a.geniffySyncStatus === "FAILED" ? t("history.syncFailed") : a.geniffySyncStatus === "COMPLETED" ? t("history.syncComplete") : t("history.syncPending")}
+                   </span>
+                 </div>
+                 {a.geniffySyncStatus === "FAILED" && <button type="button" disabled={syncingId === a.id} onClick={async () => { setSyncingId(a.id); try { await api.syncAttemptMemory(a.id); onRefresh(); } catch { /* the failed state remains visible */ } finally { setSyncingId(null); } }} className="text-left text-[11px] font-semibold text-rose-700">{t("history.retrySync")}</button>}
+                 {(a.originalQuestionText !== a.questionText || a.originalStudentReasoning !== a.studentReasoning || a.originalAiFeedback !== a.aiFeedback) && (
+                   <button type="button" onClick={() => setShowOriginal((current) => ({ ...current, [a.id]: !current[a.id] }))} className="text-left text-[11px] font-semibold text-emerald-700">
+                     {showOriginal[a.id] ? t("history.hideSourceText") : t("history.sourceText")}
+                   </button>
+                 )}
               </div>
             ))}
           </div>

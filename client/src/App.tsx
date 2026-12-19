@@ -46,10 +46,11 @@ export default function App() {
   const subjectRequestRef = useRef(0);
 
   const refresh = useCallback(async () => {
-    const [nextSubjects, nextDashboard] = await Promise.all([api.listSubjects(), api.getDashboard()]);
+    const language = i18n.language === "bn" ? "bn" : "en";
+    const [nextSubjects, nextDashboard] = await Promise.all([api.listSubjects(), api.getDashboard(language)]);
     setSubjects(nextSubjects);
     setDashboard(nextDashboard);
-  }, []);
+  }, [i18n.language]);
 
   useEffect(() => {
     const token = getStoredToken();
@@ -91,6 +92,7 @@ export default function App() {
     } catch {
       // Keep the local language responsive if the preference request is unavailable.
     }
+    await refresh();
   }
 
   async function handleSubjectCreated(subject: Subject) {
@@ -105,7 +107,7 @@ export default function App() {
   if (!user) return <AuthView onAuthenticated={async (nextUser) => { setUser(nextUser); await refresh(); }} />;
 
   if (user.role === "TEACHER") {
-    return <div className="min-h-[100dvh] bg-[#F5F4EF] p-6 text-[#252B29]"><Surface className="mx-auto max-w-4xl p-8"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#315B4C]">Teacher workspace</p><h1 className="mt-3 text-3xl font-semibold">Class learning signals</h1><p className="mt-3 max-w-xl text-[#747C76]">Batch insights and common misconceptions are protected behind your teacher authorization.</p><button onClick={logout} className="mt-8 rounded-xl bg-[#315B4C] px-4 py-2 text-sm font-semibold text-white">Sign out</button></Surface></div>;
+    return <div className="min-h-[100dvh] bg-[#F5F4EF] p-6 text-[#252B29]"><Surface className="mx-auto max-w-4xl p-8"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#315B4C]">{t("teacher.workspace")}</p><h1 className="mt-3 text-3xl font-semibold">{t("teacher.signals")}</h1><p className="mt-3 max-w-xl text-[#747C76]">{t("teacher.protected")}</p><button onClick={logout} className="mt-8 rounded-xl bg-[#315B4C] px-4 py-2 text-sm font-semibold text-white">{t("logout")}</button></Surface></div>;
   }
 
   const activeNav = navItems.find((item) => item.id === screen) ?? navItems[0];
@@ -113,7 +115,7 @@ export default function App() {
   const totalAttempts = dashboard?.stats.totalAttempts ?? 0;
 
   return (
-    <div className="relative min-h-[100dvh] overflow-hidden bg-[#F5F4EF] text-[#252B29]">
+    <div className="relative min-h-[100dvh] bg-[#F5F4EF] text-[#252B29]">
       <div className="dashboard-atmosphere" aria-hidden="true"><span className="dashboard-orb" /><span className="dashboard-orb" /><span className="dashboard-orb" /></div>
       <header className="sticky top-0 z-30 border-b border-[#E6E5DE] bg-[#F5F4EF]/95 backdrop-blur">
         <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-5 lg:px-10">
@@ -131,9 +133,9 @@ export default function App() {
           {screen === "home" && <HomeView subjects={subjects} dashboard={dashboard} activeMisconceptions={activeMisconceptions} totalAttempts={totalAttempts} onSubjects={() => setScreen("subjects")} onTutor={() => { if (subjects[0]) void selectSubject(subjects[0]); setScreen("tutor"); }} onSelect={(subject) => { void selectSubject(subject); setScreen("subjects"); }} onCreate={openSubjectSetup} />}
           {screen === "subjects" && <SubjectsView subjects={subjects} selected={selectedSubject} onSelect={(subject) => void selectSubject(subject)} onTutor={() => setScreen("tutor")} onAdd={() => openSubjectSetup()} onCreate={openSubjectSetup} />}
           {screen === "tutor" && <TutorView subjects={subjects} selected={selectedSubject} onSelect={(subject) => void selectSubject(subject)} onAddTopics={() => setScreen("subjects")} onAddSubject={() => openSubjectSetup(undefined, "tutor")} onCreate={(preset) => openSubjectSetup(preset, "tutor")} onRefresh={() => void refresh()} onAttempt={() => void refresh()} />}
-          {screen === "progress" && <HistoryPanel dashboard={dashboard} loading={!dashboard} />}
+          {screen === "progress" && <HistoryPanel dashboard={dashboard} loading={!dashboard} onRefresh={() => void refresh()} />}
           {screen === "memory" && <MemoryPanel onForgotten={logout} />}
-          {screen === "plan" && <EmptyView icon={Target} title="Build a plan that fits your week" copy="Choose a subject, set a weekly rhythm, and let MindTrack turn your confirmed topics into a focused sequence." action="Choose a subject" onClick={() => setScreen("subjects")} />}
+          {screen === "plan" && <EmptyView icon={Target} title={t("plan.title")} copy={t("plan.copy")} action={t("plan.action")} onClick={() => setScreen("subjects")} />}
           {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} />}
         </main>
       </div>
@@ -143,9 +145,9 @@ export default function App() {
 }
 
 function HomeView({ subjects, dashboard, activeMisconceptions, totalAttempts, onSubjects, onTutor, onSelect, onCreate }: { subjects: Subject[]; dashboard: DashboardResponse | null; activeMisconceptions: number; totalAttempts: number; onSubjects: () => void; onTutor: () => void; onSelect: (s: Subject) => void; onCreate: (preset?: RecommendedSubject) => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const next = subjects[0];
-  return <div className="space-y-6"><RecommendedSubjects onCreate={onCreate} /><div className="grid gap-5 lg:grid-cols-[1.35fr_.65fr]"><Surface className="relative overflow-hidden bg-[#315B4C] p-7 text-white"><div className="relative z-10 max-w-lg"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#D4A45F]">{t("home.continue")}</p><h2 className="mt-4 text-3xl font-semibold tracking-tight">{next ? next.name : t("home.firstSubject")}</h2><p className="mt-3 text-sm leading-relaxed text-white/75">{next?.learningGoal || t("home.createPath")}</p><button onClick={next ? onTutor : onSubjects} className="mt-7 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#315B4C]">{next ? t("home.openTutor") : t("home.addFirst")}<ChevronRight className="h-4 w-4" /></button></div><Compass className="absolute -bottom-8 -right-4 h-48 w-48 text-white/10" /></Surface><Surface className="p-7"><p className="text-sm font-semibold">{t("home.todaySignal")}</p><p className="mt-6 text-5xl font-semibold tracking-tight text-[#315B4C]">{activeMisconceptions}</p><p className="mt-2 text-sm text-[#747C76]">{t("home.activeConcepts")}</p><button onClick={onTutor} className="mt-6 text-sm font-semibold text-[#315B4C]">{t("home.practice")} <ChevronRight className="inline h-4 w-4" /></button></Surface></div><div className="grid gap-5 sm:grid-cols-3"><Metric icon={BookOpen} label={t("subjects.recommended.title")} value={subjects.length} /><Metric icon={Target} label={t("history.totalAttempts")} value={totalAttempts} /><Metric icon={Sparkles} label={t("history.mastered")} value={dashboard?.stats.masteredMisconceptions ?? 0} /></div><div><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-semibold">{t("home.yourSubjects")}</h2><button onClick={onSubjects} className="text-sm font-semibold text-[#315B4C]">{t("home.viewLibrary")}</button></div>{subjects.length === 0 ? <EmptyView icon={FolderPlus} title={t("home.startSubject")} copy={t("home.startSubjectCopy")} action={t("subjects.setup.title")} onClick={onSubjects} /> : <div className="grid gap-4 md:grid-cols-2">{subjects.slice(0, 4).map((subject) => <button key={subject.id} onClick={() => onSelect(subject)} className="text-left"><Surface className="p-5 transition hover:-translate-y-0.5 hover:border-[#315B4C]"><div className="flex items-center justify-between"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#F5F4EF] text-[#315B4C]"><BookOpen className="h-5 w-5" /></span><ChevronRight className="h-4 w-4 text-[#747C76]" /></div><h3 className="mt-5 font-semibold">{subject.name}</h3><p className="mt-1 text-sm text-[#747C76]">{subject._count?.topics ?? 0} {t("home.topics")} · {t("home.updated")} {new Date(subject.updatedAt).toLocaleDateString()}</p></Surface></button>)}</div>}</div></div>;
+  return <div className="space-y-6"><RecommendedSubjects onCreate={onCreate} /><div className="grid gap-5 lg:grid-cols-[1.35fr_.65fr]"><Surface className="relative overflow-hidden bg-[#315B4C] p-7 text-white"><div className="relative z-10 max-w-lg"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#D4A45F]">{t("home.continue")}</p><h2 className="mt-4 text-3xl font-semibold tracking-tight">{next ? next.name : t("home.firstSubject")}</h2><p className="mt-3 text-sm leading-relaxed text-white/75">{next?.learningGoal || t("home.createPath")}</p><button onClick={next ? onTutor : onSubjects} className="mt-7 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#315B4C]">{next ? t("home.openTutor") : t("home.addFirst")}<ChevronRight className="h-4 w-4" /></button></div><Compass className="absolute -bottom-8 -right-4 h-48 w-48 text-white/10" /></Surface><Surface className="p-7"><p className="text-sm font-semibold">{t("home.todaySignal")}</p><p className="mt-6 text-5xl font-semibold tracking-tight text-[#315B4C]">{activeMisconceptions}</p><p className="mt-2 text-sm text-[#747C76]">{t("home.activeConcepts")}</p><button onClick={onTutor} className="mt-6 text-sm font-semibold text-[#315B4C]">{t("home.practice")} <ChevronRight className="inline h-4 w-4" /></button></Surface></div><div className="grid gap-5 sm:grid-cols-3"><Metric icon={BookOpen} label={t("subjects.recommended.title")} value={subjects.length} /><Metric icon={Target} label={t("history.totalAttempts")} value={totalAttempts} /><Metric icon={Sparkles} label={t("history.mastered")} value={dashboard?.stats.masteredMisconceptions ?? 0} /></div><div><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-semibold">{t("home.yourSubjects")}</h2><button onClick={onSubjects} className="text-sm font-semibold text-[#315B4C]">{t("home.viewLibrary")}</button></div>{subjects.length === 0 ? <EmptyView icon={FolderPlus} title={t("home.startSubject")} copy={t("home.startSubjectCopy")} action={t("subjects.setup.title")} onClick={onSubjects} /> : <div className="grid gap-4 md:grid-cols-2">{subjects.slice(0, 4).map((subject) => <button key={subject.id} onClick={() => onSelect(subject)} className="text-left"><Surface className="p-5 transition hover:-translate-y-0.5 hover:border-[#315B4C]"><div className="flex items-center justify-between"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#F5F4EF] text-[#315B4C]"><BookOpen className="h-5 w-5" /></span><ChevronRight className="h-4 w-4 text-[#747C76]" /></div><h3 className="mt-5 font-semibold">{subject.name}</h3><p className="mt-1 text-sm text-[#747C76]">{subject._count?.topics ?? 0} {t("home.topics")} · {t("home.updated")} {new Date(subject.updatedAt).toLocaleDateString(i18n.language === "bn" ? "bn-BD" : "en-US")}</p></Surface></button>)}</div>}</div></div>;
 }
 
 function Metric({ icon: Icon, label, value }: { icon: typeof BookOpen; label: string; value: number }) { return <Surface className="p-5"><Icon className="h-5 w-5 text-[#315B4C]" /><p className="mt-4 text-3xl font-semibold">{value}</p><p className="mt-1 text-sm text-[#747C76]">{label}</p></Surface>; }

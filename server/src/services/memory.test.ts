@@ -7,6 +7,7 @@ import {
   recall,
   recall_batch_context,
   remember,
+  parseMemoryProvenance,
   space_for,
   upload_batch_material,
 } from "./memory.js";
@@ -33,6 +34,20 @@ describe("memory service (Geniffy wrapper)", () => {
 
     expect(spaceSpy).toHaveBeenNthCalledWith(1, "student_aarav_1");
     expect(spaceSpy).toHaveBeenNthCalledWith(2, "batch_ps03_demo");
+  });
+
+  it("parses explicit attempt and mastery provenance without inventing links", () => {
+    expect(parseMemoryProvenance(
+      "AttemptId: att_1 | GeneratedQuestionId: q_1 | MisconceptionRecordId: mis_1 | MasteryEventId: event_1 | CorrectionId: corr_1"
+    )).toEqual({
+      attemptId: "att_1",
+      generatedQuestionId: "q_1",
+      misconceptionRecordId: "mis_1",
+      masteryEventId: "event_1",
+      correctionId: "corr_1",
+      linked: true,
+    });
+    expect(parseMemoryProvenance("Historical note without identifiers").linked).toBe(false);
   });
 
   it("remember() sends { text, saidAt }, waits for source, and resolves integer memory.id via iterate()", async () => {
