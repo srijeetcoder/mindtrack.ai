@@ -1,4 +1,4 @@
-![Studio1 Buildathon 2026](https://www.buildathon.studio1hq.com/brand-kit/readme-banner.jpg)
+
 
 # MindTrack AI
 
@@ -15,27 +15,6 @@ MindTrack AI is an adaptive tutor built for **Studio1 Buildathon 2026, PS-03 —
 
 > **Golden rule compliance, stated honestly:** MindTrack AI is **built on Geniffy** — Geniffy is the long-term memory layer in the core tutoring flow (see [How Geniffy is used](#how-geniffy-is-used)). We do **not** claim a verified "built with Geniffy" coding-agent MCP connection: that proof (screenshot/clip of a coding agent connected to Geniffy over MCP) has **not** been captured yet and is listed as outstanding in the [submission checklist](#buildathon-submission-checklist).
 
-## Demo
-
-Screenshots below are from the real running app with a synthetic demo student (no real student data). There is no public live URL yet. A small silent demo video (68 seconds, captioned screen recording of the real app showing the Geniffy save → retrieve → continue loop) is embedded in slide 5 of the presentation (`artifacts/MindTrack_AI_Buildathon_Final.pptx`) and saved alongside it as `artifacts/MindTrack_AI_Geniffy_Demo.mp4`; the full 3-minute submission video is still outstanding.
-
-| Dashboard | AI Tutor — question |
-| --- | --- |
-| ![MindTrack AI dashboard](docs/screenshots/dashboard-home.png) | ![AI Tutor diagnostic question](docs/screenshots/ai-tutor-question.png) |
-
-| AI Tutor — misconception detected | What MindTrack Remembers |
-| --- | --- |
-| ![Misconception detected with feedback](docs/screenshots/ai-tutor-feedback.png) | ![Geniffy memory inspection](docs/screenshots/memory-inspection.png) |
-
-| Progress & History | Study Planner |
-| --- | --- |
-| ![Progress and misconception history](docs/screenshots/progress-history.png) | ![Generated study plan sessions](docs/screenshots/study-planner.png) |
-
-| Mock Exams — setup | Mock Exam — runner |
-| --- | --- |
-| ![Mock exam setup](docs/screenshots/mock-exams-setup.png) | ![Timed mock exam question](docs/screenshots/mock-exam-runner.png) |
-
-Demo flow (see [Demo workflow](#demo-workflow)): register a student → answer a question incorrectly with reasoning → inspect the saved misconception and Geniffy memory → return in a new session → retrieve the earlier context → answer targeted revision questions → watch the misconception move `ACTIVE → REINFORCING → MASTERED`.
 
 ## The problem — PS-03
 
