@@ -4,9 +4,11 @@ import path from "node:path";
 
 export default function globalSetup(): void {
   const serverDir = path.resolve(import.meta.dirname, "../..");
+  const testDatabaseUrl = "file:./mock-exams-test.db";
+  process.env.DATABASE_URL = testDatabaseUrl;
   const env = {
     ...process.env,
-    DATABASE_URL: "file:./test.db",
+    DATABASE_URL: testDatabaseUrl,
     NODE_ENV: "test",
   };
 

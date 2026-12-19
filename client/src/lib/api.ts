@@ -326,4 +326,50 @@ export const api = {
   deleteTopic(subjectId: string, topicId: string) {
     return apiFetch<{ success: boolean }>(`/api/subjects/${subjectId}/topics/${topicId}`, { method: "DELETE" });
   },
+  listMockExams() {
+    return apiFetch<MockExamSummary[]>("/api/mock-exams");
+  },
+  createMockExam(payload: MockExamConfig) {
+    return apiFetch<MockExamActive>("/api/mock-exams", { method: "POST", body: JSON.stringify(payload) });
+  },
+  getMockExam(id: string) {
+    return apiFetch<MockExamActive | MockExamResult>(`/api/mock-exams/${id}`);
+  },
+  saveMockExamAnswer(id: string, questionId: string, payload: { selectedAnswer?: string; markedForReview?: boolean }) {
+    return apiFetch<{ questionId: string; selectedAnswer: string | null; markedForReview: boolean }>(`/api/mock-exams/${id}/questions/${questionId}`, { method: "PATCH", body: JSON.stringify(payload) });
+  },
+  submitMockExam(id: string) {
+    return apiFetch<MockExamResult>(`/api/mock-exams/${id}/submit`, { method: "POST" });
+  },
+};
+
+export type MockExamConfig = {
+  subjectId: string;
+  topicIds: string[];
+  questionCount: 5 | 10 | 20;
+  durationMinutes: 15 | 30 | 60;
+  difficulty: "EASY" | "MEDIUM" | "HARD";
+};
+export type MockExamQuestion = { id: string; position: number; topic: string; questionText: string; options: string[]; difficulty: string };
+export type MockExamSummary = { id: string; subject: { name: string }; status: "IN_PROGRESS" | "SUBMITTED"; score: number | null; percentage?: number | null; timeTakenSeconds?: number | null; topicPerformance?: Record<string, { total: number; correct: number }>; recommendations?: Array<{ topic: string; questionText: string; reason: string }>; correctCount: number | null; incorrectCount: number | null; createdAt: string };
+export type MockExamActive = { id: string; subject: string; status: "IN_PROGRESS"; questionCount: number; durationMinutes: number; startedAt: string; questions: MockExamQuestion[]; responses: Array<{ questionId: string; selectedAnswer: string | null; markedForReview: boolean }> };
+export type MockExamResult = {
+  id: string;
+  subject?: string;
+  status: "SUBMITTED";
+  score: number | null;
+  percentage?: number | null;
+  timeTakenSeconds?: number | null;
+  correctCount: number | null;
+  incorrectCount: number | null;
+  topicPerformance?: Record<string, { total: number; correct: number }>;
+  recommendations?: Array<{ topic: string; questionText: string; reason: string }>;
+  review?: Array<{
+    topic: string;
+    questionText: string;
+    options?: string[];
+    correctAnswer: string;
+    explanation: string;
+    response?: string | null;
+  }>;
 };

@@ -9,6 +9,7 @@ import { AuthView } from "./components/AuthView";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { MemoryPanel } from "./components/MemoryPanel";
+import { MockExamsView } from "./components/MockExamsView";
 import { QuizPanel } from "./components/QuizPanel";
 import { RecommendedSubjects, type RecommendedSubject } from "./components/RecommendedSubjects";
 import { BackToTop, SectionNav } from "./components/SectionNav";
@@ -21,13 +22,14 @@ import { getStoredLanguage } from "./i18n";
 import { api, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type Subject } from "./lib/api";
 import { asLanguage, formatDate, prefersReducedMotion, scrollToSection } from "./lib/format";
 
-type Screen = "home" | "subjects" | "tutor" | "plan" | "progress" | "memory" | "settings";
+type Screen = "home" | "subjects" | "tutor" | "plan" | "mock" | "progress" | "memory" | "settings";
 
 const navItems: Array<{ id: Screen; label: string; icon: typeof Compass }> = [
   { id: "home", label: "nav.home", icon: LayoutDashboard },
   { id: "subjects", label: "nav.subjects", icon: BookOpen },
   { id: "tutor", label: "nav.tutor", icon: Brain },
   { id: "plan", label: "nav.plan", icon: Target },
+  { id: "mock", label: "nav.mock", icon: Target },
   { id: "progress", label: "nav.progress", icon: BarChart3 },
   { id: "memory", label: "nav.memory", icon: History },
   { id: "settings", label: "nav.settings", icon: Settings },
@@ -490,6 +492,17 @@ export default function App() {
           {screen === "progress" && <HistoryPanel dashboard={dashboard} loading={dashboardLoading} onRefresh={() => void refresh()} />}
           {screen === "memory" && <MemoryPanel onForgotten={logout} />}
           {screen === "plan" && <StudyPlanView subjects={subjects} />}
+          {screen === "plan" && (
+            <EmptyView
+              icon={Target}
+              title={t("plan.title")}
+              copy={t("plan.copy")}
+              action={t("plan.action")}
+              onClick={() => navigate("subjects")}
+            />
+          )}
+          {screen === "mock" && <MockExamsView subjects={subjects} />}
+
           {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} />}
         </main>
       </div>

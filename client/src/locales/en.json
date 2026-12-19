@@ -46,7 +46,8 @@
     "plan": "Study Plan",
     "progress": "Progress & History",
     "memory": "What MindTrack Remembers",
-    "settings": "Settings"
+    "settings": "Settings",
+    "mock": "Mock Exams"
   },
   "auth": {
     "loginTab": "Sign In",
@@ -520,5 +521,38 @@
     "loading": "Loading your memory...",
     "loadingHint": "Your stored context and memories are being prepared.",
     "originalTextLabel": "Original English text"
+  },
+  "mock": {
+    "title": "Mock Exams",
+    "copy": "Test your preparation in a focused examination.",
+    "subject": "Subject",
+    "choose": "Choose a subject",
+    "topics": "Topics",
+    "allTopics": "All topics",
+    "questions": "Questions",
+    "duration": "Duration",
+    "difficulty": "Difficulty",
+    "start": "Start exam",
+    "history": "Previous exams",
+    "exam": "Mock exam",
+    "previous": "Previous",
+    "next": "Next",
+    "submit": "Submit exam",
+    "confirmSubmit": "Submit this examination now?",
+    "mark": "Mark for review",
+    "unmark": "Remove review mark",
+    "saving": "Saving answer...",
+    "results": "Exam results",
+    "correct": "correct",
+    "incorrect": "incorrect",
+    "correctAnswer": "Correct answer",
+    "back": "Back",
+    "noHistory": "No previous examinations.",
+    "error": "Unable to load the mock examination.",
+    "yourAnswer": "Your answer",
+    "unanswered": "Unanswered",
+    "timeTaken": "Time taken",
+    "topicPerformance": "Topic performance",
+    "revisionAreas": "Revision areas"
   }
 }
