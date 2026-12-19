@@ -33,6 +33,10 @@ function useReveal() {
 export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpenDashboard }: LandingPageProps) {
   const { t, i18n } = useTranslation();
   const ref = useReveal();
+  useEffect(() => {
+    document.documentElement.classList.add("landing-scroll");
+    return () => document.documentElement.classList.remove("landing-scroll");
+  }, []);
   const loop = [1, 2, 3, 4] as const;
 
   return (
@@ -66,7 +70,7 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
 
       <main className="relative z-10">
         {/* Hero */}
-        <section className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-24 pt-10 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:pt-20">
+        <section className="landing-checkpoint mx-auto grid max-w-6xl items-center gap-14 px-5 pb-24 pt-10 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:pt-20">
           <div>
             <h1 className="landing-serif mt-6 text-[clamp(2.6rem,6vw,4.4rem)] leading-[1.04] tracking-[-0.01em]">
               <span className="landing-rise block" style={{ "--rise-delay": ".08s" } as React.CSSProperties}>{t("landing.heroTitleA")}</span>
@@ -134,14 +138,14 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
         </section>
 
         {/* Quiet line */}
-        <section className="landing-defer landing-reveal mx-auto max-w-3xl px-5 py-16 text-center sm:px-8">
+        <section className="landing-checkpoint landing-defer landing-reveal mx-auto max-w-3xl px-5 py-16 text-center sm:px-8">
           <p className="landing-serif text-[clamp(1.7rem,3.6vw,2.5rem)] leading-[1.3]">
             {t("landing.quietLine")}<br /><em className="text-[#315B4C]">{t("landing.quietLineB")}</em>
           </p>
         </section>
 
         {/* The loop */}
-        <section className="landing-defer mx-auto max-w-6xl px-5 py-20 sm:px-8" aria-labelledby="loop-title">
+        <section className="landing-checkpoint landing-defer mx-auto max-w-6xl px-5 py-20 sm:px-8" aria-labelledby="loop-title">
           <div className="landing-reveal max-w-2xl">
             <h2 id="loop-title" className="landing-serif text-[clamp(1.9rem,4vw,2.8rem)] leading-tight">{t("landing.loopTitle")}</h2>
             <p className="mt-3 text-[16px] text-[#747C76]">{t("landing.loopSub")}</p>
@@ -158,7 +162,7 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
         </section>
 
         {/* Editorial rows */}
-        <section className="landing-defer mx-auto max-w-6xl space-y-28 px-5 py-20 sm:px-8">
+        <section className="landing-checkpoint landing-defer mx-auto max-w-6xl space-y-28 px-5 py-20 sm:px-8">
           <div className="landing-reveal grid items-center gap-10 lg:grid-cols-2">
             <div>
               <h2 className="landing-serif text-[clamp(1.9rem,4vw,2.7rem)] leading-tight">{t("landing.tutorTitle")}</h2>
@@ -204,7 +208,7 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
         </section>
 
         {/* Mastery — the one saturated moment */}
-        <section className="landing-defer mx-auto max-w-6xl px-5 py-10 sm:px-8" aria-labelledby="mastery-title">
+        <section className="landing-checkpoint landing-defer mx-auto max-w-6xl px-5 py-10 sm:px-8" aria-labelledby="mastery-title">
           <div className="landing-reveal rounded-[36px] bg-[#24473A] px-7 py-14 text-[#F3EFE2] sm:px-14">
             <h2 id="mastery-title" className="landing-serif max-w-2xl text-[clamp(1.9rem,4vw,2.8rem)] leading-tight">{t("landing.masteryTitle")}</h2>
             <p className="mt-5 max-w-[58ch] leading-[1.8] text-[#D8E2D5]">{t("landing.masteryBody")}</p>
@@ -226,13 +230,13 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
         </section>
 
         {/* Memory */}
-        <section className="landing-defer landing-reveal mx-auto max-w-3xl px-5 py-24 text-center sm:px-8">
+        <section className="landing-checkpoint landing-defer landing-reveal mx-auto max-w-3xl px-5 py-24 text-center sm:px-8">
           <h2 className="landing-serif text-[clamp(1.9rem,4vw,2.7rem)] leading-tight">{t("landing.memoryTitle")}</h2>
           <p className="mx-auto mt-5 max-w-[56ch] leading-[1.8] text-[#4E5B55]">{t("landing.memoryBody")}</p>
         </section>
 
         {/* Final CTA */}
-        <section className="landing-defer landing-reveal mx-auto max-w-3xl px-5 pb-28 pt-4 text-center sm:px-8">
+        <section className="landing-checkpoint landing-defer landing-reveal mx-auto max-w-3xl px-5 pb-28 pt-4 text-center sm:px-8">
           <h2 className="landing-serif text-[clamp(2rem,4.6vw,3.2rem)] leading-[1.15]">{t("landing.finalTitle")}</h2>
           <p className="mx-auto mt-5 max-w-[50ch] leading-[1.8] text-[#4E5B55]">{t("landing.finalSub")}</p>
           <button type="button" onClick={isAuthenticated ? onOpenDashboard : onStart} className="btn-primary btn-pill mt-10 min-h-12 px-7 text-[15px]">
