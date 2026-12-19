@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
-import { generateStudyPlan, serializeStudyPlan, dailySessionMinutes, validateRescheduleDate } from "../services/studyPlan.js";
+import { generateStudyPlan, serializeStudyPlan, dailySessionMinutes, validateRescheduleDate, calendarDateToUtc } from "../services/studyPlan.js";
 
 const router = Router();
 router.use(requireAuth, requireRole("STUDENT"));
@@ -27,7 +27,7 @@ router.post("/generate", async (req, res) => {
     const plan = await prisma.studyPlan.create({
       data: {
         studentId: req.user!.id, subjectId: subject.id, name: output.title, examDate: parsed.data.examDate,
-        targetDate: parsed.data.examDate, preparationStartDate: new Date(), topicsText: parsed.data.topics.join(", "),
+        targetDate: parsed.data.examDate, preparationStartDate: calendarDateToUtc(output.preparationStartDate), topicsText: parsed.data.topics.join(", "),
         dailyHours: parsed.data.dailyHours, notes: parsed.data.notes, preferredLang: subject.preferredLang,
         sessions: { create: output.sessions.map((session) => ({ sessionDate: new Date(`${session.date}T12:00:00.000Z`), title: session.title, topic: session.topic, objectives: JSON.stringify(session.objectives), durationMinutes: session.durationMinutes, sessionType: session.sessionType, instructions: session.instructions, activities: JSON.stringify(session.activities) })) },
       },
@@ -56,18 +56,21 @@ router.post("/:id/regenerate", async (req, res) => {
   try {
     const output = await generateStudyPlan({ subjectName: plan.subject.name, academicLevel: plan.subject.academicLevel, examDate: plan.examDate, topics: outstanding, dailyHours: plan.dailyHours ?? 2, notes: plan.notes ?? undefined });
     await prisma.$transaction(async (tx) => {
+      const current = await tx.studyPlan.findFirst({ where: { id: plan.id, studentId: req.user!.id }, include: { sessions: true } });
+      if (!current) throw new Error("Study plan was removed during regeneration");
       const keyFor = (session: { sessionDate: Date | string; topic: string; title: string }) => `${session.sessionDate instanceof Date ? session.sessionDate.toISOString().slice(0, 10) : session.sessionDate.slice(0, 10)}|${session.topic.toLowerCase()}|${session.title.toLowerCase()}`;
       const outputKeys = new Set(output.sessions.map((session) => `${session.date}|${session.topic.toLowerCase()}|${session.title.toLowerCase()}`));
-      const existingKeys = new Set(plan.sessions.map(keyFor));
+      const existingKeys = new Set(current.sessions.map(keyFor));
       const additions = output.sessions.filter((session) => {
         const key = `${session.date}|${session.topic.toLowerCase()}|${session.title.toLowerCase()}`;
         return !existingKeys.has(key);
       });
-      const obsoletePending = plan.sessions.filter((session) => session.status !== "COMPLETED" && !outputKeys.has(keyFor(session)));
+      const obsoletePending = current.sessions.filter((session) => session.status !== "COMPLETED" && !outputKeys.has(keyFor(session)));
+      const retained = current.sessions.filter((session) => !obsoletePending.some((obsolete) => obsolete.id === session.id));
       if (obsoletePending.length) await tx.studySession.deleteMany({ where: { id: { in: obsoletePending.map((session) => session.id) } } });
-      const totals = dailySessionMinutes([...plan.sessions, ...additions.map((session) => ({ sessionDate: session.date, durationMinutes: session.durationMinutes }))]);
-      for (const minutes of totals.values()) if (minutes > (plan.dailyHours ?? 2) * 60) throw new Error("Regenerated plan exceeds the daily study-hours limit");
-      await tx.studySession.createMany({ data: additions.map((session) => ({ studyPlanId: plan.id, sessionDate: new Date(`${session.date}T12:00:00.000Z`), title: session.title, topic: session.topic, objectives: JSON.stringify(session.objectives), durationMinutes: session.durationMinutes, sessionType: session.sessionType, instructions: session.instructions, activities: JSON.stringify(session.activities) })) });
+      const totals = dailySessionMinutes([...retained, ...additions.map((session) => ({ sessionDate: session.date, durationMinutes: session.durationMinutes }))]);
+      for (const minutes of totals.values()) if (minutes > (current.dailyHours ?? 2) * 60) throw new Error("Regenerated plan exceeds the daily study-hours limit");
+      await tx.studySession.createMany({ data: additions.map((session) => ({ studyPlanId: current.id, sessionDate: calendarDateToUtc(session.date), title: session.title, topic: session.topic, objectives: JSON.stringify(session.objectives), durationMinutes: session.durationMinutes, sessionType: session.sessionType, instructions: session.instructions, activities: JSON.stringify(session.activities) })) });
     });
     res.json(await serializeStudyPlan(plan.id, req.user!.id));
   } catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Study plan regeneration failed" }); }

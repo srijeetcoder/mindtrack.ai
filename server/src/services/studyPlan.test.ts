@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarDateKey, dailySessionMinutes, dateOnly, validateRescheduleDate, validateStudyPlanSchedule, type StudyPlanOutput } from "./studyPlan.js";
+import { calendarDateKey, calendarDateToUtc, dailySessionMinutes, dateOnly, validateRescheduleDate, validateStudyPlanSchedule, type StudyPlanOutput } from "./studyPlan.js";
 
 const output = (sessions: StudyPlanOutput["sessions"]): StudyPlanOutput => ({
   title: "Plan", preparationStartDate: "2027-01-01", examDate: "2027-01-10", sessions,
@@ -24,5 +24,10 @@ describe("study planner schedule constraints", () => {
   it("keeps an Asia/Kolkata local midnight on the same calendar date", () => {
     expect(dateOnly(new Date("2027-01-15T00:00:00+05:30"))).toBe("2027-01-15");
     expect(calendarDateKey(new Date("2027-01-15T12:00:00Z"))).toBe("2027-01-15");
+  });
+  it("uses the next Indian calendar day during early UTC hours", () => {
+    const simulatedUtc = new Date("2027-01-14T19:00:00.000Z");
+    expect(dateOnly(simulatedUtc)).toBe("2027-01-15");
+    expect(dateOnly(calendarDateToUtc(dateOnly(simulatedUtc)))).toBe("2027-01-15");
   });
 });

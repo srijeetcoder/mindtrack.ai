@@ -59,6 +59,10 @@ export function dateOnly(date: Date): string {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: STUDENT_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
   return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
 }
+export function calendarDateToUtc(date: string): Date {
+  if (!validCalendarDate(date)) throw new Error("Invalid calendar date");
+  return new Date(`${date}T12:00:00.000Z`);
+}
 function validCalendarDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
@@ -112,7 +116,7 @@ export async function generateStudyPlan(input: {
   const apiKey = process.env.STUDY_PLAN_GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("STUDY_PLAN_GEMINI_API_KEY is not configured");
   const client = new GoogleGenAI({ apiKey, apiVersion: "v1beta" });
-  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const start = calendarDateToUtc(dateOnly(new Date()));
   const prompt = `Create a realistic exam preparation schedule as JSON only. Subject: ${input.subjectName}. Academic level: ${input.academicLevel ?? "not specified"}. Exam date: ${dateOnly(input.examDate)}. Preparation starts: ${dateOnly(start)}. Topics that must all be covered: ${input.topics.join(", ")}. Daily limit: ${input.dailyHours} hours. Notes: ${input.notes ?? "none"}. Every session must be before the exam, use spaced revision and practice, and reserve final revision. Do not invent dates outside the preparation period.`;
   try {
     const interaction = await client.interactions.create({
