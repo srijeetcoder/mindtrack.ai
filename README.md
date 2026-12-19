@@ -310,28 +310,3 @@ Step-by-step instructions, health checks (`/healthz`, `/readyz`), migration orde
 | Sudrashti Jain | UI/UX Designer |
 | Srijeet Chatterjee | Backend Developer |
 
-*(Team name and roles as recorded in the team's original presentation deck.)*
-
-## Buildathon submission checklist
-
-Honest status as of 2026-12-19 — unchecked items are **not done yet**:
-
-- [x] Working product with Geniffy in the core flow (per-student spaces, recall before tutoring, save from real interactions)
-- [x] Save → Return → Retrieve → Continue loop implemented across sessions
-- [x] README explains where/how Geniffy is used, with links to the files
-- [x] `.env.example` included with variable names only; no API keys committed; Geniffy key server-side only
-- [x] Bonus: memory inspection, per-memory delete, and Forget Me
-- [x] Test/consented data only; each student's memory in a separate space
-- [ ] **3-minute demo video** of the save-and-return experience — small 68-second captioned demo recorded and embedded in the deck (slide 5); full 3-minute version still outstanding
-- [ ] **Coding-agent MCP proof** (screenshot/clip of the agent connected to Geniffy over MCP, "built with Geniffy") — **not captured/verified yet**; we do not claim it
-- [ ] **Public live demo URL** — **not deployed yet** (Render/Neon/Vercel is the target, see [Deployment guide](#deployment-guide))
-- [x] Screenshots in this README — real app captures with a synthetic demo student (see [Demo](#demo))
-- [ ] Presentation deck finalised in the official template and added to the repo — in progress
-- [ ] Developer feedback form submitted — not yet confirmed
-
-## Pre-existing work disclosure
-
-- The repository's git history begins on **2026-12-17**, inside the Buildathon online build window (12–19 December 2026), and the project code was developed across 17–19 December 2026 as shown by the commit history. Judges should score the work in this repository's history.
-- The team's original presentation deck (team name/roles source) predates the final deck update; the deck is being revised into the official Buildathon template.
-- Third-party open-source libraries and frameworks are used under their respective licences, including React, Vite, Tailwind CSS, Express, Prisma, Zod, and the Geniffy and Google Gemini SDKs. No third-party project codebase was copied as the product.
-- AI coding assistance was used during development, as the Buildathon encourages. As noted above, a Geniffy MCP connection for the coding agent has **not** been verified, so we make no "built with Geniffy" claim until that proof exists.
