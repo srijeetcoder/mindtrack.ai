@@ -663,3 +663,98 @@ button {
   }
   .btn-primary:hover, .btn-secondary:hover, .sidebar-link:hover { transform: none; }
 }
+
+/* Boot loader — mirrors the inline critical loader in index.html */
+.boot-loader {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+  background: radial-gradient(circle at 14% 10%, rgb(178 205 186 / 38%), transparent 38%),
+    radial-gradient(circle at 86% 16%, rgb(246 217 139 / 38%), transparent 40%),
+    radial-gradient(circle at 78% 92%, rgb(244 205 165 / 28%), transparent 42%),
+    linear-gradient(160deg, #f8f5ec, #f5f2e7 45%, #eaf1e8);
+  transition: opacity .45s ease;
+}
+.boot-loader--leaving { opacity: 0; pointer-events: none; }
+.boot-loader__inner { display: flex; flex-direction: column; align-items: center; padding: 24px; text-align: center; }
+.boot-loader__mark {
+  position: relative; display: grid; place-items: center; width: 64px; height: 64px;
+  border-radius: 19px; background: #315b4c; color: #fff;
+  box-shadow: 0 16px 34px -10px rgb(49 91 76 / 50%);
+  animation: boot-breathe 2.4s ease-in-out infinite;
+}
+.boot-loader__mark::after {
+  content: ""; position: absolute; inset: -9px; border-radius: 26px;
+  border: 1px solid rgb(49 91 76 / 28%); animation: boot-ring 2.4s ease-in-out infinite;
+}
+.boot-loader__glyph { width: 52px; height: 52px; }
+.boot-loader__wordmark {
+  margin: 22px 0 0; font-family: "Source Serif 4", "Noto Serif Bengali", Georgia, serif;
+  font-size: 27px; letter-spacing: .01em; color: #252b29;
+}
+.boot-loader__tagline { margin: 7px 0 0; font-size: 14px; color: #747c76; }
+.boot-loader__bar {
+  display: block; width: 132px; height: 3px; margin-top: 26px;
+  border-radius: 999px; background: rgb(49 91 76 / 14%); overflow: hidden;
+}
+.boot-loader__bar-fill {
+  display: block; width: 42%; height: 100%; border-radius: 999px;
+  background: #315b4c; animation: boot-bar 1.5s ease-in-out infinite;
+}
+@keyframes boot-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.055); } }
+@keyframes boot-ring { 0%, 100% { opacity: .25; transform: scale(.97); } 50% { opacity: .7; transform: scale(1.03); } }
+@keyframes boot-bar { 0% { transform: translateX(-110%); } 100% { transform: translateX(330%); } }
+
+/* Landing entrance — corner cards settle in, headline rises in stagger.
+   Transform/opacity only, slow ease-out, no bounce. */
+.landing-header-in { animation: landing-fade-down .8s cubic-bezier(.22,.61,.36,1) both; }
+@keyframes landing-fade-down {
+  from { opacity: 0; transform: translateY(-14px); }
+  to { opacity: 1; transform: none; }
+}
+.landing-rise { animation: landing-rise .9s cubic-bezier(.22,.61,.36,1) both; animation-delay: var(--rise-delay, 0s); }
+@keyframes landing-rise {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: none; }
+}
+.hero-card-in { animation: hero-card-in 1.05s cubic-bezier(.22,.61,.36,1) .12s both; }
+@keyframes hero-card-in {
+  from { opacity: 0; transform: translate(56px, 42px) rotate(3.5deg) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+.corner-chip {
+  position: absolute; z-index: 2; pointer-events: none;
+  display: flex; align-items: center; gap: .5rem;
+  max-width: 15rem; padding: .55rem .8rem;
+  border: 1px solid #e6e5de; border-radius: 1rem;
+  background: rgb(255 253 248 / 94%);
+  box-shadow: 0 14px 32px -12px rgb(49 91 76 / 28%);
+  font-size: 12.5px; line-height: 1.35; color: #4e5b55;
+  animation: corner-chip-in .95s cubic-bezier(.22,.61,.36,1) both;
+  animation-delay: var(--chip-delay, .3s);
+}
+@keyframes corner-chip-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--from-x, 0), var(--from-y, 0)) rotate(var(--from-rot, 0deg)) scale(.94);
+  }
+  to { opacity: 1; transform: rotate(var(--chip-rot, 0deg)); }
+}
+.corner-chip--tl { top: -1.35rem; left: -.5rem; --from-x: -64px; --from-y: -48px; --from-rot: -11deg; --chip-rot: -3.5deg; --chip-delay: .38s; }
+.corner-chip--tr { top: -1.6rem; right: -.25rem; --from-x: 64px; --from-y: -48px; --from-rot: 10deg; --chip-rot: 2.5deg; --chip-delay: .52s; }
+.corner-chip--bl { bottom: -1.5rem; left: .75rem; --from-x: -64px; --from-y: 48px; --from-rot: 9deg; --chip-rot: 2deg; --chip-delay: .66s; }
+.corner-chip--br { bottom: -1.35rem; right: -.5rem; --from-x: 64px; --from-y: 48px; --from-rot: -9deg; --chip-rot: -2.5deg; --chip-delay: .8s; }
+@media (min-width: 640px) {
+  .corner-chip--tl { left: -2rem; }
+  .corner-chip--tr { right: -1.25rem; }
+  .corner-chip--br { right: -1.75rem; }
+}
+@media (max-width: 639px) {
+  .corner-chip { font-size: 11.5px; padding: .45rem .65rem; max-width: 11.5rem; }
+  .corner-chip--bl, .corner-chip--br { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-loader { transition: none; }
+  .boot-loader__mark, .boot-loader__mark::after, .boot-loader__bar-fill { animation: none; }
+  .boot-loader__bar-fill { width: 100%; opacity: .55; }
+  .landing-header-in, .landing-rise, .hero-card-in, .corner-chip { animation: none; }
+  .corner-chip { transform: rotate(var(--chip-rot, 0deg)); }
+}

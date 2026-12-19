@@ -8,9 +8,56 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&family=Noto+Serif+Bengali:wght@400;500&display=swap" rel="stylesheet" />
     <title>MindTrack AI — Adaptive Tutoring</title>
+    <!-- Critical boot loader: paints instantly, replaced seamlessly by React's
+         BootLoader (same classes/markup, styled again in index.css). -->
+    <style>
+      body { margin: 0; background: #f5f2e7; }
+      .boot-loader { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+        background: radial-gradient(circle at 14% 10%, rgb(178 205 186 / 38%), transparent 38%),
+          radial-gradient(circle at 86% 16%, rgb(246 217 139 / 38%), transparent 40%),
+          radial-gradient(circle at 78% 92%, rgb(244 205 165 / 28%), transparent 42%),
+          linear-gradient(160deg, #f8f5ec, #f5f2e7 45%, #eaf1e8);
+        transition: opacity .45s ease; }
+      .boot-loader--leaving { opacity: 0; pointer-events: none; }
+      .boot-loader__inner { display: flex; flex-direction: column; align-items: center; padding: 24px; text-align: center; }
+      .boot-loader__mark { position: relative; display: grid; place-items: center; width: 64px; height: 64px;
+        border-radius: 19px; background: #315b4c; color: #fff;
+        box-shadow: 0 16px 34px -10px rgb(49 91 76 / 50%);
+        animation: boot-breathe 2.4s ease-in-out infinite; }
+      .boot-loader__mark::after { content: ""; position: absolute; inset: -9px; border-radius: 26px;
+        border: 1px solid rgb(49 91 76 / 28%); animation: boot-ring 2.4s ease-in-out infinite; }
+      .boot-loader__glyph { width: 52px; height: 52px; }
+      .boot-loader__wordmark { margin: 22px 0 0; font-family: "Source Serif 4", Georgia, serif;
+        font-size: 27px; letter-spacing: .01em; color: #252b29; }
+      .boot-loader__tagline { margin: 7px 0 0; font-family: "Avenir Next", "Segoe UI", sans-serif;
+        font-size: 14px; color: #747c76; }
+      .boot-loader__bar { display: block; width: 132px; height: 3px; margin-top: 26px;
+        border-radius: 999px; background: rgb(49 91 76 / 14%); overflow: hidden; }
+      .boot-loader__bar-fill { display: block; width: 42%; height: 100%; border-radius: 999px;
+        background: #315b4c; animation: boot-bar 1.5s ease-in-out infinite; }
+      @keyframes boot-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.055); } }
+      @keyframes boot-ring { 0%, 100% { opacity: .25; transform: scale(.97); } 50% { opacity: .7; transform: scale(1.03); } }
+      @keyframes boot-bar { 0% { transform: translateX(-110%); } 100% { transform: translateX(330%); } }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-loader { transition: none; }
+        .boot-loader__mark, .boot-loader__mark::after, .boot-loader__bar-fill { animation: none; }
+        .boot-loader__bar-fill { width: 100%; opacity: .55; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-loader" role="status" aria-label="Loading your learning space...">
+        <div class="boot-loader__inner" aria-hidden="true">
+          <span class="boot-loader__mark">
+            <svg viewBox="0 0 64 64" class="boot-loader__glyph" focusable="false"><path d="M17 43V21h6l9 11 9-11h6v22h-6V31l-9 11-9-11v12z" fill="currentColor" /></svg>
+          </span>
+          <p class="boot-loader__wordmark">MindTrack AI</p>
+          <p class="boot-loader__tagline">Learn from every wrong turn</p>
+          <span class="boot-loader__bar"><span class="boot-loader__bar-fill"></span></span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

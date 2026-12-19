@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AuthView } from "./components/AuthView";
+import { BootLoader } from "./components/BootLoader";
 import { LandingPage } from "./components/LandingPage";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { HistoryPanel } from "./components/HistoryPanel";
@@ -49,6 +50,10 @@ export default function App() {
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  // Boot loader phases: "loading" (session resolving) -> "leaving" (content
+  // mounted underneath, loader fading) -> "done" (unmounted).
+  const [bootPhase, setBootPhase] = useState<"loading" | "leaving" | "done">("loading");
+  const bootStartRef = useRef(Date.now());
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [authMode, setAuthMode] = useState<"landing" | "login" | "register">("landing");
@@ -110,6 +115,18 @@ export default function App() {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Fade the boot loader out once the session resolves. A short minimum
+  // (~550ms from first paint) avoids a flash on fast loads; content mounts
+  // underneath as the fade begins, so nothing is artificially delayed.
+  useEffect(() => {
+    if (loading) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const wait = reduced ? 0 : Math.max(0, 550 - (Date.now() - bootStartRef.current));
+    const leaveTimer = window.setTimeout(() => setBootPhase("leaving"), wait);
+    const doneTimer = window.setTimeout(() => setBootPhase("done"), wait + (reduced ? 60 : 480));
+    return () => { window.clearTimeout(leaveTimer); window.clearTimeout(doneTimer); };
+  }, [loading]);
 
   useEffect(() => {
     document.title = "MindTrack AI";
@@ -255,34 +272,35 @@ export default function App() {
     await refresh();
   }
 
-  if (loading) {
-    return (
-      <div className="grid min-h-[100dvh] place-items-center bg-[#F5F4EF] px-4 text-sm text-[#747C76]">
-        {t("common.loading")}
-      </div>
-    );
+  if (loading || bootPhase === "loading") {
+    return <BootLoader />;
   }
+  const bootOverlay = bootPhase !== "done" ? <BootLoader leaving /> : null;
 
   if (!user) {
     if (authMode === "landing") {
-      return <LandingPage onStart={() => setAuthMode("register")} onSignIn={() => setAuthMode("login")} />;
+      return <>{bootOverlay}<LandingPage onStart={() => setAuthMode("register")} onSignIn={() => setAuthMode("login")} /></>;
     }
-    return <AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} />;
+    return <>{bootOverlay}<AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} /></>;
   }
 
   if (showLanding) {
     return (
-      <LandingPage
-        isAuthenticated
-        onOpenDashboard={() => setShowLanding(false)}
-        onStart={() => setShowLanding(false)}
-        onSignIn={() => setShowLanding(false)}
-      />
+      <>
+        {bootOverlay}
+        <LandingPage
+          isAuthenticated
+          onOpenDashboard={() => setShowLanding(false)}
+          onStart={() => setShowLanding(false)}
+          onSignIn={() => setShowLanding(false)}
+        />
+      </>
     );
   }
 
   if (user.role === "TEACHER") {
     return (
+      <>{bootOverlay}
       <div className="min-h-[100dvh] bg-[#F5F4EF] p-6 text-[#252B29]">
         <Surface className="mx-auto max-w-4xl p-8">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-[#315B4C]">{t("teacher.workspace")}</p>
@@ -293,6 +311,7 @@ export default function App() {
           </button>
         </Surface>
       </div>
+      </>
     );
   }
 
@@ -306,6 +325,7 @@ export default function App() {
 
   return (
     <div className="relative min-h-[100dvh] bg-[#F5F4EF] text-[#252B29]">
+      {bootOverlay}
       <div className="dashboard-atmosphere" aria-hidden="true">
         <span className="dashboard-orb" />
         <span className="dashboard-orb" />

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, BrainCircuit, Languages } from "lucide-react";
+import { ArrowRight, BrainCircuit, CalendarDays, Check, Languages, Timer } from "lucide-react";
 
 interface LandingPageProps {
   onStart: () => void;
@@ -40,7 +40,7 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
         <span className="dashboard-orb" /><span className="dashboard-orb" /><span className="dashboard-orb" />
       </div>
 
-      <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-8">
+      <header className="landing-header-in relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-8">
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#315B4C] text-white">
             <BrainCircuit className="h-5 w-5" strokeWidth={1.8} />
@@ -66,14 +66,14 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
       <main className="relative z-10">
         {/* Hero */}
         <section className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-24 pt-10 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:pt-20">
-          <div className="landing-reveal">
-            <p className="text-[11px] font-semibold uppercase tracking-[.22em] text-[#7A6A45]">{t("landing.eyebrow")}</p>
+          <div>
+            <p className="landing-rise text-[11px] font-semibold uppercase tracking-[.22em] text-[#7A6A45]">{t("landing.eyebrow")}</p>
             <h1 className="landing-serif mt-6 text-[clamp(2.6rem,6vw,4.4rem)] leading-[1.04] tracking-[-0.01em]">
-              {t("landing.heroTitleA")}{" "}
-              <em className="text-[#315B4C]">{t("landing.heroTitleB")}</em>
+              <span className="landing-rise block" style={{ "--rise-delay": ".08s" } as React.CSSProperties}>{t("landing.heroTitleA")}</span>
+              <em className="landing-rise block text-[#315B4C]" style={{ "--rise-delay": ".2s" } as React.CSSProperties}>{t("landing.heroTitleB")}</em>
             </h1>
-            <p className="mt-7 max-w-[52ch] text-[17px] leading-[1.75] text-[#4E5B55]">{t("landing.heroSub")}</p>
-            <div className="mt-10 flex flex-wrap items-center gap-4">
+            <p className="landing-rise mt-7 max-w-[52ch] text-[17px] leading-[1.75] text-[#4E5B55]" style={{ "--rise-delay": ".34s" } as React.CSSProperties}>{t("landing.heroSub")}</p>
+            <div className="landing-rise mt-10 flex flex-wrap items-center gap-4" style={{ "--rise-delay": ".46s" } as React.CSSProperties}>
               <button type="button" onClick={isAuthenticated ? onOpenDashboard : onStart} className="btn-primary btn-pill min-h-12 px-6 text-[15px]">
                 {isAuthenticated ? t("landing.openDashboard") : t("landing.ctaStart")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
               </button>
@@ -83,11 +83,32 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
                 </button>
               )}
             </div>
-            <p className="mt-6 text-sm text-[#747C76]">{t("landing.heroNote")}</p>
+            <p className="landing-rise mt-6 text-sm text-[#747C76]" style={{ "--rise-delay": ".56s" } as React.CSSProperties}>{t("landing.heroNote")}</p>
           </div>
 
           {/* Crafted product moment — the misconception loop, in pure HTML/CSS */}
-          <div className="landing-reveal relative mx-auto w-full max-w-[460px]" aria-hidden="true">
+          <div className="hero-card-in relative mx-auto w-full max-w-[460px]" aria-hidden="true">
+            {/* Corner cards — quiet paper chips that settle into the card's corners on load */}
+            <span className="corner-chip corner-chip--tl">
+              <span className="flex gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#C28A28]" />
+                <span className="h-2 w-2 rounded-full bg-[#E6E5DE]" />
+                <span className="h-2 w-2 rounded-full bg-[#E6E5DE]" />
+              </span>
+              {t("landing.masteryActive")}
+            </span>
+            <span className="corner-chip corner-chip--tr">
+              <Check className="h-3.5 w-3.5 shrink-0 text-[#315B4C]" strokeWidth={2.2} />
+              {t("landing.cardMemory")}
+            </span>
+            <span className="corner-chip corner-chip--bl">
+              <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#A07C2C]" strokeWidth={1.8} />
+              {t("landing.planItem3")} · {t("landing.planWhen3")}
+            </span>
+            <span className="corner-chip corner-chip--br">
+              <Timer className="h-3.5 w-3.5 shrink-0 text-[#315B4C]" strokeWidth={1.8} />
+              {t("landing.mockMeta")}
+            </span>
             <div className="absolute -inset-6 rotate-[-2deg] rounded-[32px] bg-[#E9EFE4]/80" />
             <article className="relative rotate-[.5deg] rounded-[28px] border border-[#E6E5DE] bg-white/95 p-7 shadow-[0_30px_70px_rgba(49,91,76,.14)]">
               <p className="text-[11px] font-semibold uppercase tracking-[.2em] text-[#7A6A45]">{t("landing.cardTopic")}</p>
