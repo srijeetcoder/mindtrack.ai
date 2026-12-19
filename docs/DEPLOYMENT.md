@@ -6,30 +6,57 @@ Target topology:
 - Render runs `server/` as a long-running Node.js web service.
 - Neon provides PostgreSQL.
 
+## Prisma provider split
+
+SQLite remains the local development and test provider:
+
+- Schema: `server/prisma/schema.prisma`
+- Migrations: `server/prisma/migrations/`
+- Generation: `npm run prisma:generate:sqlite`
+- Migration: `npm run prisma:migrate:sqlite`
+
+Production PostgreSQL is deliberately independent:
+
+- Schema: `server/prisma-postgres/schema.prisma`
+- Migrations: `server/prisma-postgres/migrations/`
+- Generation: `npm run prisma:generate:postgres`
+- Validation: `npm run prisma:validate:postgres`
+- Migration: `npm run prisma:migrate:postgres`
+
+The PostgreSQL directory contains a newly generated initial migration from
+the complete current schema. It is not translated SQLite migration SQL.
+Keep both schemas synchronized whenever the data model changes.
+
 ## Neon
 
-Create a PostgreSQL database and keep two URLs:
+Create a disposable PostgreSQL database first and keep two URLs:
 
 - `DATABASE_URL`: pooled runtime URL.
 - `DIRECT_URL`: direct URL used for Prisma migrations.
 
-The current local SQLite database is not reused as a production database. After the final Prisma schema is approved, create a PostgreSQL migration history and run it against a disposable Neon database before production.
+The current local SQLite database is not reused as a production database.
+Run the independent PostgreSQL history against the disposable database before
+production:
 
 ```powershell
 cd server
 $env:DATABASE_URL="<neon pooled url>"
 $env:DIRECT_URL="<neon direct url>"
-npx prisma migrate deploy
-npx prisma generate
+npm run prisma:validate:postgres
+npm run prisma:generate:postgres
+npm run prisma:migrate:postgres
 ```
 
-Do not run SQLite migration SQL manually against PostgreSQL and never use `migrate reset`.
+Do not run SQLite migration SQL manually against PostgreSQL and never use
+`prisma migrate reset` against a database containing student data. Run the
+PostgreSQL migration command as a controlled release step before traffic is
+sent to a changed schema.
 
 ## Render
 
 Create a Node.js Web Service with root directory `server`.
 
-- Build command: `npm ci && npx prisma generate && npm run build`
+- Build command: `npm ci && npm run prisma:generate:postgres && npm run build`
 - Start command: `node dist/index.js`
 - Health check path: `/healthz`
 - Bind address: Express listens on the platform `PORT`.

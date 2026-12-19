@@ -46,7 +46,7 @@ When a misconception reaches mastery, the application creates an immutable `Mast
 
 - React 19, Vite, TypeScript, Tailwind CSS
 - Node.js, Express, Prisma
-- SQLite for local development; PostgreSQL/Neon deployment target
+- SQLite for local development/testing; PostgreSQL/Neon deployment target with an independent Prisma schema and migration history
 - Google Gemini via `@google/genai`
 - Geniffy `0.8.0`
 
@@ -60,8 +60,8 @@ Copy-Item .env.example server/.env
 
 cd server
 npm ci
-npx prisma generate
-npx prisma migrate deploy
+npm run prisma:generate:sqlite
+npm run prisma:migrate:sqlite
 npm run dev
 ```
 
@@ -83,6 +83,21 @@ npx prisma db seed
 ```
 
 Do not use `prisma migrate reset` against a database containing student data.
+
+Production uses `server/prisma-postgres/schema.prisma` and its independent
+`server/prisma-postgres/migrations/` directory. With Neon `DATABASE_URL` and
+`DIRECT_URL` set, validate, generate, and deploy that history:
+
+```powershell
+npm run prisma:validate:postgres
+npm run prisma:generate:postgres
+npm run prisma:migrate:postgres
+npm run build
+```
+
+Run this migration command against a disposable PostgreSQL database before
+the first production deployment, and again only when a new PostgreSQL
+migration is committed. Never point the SQLite migration directory at Neon.
 
 ## Environment variables
 
