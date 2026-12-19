@@ -65,7 +65,7 @@ export function SectionNav({ items, ariaLabel }: { items: SectionNavItem[]; aria
     <nav
       ref={navRef}
       aria-label={ariaLabel}
-      className="section-nav sticky top-[76px] z-20 -mx-1 mb-6 overflow-x-auto rounded-2xl border border-[#E6E5DE] bg-[#FFFDF6]/95 px-2 py-2 shadow-[0_10px_30px_rgba(37,43,41,.06)] backdrop-blur"
+      className="section-nav smooth-scroll sticky top-[76px] z-20 -mx-1 mb-6 overflow-x-auto rounded-2xl border border-[#E6E5DE] bg-[#FFFDF6]/95 px-2 py-2 shadow-[0_10px_30px_rgba(37,43,41,.06)] backdrop-blur"
     >
       <div className="flex min-w-max items-center gap-1.5">
         {items.map((item, index) => {
@@ -103,10 +103,20 @@ export function BackToTop() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setVisible(window.scrollY > 520);
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        setVisible(window.scrollY > 520);
+      });
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   if (!visible) return null;
@@ -117,7 +127,7 @@ export function BackToTop() {
       onClick={() => window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" })}
       aria-label={t("common.backToTop")}
       title={t("common.backToTop")}
-      className="back-to-top fixed bottom-5 right-5 z-30 inline-flex min-h-11 items-center gap-2 rounded-full border border-[#D9E4DD] bg-[#FFFDF6] px-4 py-2.5 text-xs font-semibold text-[#315B4C] shadow-[0_14px_36px_rgba(37,43,41,.16)] transition hover:-translate-y-0.5 hover:border-[#315B4C] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2"
+      className="back-to-top back-to-top-in fixed bottom-5 right-5 z-30 inline-flex min-h-11 items-center gap-2 rounded-full border border-[#D9E4DD] bg-[#FFFDF6] px-4 py-2.5 text-xs font-semibold text-[#315B4C] shadow-[0_14px_36px_rgba(37,43,41,.16)] transition hover:-translate-y-0.5 hover:border-[#315B4C] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2"
     >
       <ArrowUp className="h-4 w-4" strokeWidth={1.9} />
       <span className="hidden sm:inline">{t("common.backToTop")}</span>

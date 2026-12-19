@@ -6,11 +6,11 @@ import { useTranslation } from "react-i18next";
  * Shown only while auth/session state resolves (plus a short minimum in
  * App to avoid a flash), then fades out over the mounted content.
  */
-export function BootLoader({ leaving = false }: { leaving?: boolean }) {
+export function BootLoader({ leaving = false, entering = false }: { leaving?: boolean; entering?: boolean }) {
   const { t } = useTranslation();
   return (
     <div
-      className={`boot-loader${leaving ? " boot-loader--leaving" : ""}`}
+      className={`boot-loader${leaving ? " boot-loader--leaving" : ""}${entering ? " boot-loader--entering" : ""}`}
       role="status"
       aria-label={t("common.loading")}
     >

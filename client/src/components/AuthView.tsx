@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BrainCircuit, Eye, EyeOff, Loader2 } from "lucide-react";
 import { api, setStoredToken, type AuthUser } from "../lib/api";
-import { asLanguage } from "../lib/format";
+import { asLanguage, prefersReducedMotion } from "../lib/format";
+import { BootLoader } from "./BootLoader";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -35,6 +36,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   const lang = asLanguage(i18n.language);
   const emailValid = EMAIL_PATTERN.test(email.trim());
@@ -42,6 +44,14 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
   const strength = passwordStrength(password);
   const strengthLabel = [t("auth.strengthWeak"), t("auth.strengthWeak"), t("auth.strengthFair"), t("auth.strengthGood"), t("auth.strengthStrong")][strength];
   const strengthColor = ["#E6E5DE", "#D98A7E", "#E3B341", "#7FB069", "#315B4C"][strength];
+
+  // Calm exit: card fades/scales down while the branded veil fades in,
+  // then the parent swaps views underneath it (dashboard / landing).
+  function leaveTo(next: () => void) {
+    if (prefersReducedMotion()) { next(); return; }
+    setLeaving(true);
+    window.setTimeout(next, 340);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,7 +72,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
               batchCode: batchCode.trim() || undefined,
             });
       setStoredToken(res.token);
-      onAuthenticated(res.user);
+      leaveTo(() => onAuthenticated(res.user));
     } catch {
       setError(mode === "login" ? t("auth.error") : t("auth.registerError"));
     } finally {
@@ -71,7 +81,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
   }
 
   return (
-    <div className="login-atmosphere relative flex min-h-[100dvh] items-center justify-center overflow-hidden px-4 py-10">
+    <div className={`login-atmosphere relative flex min-h-[100dvh] items-center justify-center overflow-hidden px-4 py-10${leaving ? " auth-leaving" : ""}`}>
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <span className="login-wave" />
         <span className="login-wave" />
@@ -81,7 +91,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
 
       <div className="auth-card relative z-10 w-full max-w-[440px] rounded-[28px] border border-[#E7E1D1] bg-[#FFFDF8]/95 px-6 py-8 shadow-[0_1px_2px_rgba(37,43,41,.05),0_24px_60px_-12px_rgba(49,91,76,.22)] backdrop-blur-xl sm:px-9 sm:py-10">
         <div className="mb-8 text-center">
-          <button type="button" onClick={onBack} aria-label={t("landing.backToLanding")} className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#315B4C] text-white shadow-[0_10px_24px_rgba(49,91,76,.25)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2">
+          <button type="button" onClick={() => onBack && leaveTo(onBack)} aria-label={t("landing.backToLanding")} className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#315B4C] text-white shadow-[0_10px_24px_rgba(49,91,76,.25)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2">
             <BrainCircuit className="h-6 w-6" strokeWidth={1.8} />
           </button>
           <p className="mt-5 text-[11px] font-semibold uppercase tracking-[.22em] text-[#7A6A45]">{t("appTitle")}</p>
@@ -239,8 +249,8 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
           </button>
         </form>
         <p className="mt-6 text-center text-xs text-[#8A918B]">{t("landing.poweredBy")} <span className="font-semibold text-[#315B4C]">Geniffy</span></p>
-
       </div>
+      {leaving && <BootLoader entering />}
     </div>
   );
 }

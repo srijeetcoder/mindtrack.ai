@@ -65,6 +65,8 @@ export default function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const [authMode, setAuthMode] = useState<"landing" | "login" | "register">("landing");
   const [showLanding, setShowLanding] = useState(false);
+  // Branded veil bridging auth -> dashboard (fades out over the shell).
+  const [veil, setVeil] = useState<"hidden" | "covering" | "leaving">("hidden");
   const [showSetup, setShowSetup] = useState(false);
   const [setupPreset, setSetupPreset] = useState<RecommendedSubject | undefined>();
   const [setupReturnScreen, setSetupReturnScreen] = useState<Screen>("subjects");
@@ -154,6 +156,13 @@ export default function App() {
   }, [mobileNav]);
 
   async function handleAuthenticated(nextUser: AuthUser) {
+    // Auth card already faded under the veil; mount the dashboard beneath
+    // it and let the veil dissolve while sections rise in stagger.
+    if (!prefersReducedMotion()) {
+      setVeil("covering");
+      window.setTimeout(() => setVeil("leaving"), 70);
+      window.setTimeout(() => setVeil("hidden"), 620);
+    }
     setUser(nextUser);
     const current = asLanguage(i18n.language);
     if (asLanguage(nextUser.preferredLang) !== current) {
@@ -283,6 +292,7 @@ export default function App() {
     return <BootLoader />;
   }
   const bootOverlay = bootPhase !== "done" ? <BootLoader leaving /> : null;
+  const veilOverlay = veil !== "hidden" ? <BootLoader leaving={veil === "leaving"} /> : null;
 
   if (!user) {
     if (authMode === "landing") {
@@ -307,7 +317,7 @@ export default function App() {
 
   if (user.role === "TEACHER") {
     return (
-      <>{bootOverlay}
+      <>{bootOverlay}{veilOverlay}
       <div className="min-h-[100dvh] bg-[#F5F4EF] p-6 text-[#252B29]">
         <Surface className="mx-auto max-w-4xl p-8">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-[#315B4C]">{t("teacher.workspace")}</p>
@@ -333,6 +343,7 @@ export default function App() {
   return (
     <div className="relative min-h-[100dvh] bg-[#F5F4EF] text-[#252B29]">
       {bootOverlay}
+      {veilOverlay}
       <div className="dashboard-atmosphere" aria-hidden="true">
         <span className="dashboard-orb" />
         <span className="dashboard-orb" />
@@ -341,7 +352,7 @@ export default function App() {
 
       <a href="#main-content" className="skip-link">{t("common.skipToContent")}</a>
 
-      <header className="sticky top-0 z-40 border-b border-[#E6E5DE] bg-[#F5F4EF]/92 backdrop-blur">
+      <header className="app-header dash-enter sticky top-0 z-40 border-b border-[#E6E5DE] bg-[#F5F4EF]/92 backdrop-blur">
         <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-3 px-4 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
@@ -411,7 +422,7 @@ export default function App() {
         <aside
           id="app-navigation"
           aria-label={t("common.menu")}
-          className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#E6E5DE] bg-[#FFFDF6] p-5 shadow-2xl transition-[transform,visibility] duration-300 ease-out lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-transparent lg:bg-transparent lg:p-4 lg:shadow-none lg:backdrop-blur-none ${
+          className={`dash-enter-aside fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#E6E5DE] bg-[#FFFDF6] p-5 shadow-2xl transition-[transform,visibility] duration-300 ease-out lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-transparent lg:bg-transparent lg:p-4 lg:shadow-none lg:backdrop-blur-none ${
             mobileNav ? "visible translate-x-0" : "invisible -translate-x-full lg:visible lg:translate-x-0"
           }`}
         >
@@ -440,8 +451,8 @@ export default function App() {
             </button>
           </div>
 
-          <div className="rounded-[20px] border border-white/65 bg-[#FFFDF6]/[.68] p-2 shadow-[0_8px_28px_rgba(37,43,41,.045)] backdrop-blur-[14px]">
-            <nav className="space-y-1.5 overflow-y-auto pr-0.5" aria-label={t("common.menu")}>
+          <div className="sidebar-card rounded-[20px] border border-white/65 bg-[#FFFDF6]/[.68] p-2 shadow-[0_8px_28px_rgba(37,43,41,.045)] backdrop-blur-[14px]">
+            <nav className="smooth-scroll space-y-1.5 overflow-y-auto pr-0.5" aria-label={t("common.menu")}>
               {navItems.map(({ id, label, icon: Icon }) => {
                 const active = screen === id;
                 return (
@@ -479,8 +490,9 @@ export default function App() {
           </div>
         </aside>
 
-        <main id="main-content" className="relative z-10 min-w-0 flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+        <main id="main-content" className="dash-enter-main relative z-10 min-w-0 flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
           <Suspense fallback={<ViewFallback />}>
+          <div key={screen} className="view-enter">
           <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-[.18em] text-[#315B4C]">{t(activeNav.label)}</p>
@@ -548,6 +560,7 @@ export default function App() {
           {screen === "mock" && <Suspense fallback={<ViewFallback />}><MockExamsView subjects={subjects} /></Suspense>}
 
           {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} />}
+          </div>
           </Suspense>
         </main>
       </div>
