@@ -19,6 +19,10 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+const preferencesSchema = z.object({
+  preferredLang: z.enum(["en", "bn"]).optional(),
+});
+
 router.post("/register", async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -56,9 +60,16 @@ router.post("/register", async (req, res) => {
     },
   });
 
+  // Enrollment is explicit: a private subject can provide tutoring context
+  // without silently joining the first teacher-owned batch.
   const targetBatch = batchCode
     ? await prisma.batch.findUnique({ where: { code: batchCode } })
-    : await prisma.batch.findFirst({ orderBy: { createdAt: "asc" } });
+    : null;
+  if (batchCode && !targetBatch) {
+    await prisma.user.delete({ where: { id: user.id } });
+    res.status(404).json({ error: "Batch code not found" });
+    return;
+  }
 
   if (targetBatch) {
     await prisma.enrollment.create({
@@ -114,6 +125,21 @@ router.post("/login", async (req, res) => {
 
 router.get("/me", requireAuth, (req, res) => {
   res.json({ user: req.user });
+});
+
+router.patch("/preferences", requireAuth, async (req, res) => {
+  const parsed = preferencesSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid preferences" });
+    return;
+  }
+
+  const user = await prisma.user.update({
+    where: { id: req.user!.id },
+    data: parsed.data,
+    select: { id: true, email: true, name: true, role: true, preferredLang: true },
+  });
+  res.json({ user });
 });
 
 export default router;

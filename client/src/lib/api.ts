@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
 const TOKEN_KEY = "mindtrack_token";
 
 export function getStoredToken(): string | null {
@@ -30,6 +30,8 @@ export interface NextQuestionResponse {
   targetMisconceptionId: string | null;
   targetMisconceptionKey: string | null;
   briefingUsed: string;
+  originalBriefingUsed: string;
+  briefingTranslationFailed: boolean;
 }
 
 export interface SubmitAttemptResponse {
@@ -61,35 +63,114 @@ export interface DashboardResponse {
     topic: string;
     misconceptionKey: string;
     description: string;
+    originalDescription: string;
     status: "ACTIVE" | "REINFORCING" | "MASTERED";
     correctTargetedStreak: number;
     lastSeenAt: string;
     masteredAt: string | null;
+    currentAttemptId: string | null;
   }>;
   attempts: Array<{
     id: string;
     topic: string;
     questionText: string;
+    originalQuestionText: string;
     studentAnswer: string;
+    originalStudentAnswer: string;
     studentReasoning: string;
+    originalStudentReasoning: string;
     isCorrect: boolean;
     reasoningValid: boolean;
     aiFeedback: string;
+    originalAiFeedback: string;
     isTargeted: boolean;
+    generatedQuestionId: string | null;
+    targetMisconceptionId: string | null;
+    geniffySourceId: string | null;
+    geniffyMemoryId: number | null;
+    geniffySyncStatus: string;
+    geniffySyncError: string | null;
     createdAt: string;
   }>;
+  timeline: Array<{
+    id: string;
+    type: "INCORRECT_ATTEMPT" | "CORRECT_TARGETED" | "MASTERY_TRANSITION" | "RELAPSE";
+    occurredAt: string;
+    attemptId: string | null;
+    masteryEventId: string | null;
+    correctionId: string | null;
+    misconceptionKey: string | null;
+    status: string | null;
+  }>;
+  translation?: {
+    status: "not_needed" | "complete" | "partial" | "unavailable";
+    failedKeys: string[];
+  };
 }
 
 export interface MemoryInspectResponse {
   context: string;
+  originalContext: string;
   memories: Array<{
     id: number;
     text: string;
+    originalText: string;
     kind: string;
     status: string;
     said_at?: string | null;
     learned_at?: string | null;
+    provenance: {
+      attemptId: string | null;
+      generatedQuestionId: string | null;
+      misconceptionRecordId: string | null;
+      masteryEventId: string | null;
+      correctionId: string | null;
+      linked: boolean;
+    };
   }>;
+  currentLearningStatus: DashboardResponse["misconceptions"];
+  learningTimeline: DashboardResponse["timeline"];
+  translation?: {
+    status: "not_needed" | "complete" | "partial" | "unavailable";
+    failedKeys: string[];
+  };
+}
+
+export interface SubjectProgress {
+  attempts: number;
+  correctAttempts: number;
+  percent: number | null;
+  lastStudiedAt: string | null;
+  studiedTopics: number;
+}
+
+export interface Subject {
+  id: string;
+  name: string;
+  description?: string | null;
+  academicLevel?: string | null;
+  learningGoal?: string | null;
+  preferredLang: "en" | "bn";
+  archivedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  progress?: SubjectProgress;
+  _count?: { topics: number };
+  topics?: Topic[];
+}
+
+export interface Topic {
+  id: string;
+  subjectId: string;
+  parentTopicId?: string | null;
+  title: string;
+  description?: string | null;
+  status: "NOT_STARTED" | "IN_PROGRESS" | "NEEDS_REVISION" | "COMPLETED" | "MASTERED";
+  difficulty?: string | null;
+  learningOrder: number;
+  estimatedMinutes?: number | null;
+  progress?: Array<{ status?: string; masteryLevel?: number; lastStudiedAt?: string | null }>;
+  children?: Topic[];
 }
 
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -136,11 +217,11 @@ export const api = {
   me() {
     return apiFetch<{ user: AuthUser }>("/api/auth/me");
   },
-  getDashboard() {
-    return apiFetch<DashboardResponse>("/api/tutor/dashboard");
+  getDashboard(language: "en" | "bn" = "en") {
+    return apiFetch<DashboardResponse>(`/api/tutor/dashboard?language=${language}`);
   },
-  getNextQuestion(topic: string, language: "en" | "bn") {
-    const params = new URLSearchParams({ topic, language });
+  getNextQuestion(input: { subjectId: string; topicId: string; language: "en" | "bn" }) {
+    const params = new URLSearchParams({ subjectId: input.subjectId, topicId: input.topicId, language: input.language });
     return apiFetch<NextQuestionResponse>(`/api/tutor/next-question?${params}`);
   },
   submitAttempt(payload: {
@@ -154,8 +235,9 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
-  inspectMemory(q: string) {
+  inspectMemory(q: string, language: "en" | "bn" = "en") {
     const params = new URLSearchParams({ q });
+    params.set("language", language);
     return apiFetch<MemoryInspectResponse>(`/api/memory?${params}`);
   },
   deleteMemory(id: number) {
@@ -168,5 +250,44 @@ export const api = {
       "/api/memory/forget-me",
       { method: "DELETE" }
     );
+  },
+  syncAttemptMemory(attemptId: string) {
+    return apiFetch<{ attemptId: string; geniffySourceId: string | null; geniffyMemoryId: number | null; status: string }>(`/api/memory/sync/${attemptId}`, { method: "POST" });
+  },
+  listSubjects() {
+    return apiFetch<Subject[]>("/api/subjects");
+  },
+  createSubject(payload: { name: string; description?: string; academicLevel?: string; learningGoal?: string; preferredLang?: "en" | "bn" }) {
+    return apiFetch<Subject>("/api/subjects", { method: "POST", body: JSON.stringify(payload) });
+  },
+  analyzeSyllabus(text: string, language: "en" | "bn") {
+    return apiFetch<{ proposal: { subject: { name: string; description: string; learningGoal?: string }; topics: Array<{ title: string; description?: string; keyConcepts: string[]; prerequisites: string[]; learningObjectives: string[]; learningOrder: number; subtopics: Array<{ title: string }> }> }; requiresConfirmation: boolean }>("/api/subjects/analyze", { method: "POST", body: JSON.stringify({ text, language }) });
+  },
+  confirmCurriculum(payload: unknown) {
+    return apiFetch<Subject>("/api/subjects/confirm", { method: "POST", body: JSON.stringify(payload) });
+  },
+  getSubject(id: string) {
+    return apiFetch<Subject>(`/api/subjects/${id}`);
+  },
+  updatePreferences(payload: { preferredLang?: "en" | "bn" }) {
+    return apiFetch<{ user: AuthUser }>("/api/auth/preferences", { method: "PATCH", body: JSON.stringify(payload) });
+  },
+  getTopics(subjectId: string) {
+    return apiFetch<Topic[]>(`/api/subjects/${subjectId}/topics`);
+  },
+  createTopic(subjectId: string, payload: { title: string; description?: string; difficulty?: string; learningOrder?: number }) {
+    return apiFetch<Topic>(`/api/subjects/${subjectId}/topics`, { method: "POST", body: JSON.stringify(payload) });
+  },
+  updateTopic(subjectId: string, topicId: string, payload: Partial<Pick<Topic, "title" | "description" | "status" | "difficulty" | "learningOrder">>) {
+    return apiFetch<Topic>(`/api/subjects/${subjectId}/topics/${topicId}`, { method: "PATCH", body: JSON.stringify(payload) });
+  },
+  archiveSubject(id: string) {
+    return apiFetch<Subject>(`/api/subjects/${id}/archive`, { method: "POST" });
+  },
+  deleteSubject(id: string) {
+    return apiFetch<{ success: boolean }>(`/api/subjects/${id}`, { method: "DELETE" });
+  },
+  deleteTopic(subjectId: string, topicId: string) {
+    return apiFetch<{ success: boolean }>(`/api/subjects/${subjectId}/topics/${topicId}`, { method: "DELETE" });
   },
 };

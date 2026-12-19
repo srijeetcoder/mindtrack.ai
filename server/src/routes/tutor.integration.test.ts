@@ -6,7 +6,22 @@ import { prisma } from "../db.js";
 import { hashPassword, signAuthToken } from "../lib/auth.js";
 import { _setAIProviderForTest, type AIProvider } from "../services/ai.js";
 import { _setGeniffyClientForTest } from "../services/memory.js";
-import { processAllCorrectionJobs } from "../services/tutor.js";
+import {
+  processAllCorrectionJobs,
+  generateCorrectionId,
+  calculateNextRetryDelay,
+  isJobExhausted,
+  acquireJobLock,
+  releaseJobLock,
+  type WorkerToken,
+} from "../services/tutor.js";
+import {
+  startWorker,
+  stopWorker,
+  recoverJobs,
+  isWorkerRunning,
+  hasActiveJobs,
+} from "../services/worker.js";
 
 function makeAsyncGenerator(items: Memory[]) {
   return async function* () {
@@ -27,6 +42,7 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
   let teacherOtherId = "";
   let teacherOtherToken = "";
   let batchId = "";
+  let standaloneStudentId = "";
 
   const briefingMock = vi.fn();
   const contextMock = vi.fn();
@@ -96,7 +112,7 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
     await prisma.enrollment.deleteMany({ where: { batchId } });
     await prisma.batch.deleteMany({ where: { id: batchId } });
     await prisma.user.deleteMany({
-      where: { id: { in: [studentAId, studentBId, teacherOwnerId, teacherOtherId].filter(Boolean) } },
+      where: { id: { in: [studentAId, studentBId, standaloneStudentId, teacherOwnerId, teacherOtherId].filter(Boolean) } },
     });
     await prisma.$disconnect();
   });
@@ -151,6 +167,97 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
       evaluateAttempt: aiImpl.evaluateAttempt ?? vi.fn(),
     });
   }
+
+  it("allows a newly registered student with a private subject and no batch enrollment to tutor", async () => {
+    const email = `new_student_${suffix}@mindtrack.test`;
+    const register = await request(app).post("/api/auth/register").send({
+      email,
+      name: "New Student",
+      password: "Password123!",
+    });
+    expect(register.status).toBe(201);
+    standaloneStudentId = register.body.user.id;
+    const token = register.body.token as string;
+
+    const subjectResponse = await request(app)
+      .post("/api/subjects")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ name: "Mathematics", learningGoal: "Understand fractions" });
+    expect(subjectResponse.status).toBe(201);
+
+    const topicResponse = await request(app)
+      .post(`/api/subjects/${subjectResponse.body.id}/topics`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ title: "Fractions" });
+    expect(topicResponse.status).toBe(201);
+
+    installMocks({
+      generateQuestion: vi.fn().mockResolvedValue({
+        topic: "Fractions",
+        questionText: "What is 1/2 + 1/3?",
+        hints: ["Find a common denominator."],
+        targetedMisconceptionKey: null,
+      }),
+      evaluateAttempt: vi.fn().mockResolvedValue({
+        isCorrect: false,
+        reasoningValid: false,
+        misconceptionKey: "fractions_add_denominators",
+        misconceptionDescription: "Adds denominators directly.",
+        feedback: "Use a common denominator.",
+      }),
+    });
+
+    const question = await request(app)
+      .get(`/api/tutor/next-question?subjectId=${subjectResponse.body.id}&topicId=${topicResponse.body.id}`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(question.status).toBe(200);
+
+    const submit = await request(app)
+      .post("/api/tutor/submit")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        questionId: question.body.questionId,
+        studentAnswer: "2/5",
+        studentReasoning: "Add the top and bottom numbers.",
+      });
+    expect(submit.status).toBe(201);
+    expect(submit.body.misconception.misconceptionKey).toBe("fractions_add_denominators");
+
+    const [attempt, misconception, enrollments] = await Promise.all([
+      prisma.attempt.findUnique({ where: { id: submit.body.attemptId } }),
+      prisma.misconceptionRecord.findFirst({ where: { studentId: standaloneStudentId } }),
+      prisma.enrollment.count({ where: { studentId: standaloneStudentId } }),
+    ]);
+    expect(attempt?.batchId).toBeNull();
+    expect(misconception?.batchId).toBeNull();
+    expect(enrollments).toBe(0);
+    expect(attempt?.generatedQuestionId).toBe(question.body.questionId);
+    expect(attempt?.geniffySyncStatus).toBe("COMPLETED");
+    expect(attempt?.geniffySourceId).toBe("src_frac_1");
+    expect(attempt?.geniffyMemoryId).toBe(77);
+
+    const rememberedText = addMock.mock.calls.at(-1)?.[0]?.text as string;
+    expect(rememberedText).toContain(`AttemptId: ${attempt!.id}`);
+    expect(rememberedText).toContain(`GeneratedQuestionId: ${question.body.questionId}`);
+    expect(rememberedText).not.toContain("GeneratedQuestionId: unknown");
+
+    const subjectList = await request(app)
+      .get("/api/subjects")
+      .set("Authorization", `Bearer ${token}`);
+    expect(subjectList.status).toBe(200);
+    expect(subjectList.body[0].progress).toMatchObject({
+      attempts: 1,
+      correctAttempts: 0,
+      percent: 0,
+      studiedTopics: 1,
+    });
+    expect(typeof subjectList.body[0].progress.lastStudiedAt).toBe("string");
+    const topicProgress = await prisma.topicProgress.findUnique({
+      where: { studentId_topicId: { studentId: standaloneStudentId, topicId: topicResponse.body.id } },
+    });
+    expect(topicProgress?.status).toBe("NEEDS_REVISION");
+    expect(topicProgress?.lastStudiedAt).toBeInstanceOf(Date);
+  });
 
   it("runs full Fractions workflow with server-tracked questionIds: diagnose -> briefing -> 1/2 REINFORCING -> unrelated fail does not reset -> 2/2 MASTERED + memories.correct", async () => {
     const evaluateMock = vi
@@ -617,6 +724,7 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
         lastSeenAt: new Date(),
         geniffySourceId: "src_mastered_1",
         geniffyMemoryId: 88,
+        masteryEventId: "mastery_event_existing",
       },
     });
 
@@ -665,4 +773,147 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
     expect(q.body.targetMisconceptionId).not.toBe(masteredRec.id);
     expect(q.body.targetMisconceptionKey).toBe(activeRec.misconceptionKey);
   });
+
+  it("preserves mastery history and creates a fresh event after relapse and re-mastery", async () => {
+    const topic = `Fractions recurrence ${suffix}`;
+    const misconceptionKey = `fractions_recurrence_${suffix}`;
+    const generateMock = vi.fn()
+      .mockResolvedValueOnce({ questionText: "Recurrence diagnostic", topic, hints: [], targetedMisconceptionKey: null })
+      .mockResolvedValueOnce({ questionText: "Recurrence targeted one", topic, hints: [], targetedMisconceptionKey: misconceptionKey })
+      .mockResolvedValueOnce({ questionText: "Recurrence targeted two", topic, hints: [], targetedMisconceptionKey: misconceptionKey })
+      .mockResolvedValueOnce({ questionText: "Recurrence relapse", topic, hints: [], targetedMisconceptionKey: null })
+      .mockResolvedValueOnce({ questionText: "Recurrence targeted three", topic, hints: [], targetedMisconceptionKey: misconceptionKey })
+      .mockResolvedValueOnce({ questionText: "Recurrence targeted four", topic, hints: [], targetedMisconceptionKey: misconceptionKey });
+    const evaluateMock = vi.fn()
+      .mockResolvedValueOnce({
+        isCorrect: false,
+        reasoningValid: false,
+        misconceptionKey,
+        misconceptionDescription: "Adds fraction numerators and denominators directly.",
+        feedback: "Use a common denominator.",
+      })
+      .mockResolvedValueOnce({ isCorrect: true, reasoningValid: true, misconceptionKey: null, misconceptionDescription: null, feedback: "Good revision one." })
+      .mockResolvedValueOnce({ isCorrect: true, reasoningValid: true, misconceptionKey: null, misconceptionDescription: null, feedback: "Good revision two." })
+      .mockResolvedValueOnce({
+        isCorrect: false,
+        reasoningValid: false,
+        misconceptionKey,
+        misconceptionDescription: "Adds fraction numerators and denominators directly.",
+        feedback: "The original mistake reappeared.",
+      })
+      .mockResolvedValueOnce({ isCorrect: true, reasoningValid: true, misconceptionKey: null, misconceptionDescription: null, feedback: "Good revision three." })
+      .mockResolvedValueOnce({ isCorrect: true, reasoningValid: true, misconceptionKey: null, misconceptionDescription: null, feedback: "Mastered again." });
+
+    installMocks({ generateQuestion: generateMock, evaluateAttempt: evaluateMock });
+
+    const submit = async (questionId: string, answer: string) => request(app)
+      .post("/api/tutor/submit")
+      .set("Authorization", `Bearer ${studentAToken}`)
+      .send({ questionId, studentAnswer: answer, studentReasoning: "I found a common denominator and showed each step." });
+    const next = async () => request(app)
+      .get(`/api/tutor/next-question?topic=${encodeURIComponent(topic)}`)
+      .set("Authorization", `Bearer ${studentAToken}`);
+
+    const q1 = await next();
+    expect((await submit(q1.body.questionId, "2/5")).status).toBe(201);
+    const q2 = await next();
+    expect((await submit(q2.body.questionId, "3/4")).body.misconception.status).toBe("REINFORCING");
+    const q3 = await next();
+    expect((await submit(q3.body.questionId, "5/6")).body.misconception.status).toBe("MASTERED");
+    await processAllCorrectionJobs(studentAId);
+
+    const firstMastery = await prisma.misconceptionRecord.findFirst({
+      where: { studentId: studentAId, topic, misconceptionKey },
+    });
+    expect(firstMastery?.status).toBe("MASTERED");
+    expect(firstMastery?.masteryEventId).toBeTruthy();
+    const firstEventId = firstMastery!.masteryEventId!;
+    const firstJob = await prisma.correctionJob.findFirst({ where: { misconceptionRecordId: firstMastery!.id } });
+    expect(firstJob?.status).toBe("COMPLETED");
+
+    const q4 = await next();
+    expect((await submit(q4.body.questionId, "2/5")).body.misconception.status).toBe("ACTIVE");
+    const afterRelapse = await prisma.misconceptionRecord.findUnique({ where: { id: firstMastery!.id } });
+    expect(afterRelapse?.masteryEventId).toBeNull();
+    expect(afterRelapse?.masteredAt).toBeNull();
+    expect(afterRelapse?.correctTargetedStreak).toBe(0);
+
+    const q5 = await next();
+    expect((await submit(q5.body.questionId, "3/4")).body.misconception.status).toBe("REINFORCING");
+    const q6 = await next();
+    expect((await submit(q6.body.questionId, "5/6")).body.misconception.status).toBe("MASTERED");
+    await processAllCorrectionJobs(studentAId);
+
+    const [finalRecord, events, jobs, attempts, dashboard] = await Promise.all([
+      prisma.misconceptionRecord.findUnique({ where: { id: firstMastery!.id } }),
+      prisma.masteryEvent.findMany({ where: { misconceptionRecordId: firstMastery!.id }, orderBy: { masteredAt: "asc" } }),
+      prisma.correctionJob.findMany({ where: { misconceptionRecordId: firstMastery!.id }, orderBy: { createdAt: "asc" } }),
+      prisma.attempt.count({ where: { studentId: studentAId, topic } }),
+      import("../services/tutor.js").then(({ getStudentDashboard }) => getStudentDashboard(studentAId)),
+    ]);
+    expect(finalRecord?.status).toBe("MASTERED");
+    expect(finalRecord?.masteryEventId).toBe(events[1]?.id);
+    expect(events).toHaveLength(2);
+    expect(events[0]?.id).toBe(firstEventId);
+    expect(events[0]?.id).not.toBe(events[1]?.id);
+    expect(jobs).toHaveLength(2);
+    expect(jobs[0]?.correctionId).not.toBe(jobs[1]?.correctionId);
+    expect(jobs.every((job) => job.status === "COMPLETED")).toBe(true);
+    expect(attempts).toBe(6);
+    expect(dashboard.misconceptions.find((record) => record.id === finalRecord?.id)?.status).toBe("MASTERED");
+    expect(dashboard.timeline.some((event) => event.type === "RELAPSE")).toBe(true);
+
+    await prisma.generatedQuestion.deleteMany({ where: { studentId: studentAId, topic } });
+    await prisma.attempt.deleteMany({ where: { studentId: studentAId, topic } });
+    await prisma.misconceptionRecord.deleteMany({ where: { studentId: studentAId, topic } });
   });
+});
+
+// Milestone 3.5 specific tests - imports already at top
+describe("Milestone 3.5: Stable masteryEventId and correctionId", () => {
+  const suffix = Date.now() + "-m35";
+
+  it("generates stable correctionId from misconceptionRecordId and masteryEventId", () => {
+    const misconceptionRecordId = "miscon_123";
+    const masteryEventId = "event_abc";
+
+    const correctionId = generateCorrectionId(misconceptionRecordId, masteryEventId);
+
+    expect(correctionId).toBe(`corr_${misconceptionRecordId}_${masteryEventId}`);
+  });
+
+  it("generates different correctionIds for different masteryEventIds", () => {
+    const misconceptionRecordId = "miscon_123";
+
+    const id1 = generateCorrectionId(misconceptionRecordId, "event_1");
+    const id2 = generateCorrectionId(misconceptionRecordId, "event_2");
+
+    expect(id1).not.toBe(id2);
+    expect(id1).toBe("corr_miscon_123_event_1");
+    expect(id2).toBe("corr_miscon_123_event_2");
+  });
+});
+
+describe("Milestone 3.5: Retry timing and exhaustion", () => {
+  it("calculates correct retry delays for 4 total attempts", () => {
+    // After attempt 1 (initial), next retry delay is 30s
+    expect(calculateNextRetryDelay(0)).toBe(30_000);
+    // After attempt 2 (first failure), next retry at 2min
+    expect(calculateNextRetryDelay(1)).toBe(120_000);
+    // After attempt 3 (second failure), next retry at 10min
+    expect(calculateNextRetryDelay(2)).toBe(600_000);
+    // After attempt 4 (third failure), exhausted - no more retries
+    expect(calculateNextRetryDelay(3)).toBeNull();
+  });
+
+  it("detects exhausted jobs after 4 attempts", () => {
+    // attemptCount 0-3: not exhausted (we can still retry)
+    expect(isJobExhausted(0)).toBe(false);
+    expect(isJobExhausted(1)).toBe(false);
+    expect(isJobExhausted(2)).toBe(false);
+    expect(isJobExhausted(3)).toBe(false);
+    // attemptCount 4+: exhausted (4 attempts done)
+    expect(isJobExhausted(4)).toBe(true);
+    expect(isJobExhausted(5)).toBe(true);
+  });
+});

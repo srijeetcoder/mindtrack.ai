@@ -1,47 +1,82 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Brain, Loader2, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
+import { Brain, Languages, Loader2, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
 import { api, type MemoryInspectResponse } from "../lib/api";
+import { asLanguage, formatDate, formatDateTime } from "../lib/format";
+import { SectionNav } from "./SectionNav";
+import { useToast } from "./Toast";
 
 interface MemoryPanelProps {
   onForgotten: () => void;
 }
 
 export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
-  const { t } = useTranslation();
-  const [query, setQuery] = useState("What do you remember about my mistakes?");
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const lang = asLanguage(i18n.language);
+  const isBn = lang === "bn";
+  const [query, setQuery] = useState("");
   const [data, setData] = useState<MemoryInspectResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmForgetMe, setConfirmForgetMe] = useState(false);
   const [erasingAll, setErasingAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showOriginal, setShowOriginal] = useState<Record<string, boolean>>({});
 
   async function loadMemories(searchQuery = query) {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.inspectMemory(searchQuery);
+      const res = await api.inspectMemory(searchQuery, isBn ? "bn" : "en");
       setData(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load Geniffy memories");
+    } catch {
+      setError(t("memory.loadError"));
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    void loadMemories("What do you remember about my mistakes?");
-  }, []);
+    const defaultQuery = t("memory.defaultQuery");
+    setQuery(defaultQuery);
+    setShowOriginal({});
+    setData(null);
+    setError(null);
+    void loadMemories(defaultQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i18n.language]);
+
+  useEffect(() => {
+    const anyDialog = confirmDeleteId !== null || confirmForgetMe;
+    if (!anyDialog) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (erasingAll || deletingId !== null) return;
+      setConfirmDeleteId(null);
+      setConfirmForgetMe(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [confirmDeleteId, confirmForgetMe, deletingId, erasingAll]);
 
   async function handleDeleteOne(id: number) {
     setDeletingId(id);
     setError(null);
     try {
       await api.deleteMemory(id);
+      setConfirmDeleteId(null);
+      toast.notify(t("memory.deleteSuccess"), "success");
       await loadMemories(query);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete memory");
+    } catch {
+      setError(t("memory.deleteError"));
+      toast.notify(t("memory.deleteError"), "error");
     } finally {
       setDeletingId(null);
     }
@@ -53,23 +88,88 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
     try {
       await api.forgetMe();
       onForgotten();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Forget me erasure failed");
+    } catch {
+      setError(t("memory.eraseError"));
+      toast.notify(t("memory.eraseError"), "error");
       setErasingAll(false);
       setConfirmForgetMe(false);
     }
   }
 
+  const failedKeys = new Set(isBn ? data?.translation?.failedKeys ?? [] : []);
+  const status = data?.translation?.status;
+  const translationUnavailable = isBn && Boolean(data) && (status === "unavailable" || status === "partial");
+
+  function toggleOriginal(key: string) {
+    setShowOriginal((current) => ({ ...current, [key]: !current[key] }));
+  }
+
+  function renderDynamic(key: string, translated: string, original: string) {
+    const failed = failedKeys.has(key);
+    const showOrig = Boolean(showOriginal[key]);
+    if (failed) {
+      return (
+        <div className="space-y-1.5">
+          <p className="inline-flex flex-wrap items-center gap-2 text-xs font-semibold text-[#7A5A1C]">
+            <span className="rounded-md bg-[#FFF8E6] px-2 py-0.5">{t("common.translationUnavailable")}</span>
+            <button type="button" onClick={() => toggleOriginal(key)} className="btn-quiet min-h-8 px-2 py-1 text-[11px]">
+              {showOrig ? t("common.hideOriginal") : t("common.viewOriginal")}
+            </button>
+          </p>
+          {showOrig && (
+            <div lang="en" className="rounded-xl border border-[#E6E5DE] bg-white p-3 text-xs text-[#4E5B55]">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#747C76]">{t("memory.originalTextLabel")}</p>
+              <p className="whitespace-pre-wrap">{original}</p>
+            </div>
+          )}
+        </div>
+      );
+    }
+    return (
+      <>
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#252B29]">{translated}</p>
+        {isBn && original !== translated && (
+          <div className="mt-2">
+            <button type="button" onClick={() => toggleOriginal(key)} className="btn-quiet min-h-8 px-2 py-1 text-[11px]">
+              {showOrig ? t("memory.hideOriginalText") : t("memory.originalText")}
+            </button>
+            {showOrig && (
+              <div lang="en" className="mt-1.5 rounded-xl border border-[#E6E5DE] bg-white p-3 text-xs text-[#4E5B55]">
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#747C76]">{t("memory.originalTextLabel")}</p>
+                <p className="whitespace-pre-wrap">{original}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </>
+    );
+  }
+
+  const checkpoints = data
+    ? [
+        { id: "memory-status", label: t("memory.checkpoints.status") },
+        { id: "memory-timeline", label: t("memory.checkpoints.timeline") },
+        { id: "memory-records", label: t("memory.checkpoints.records") },
+        { id: "memory-context", label: t("memory.checkpoints.context") },
+        { id: "memory-privacy", label: t("memory.checkpoints.privacy") },
+      ]
+    : [];
+
+  const pendingDeleteMemory = confirmDeleteId !== null
+    ? data?.memories.find((memory) => memory.id === confirmDeleteId)
+    : undefined;
+
   return (
-    <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+    <div className="mx-auto max-w-[1100px] space-y-6">
+      {/* Header and query */}
+      <section className="rounded-[24px] border border-[#E6E5DE] bg-white p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)] sm:p-6">
         <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-600">
-            <Brain className="h-5 w-5" />
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#EEF5F1] text-[#315B4C]">
+            <Brain className="h-5 w-5" strokeWidth={1.8} />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-slate-900">{t("memory.title")}</h2>
-            <p className="text-xs text-slate-500">{t("memory.subtitle")}</p>
+            <h2 className="text-lg font-semibold tracking-tight text-[#252B29]">{t("memory.title")}</h2>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#747C76]">{t("memory.subtitle")}</p>
           </div>
         </div>
 
@@ -78,126 +178,311 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
             e.preventDefault();
             void loadMemories(query);
           }}
-          className="flex flex-col sm:flex-row gap-2"
+          className="mt-5 flex flex-col gap-2 sm:flex-row"
         >
+          <label htmlFor="memory-query" className="sr-only">{t("memory.queryLabel")}</label>
           <input
+            id="memory-query"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("memory.queryPlaceholder")}
-            className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="input-field min-h-11 flex-1 px-3.5 py-2.5 text-sm"
           />
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 transition"
-          >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <RefreshCw className="h-4 w-4" />
-            )}
+          <button type="submit" disabled={loading} aria-busy={loading} className="btn-primary min-h-11 px-4 text-sm">
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             {t("memory.refreshBtn")}
           </button>
         </form>
 
         {error && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div role="alert" className="alert-error mt-4 px-4 py-3 text-sm">
             {error}
           </div>
         )}
+      </section>
 
-        {data && (
-          <div className="space-y-5 pt-2">
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-indigo-700 mb-2">
-                {t("memory.contextHeading")}
-              </h3>
-              <p className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
-                {data.context}
-              </p>
+      {checkpoints.length > 0 && <SectionNav items={checkpoints} ariaLabel={t("memory.checkpoints.label")} />}
+
+      {loading && isBn && (
+        <div className="flex items-center gap-2 rounded-2xl border border-[#D9E4DD] bg-[#EEF5F1] px-4 py-3 text-xs font-medium text-[#264B3E]">
+          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.9} />
+          {t("memory.translationLoading")}
+        </div>
+      )}
+
+      {translationUnavailable && !loading && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-[#EAD9AD] bg-[#FFF8E6] px-4 py-3 text-xs text-[#6B4A12]" role="status">
+          <Languages className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.9} />
+          <div>
+            <p className="font-semibold">{t("common.translationUnavailable")}</p>
+            <p className="mt-0.5 text-[#7A5A1C]">{t("common.translationUnavailableHint")}</p>
+          </div>
+        </div>
+      )}
+
+      {!data && loading && (
+        <div className="rounded-[24px] border border-[#E6E5DE] bg-white p-8 text-center shadow-sm">
+          <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#315B4C]" strokeWidth={1.8} />
+          <p className="mt-3 text-sm font-semibold text-[#252B29]">
+            {isBn ? t("memory.translationLoading") : t("memory.loading")}
+          </p>
+          <p className="mt-1 text-xs text-[#747C76]">
+            {isBn ? t("memory.translationLoadingHint") : t("memory.loadingHint")}
+          </p>
+        </div>
+      )}
+
+      {data && (
+        <>
+          {/* Current Learning Status */}
+          <section id="memory-status" className="scroll-section rounded-[24px] border border-[#E6E5DE] bg-white p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)] sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-[#252B29]">{t("memory.currentStatusHeading")}</h3>
+              <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#747C76]">
+                {data.currentLearningStatus.length}
+              </span>
             </div>
+            {data.currentLearningStatus.length === 0 ? (
+              <p className="mt-3 text-sm text-[#747C76]">{t("history.noMisconceptions")}</p>
+            ) : (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {data.currentLearningStatus.map((item) => (
+                  <div key={item.id} className="rounded-2xl border border-[#E6E5DE] bg-[#FFFDF6] p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-[#315B4C]">{item.topic}</span>
+                        <p className="break-all font-mono text-xs font-semibold text-[#252B29]">{item.misconceptionKey}</p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          item.status === "MASTERED"
+                            ? "bg-[#EEF5F1] text-[#264B3E]"
+                            : item.status === "REINFORCING"
+                              ? "bg-[#FFF4D8] text-[#7A5A1C]"
+                              : "bg-[#FBEEEE] text-[#A3392F]"
+                        }`}
+                      >
+                        {t(`status.${item.status}`)}
+                      </span>
+                    </div>
+                    <div className="mt-2 text-xs leading-relaxed text-[#4E5B55]">
+                      {renderDynamic(`misconception:${item.id}`, item.description, item.originalDescription)}
+                    </div>
+                    <p className="mt-2 text-[11px] text-[#747C76]">
+                      {t("history.streakLabel")}: {item.correctTargetedStreak}/2 · {formatDateTime(item.lastSeenAt, lang)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
 
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">
-                {t("memory.recordsHeading")} ({data.memories.length})
+          {/* Learning Timeline */}
+          <section id="memory-timeline" className="scroll-section rounded-[24px] border border-[#E6E5DE] bg-white p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)] sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-[#252B29]">{t("memory.timelineHeading")}</h3>
+              <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#747C76]">
+                {data.learningTimeline.length}
+              </span>
+            </div>
+            {data.learningTimeline.length === 0 ? (
+              <p className="mt-3 text-sm text-[#747C76]">{t("history.noAttempts")}</p>
+            ) : (
+              <div className="mt-4 space-y-2">
+                {data.learningTimeline.map((event) => (
+                  <div key={event.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#EFEEE8] bg-[#FFFDF6] p-3 text-[11px]">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#252B29]">
+                        {event.type === "RELAPSE"
+                          ? t("history.timelineRelapse")
+                          : event.type === "MASTERY_TRANSITION"
+                            ? t("history.timelineMastery")
+                            : event.type === "CORRECT_TARGETED"
+                              ? t("history.timelineCorrect")
+                              : t("history.timelineIncorrect")}
+                      </p>
+                      {event.attemptId && (
+                        <p className="mt-0.5 break-all font-mono text-[10px] text-[#747C76]">
+                          {t("history.attemptId")}: {event.attemptId}
+                        </p>
+                      )}
+                      {event.masteryEventId && (
+                        <p className="break-all font-mono text-[10px] text-[#747C76]">
+                          {t("history.masteryEventId")}: {event.masteryEventId}
+                        </p>
+                      )}
+                    </div>
+                    <time className="shrink-0 text-[#747C76]">{formatDateTime(event.occurredAt, lang)}</time>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Geniffy Historical Memories */}
+          <section id="memory-records" className="scroll-section rounded-[24px] border border-[#E6E5DE] bg-white p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)] sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-[#252B29]">
+                {t("memory.recordsHeading")}
               </h3>
+              <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#747C76]">
+                {data.memories.length}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#747C76]">{t("memory.providerRelationNote")}</p>
 
-              {data.memories.length === 0 ? (
-                <p className="text-sm text-slate-500">{t("memory.noRecords")}</p>
-              ) : (
-                <div className="space-y-2.5">
-                  {data.memories.map((m) => (
-                    <div
-                      key={m.id}
-                      className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 p-3.5"
-                    >
-                      <div className="space-y-1">
-                        <p className="text-sm text-slate-900">{m.text}</p>
-                        <div className="flex flex-wrap gap-2 text-[11px] text-slate-500">
-                          <span>ID: #{m.id}</span>
-                          <span>• {m.kind}</span>
-                          <span>• {m.status}</span>
-                          {m.said_at && (
-                            <span>• {new Date(m.said_at).toLocaleDateString()}</span>
-                          )}
+            {data.memories.length === 0 ? (
+              <p className="mt-4 text-sm text-[#747C76]">{t("memory.noRecords")}</p>
+            ) : (
+              <div className="mt-4 space-y-2.5">
+                {data.memories.map((memory) => {
+                  const memoryKey = `memory:${memory.id}`;
+                  const toggleKey = `memory-orig-${memory.id}`;
+                  const showOrig = Boolean(showOriginal[toggleKey]);
+                  const failed = failedKeys.has(memoryKey);
+                  const isDeleting = deletingId === memory.id;
+                  return (
+                    <div key={memory.id} className="flex flex-col gap-3 rounded-2xl border border-[#E6E5DE] bg-[#FFFDF6] p-4 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        {failed ? (
+                          renderDynamic(memoryKey, memory.text, memory.originalText)
+                        ) : (
+                          <>
+                            <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#252B29]">{memory.text}</p>
+                            {isBn && memory.originalText !== memory.text && (
+                              <>
+                                <button type="button" onClick={() => toggleOriginal(toggleKey)} className="btn-quiet min-h-8 px-2 py-1 text-[11px]">
+                                  {showOrig ? t("memory.hideOriginalText") : t("memory.originalText")}
+                                </button>
+                                {showOrig && (
+                                  <div lang="en" className="rounded-xl border border-[#E6E5DE] bg-white p-3 text-xs text-[#4E5B55]">
+                                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#747C76]">{t("memory.originalTextLabel")}</p>
+                                    <p className="whitespace-pre-wrap">{memory.originalText}</p>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </>
+                        )}
+                        <div className="flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-[#747C76]">
+                          <span>{t("memory.recordIdLabel")}: #{memory.id}</span>
+                          <span>• {memory.kind === "detail" ? t("memory.kindDetail") : memory.kind === "plan" ? t("memory.kindPlan") : memory.kind === "note" ? t("memory.kindNote") : memory.kind}</span>
+                          <span>• {memory.status === "current" ? t("memory.statusCurrent") : memory.status === "clash" ? t("memory.statusClash") : memory.status}</span>
+                          {memory.said_at && <span>• {formatDate(memory.said_at, lang)}</span>}
                         </div>
+                        <p className="break-all text-[10px] text-[#747C76]">
+                          {memory.provenance.linked
+                            ? `${t("memory.linkedAttempt")}: ${memory.provenance.attemptId ?? memory.provenance.masteryEventId}`
+                            : t("memory.unlinkedMemory")}
+                        </p>
+                        {memory.provenance.generatedQuestionId && (
+                          <p className="break-all font-mono text-[10px] text-[#747C76]">{t("history.generatedQuestionId")}: {memory.provenance.generatedQuestionId}</p>
+                        )}
+                        {memory.provenance.masteryEventId && (
+                          <p className="break-all font-mono text-[10px] text-[#747C76]">{t("memory.masteryEvent")}: {memory.provenance.masteryEventId}</p>
+                        )}
+                        {memory.provenance.correctionId && (
+                          <p className="break-all font-mono text-[10px] text-[#747C76]">{t("memory.correction")}: {memory.provenance.correctionId}</p>
+                        )}
                       </div>
 
                       <button
                         type="button"
-                        disabled={deletingId === m.id}
-                        onClick={() => handleDeleteOne(m.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 transition shrink-0"
+                        disabled={deletingId !== null}
+                        onClick={() => setConfirmDeleteId(memory.id)}
+                        className="btn-destructive inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        {isDeleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />}
                         {t("memory.deleteItem")}
                       </button>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
 
-      {/* Forget Me Danger Zone */}
-      <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-6 space-y-3">
-        <div className="flex items-center gap-2 text-rose-800">
-          <ShieldAlert className="h-5 w-5" />
+          {/* Geniffy Synthesized Context */}
+          <section id="memory-context" className="scroll-section rounded-[24px] border border-[#D9E4DD] bg-[#EEF5F1]/70 p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)] sm:p-6">
+            <h3 className="text-base font-semibold text-[#252B29]">{t("memory.contextHeading")}</h3>
+            <p className="mt-1 text-xs leading-relaxed text-[#747C76]">{t("memory.historicalContextNote")}</p>
+            <div className="mt-4 rounded-2xl border border-white/80 bg-white/85 p-4">
+              {renderDynamic("context", data.context, data.originalContext)}
+            </div>
+          </section>
+        </>
+      )}
+
+      {/* Privacy and Forget Me */}
+      <section id="memory-privacy" className="scroll-section rounded-[24px] border border-[#E7C4C4] bg-[#FBEEEE]/60 p-5 sm:p-6">
+        <div className="flex items-center gap-2 text-[#8F1C13]">
+          <ShieldAlert className="h-5 w-5" strokeWidth={1.8} />
           <h3 className="text-base font-semibold">{t("memory.dangerTitle")}</h3>
         </div>
-        <p className="text-xs text-rose-700 leading-relaxed">{t("memory.dangerDesc")}</p>
+        <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-[#A3392F]">{t("memory.dangerSubheading")}</p>
+        <p className="mt-2 text-xs leading-relaxed text-[#6B3A36]">{t("memory.dangerDesc")}</p>
         <button
           type="button"
           onClick={() => setConfirmForgetMe(true)}
-          className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition"
+          className="btn-destructive mt-4 min-h-11 rounded-xl px-4 py-2.5 text-xs font-semibold"
         >
           {t("memory.forgetMeBtn")}
         </button>
-      </div>
+      </section>
 
-      {/* Confirmation Modal */}
+      {/* Delete memory confirmation */}
+      {pendingDeleteMemory && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#252B29]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="memory-delete-title">
+          <div className="w-full max-w-md rounded-[24px] border border-[#E6E5DE] bg-[#FFFDF6] p-6 shadow-2xl">
+            <h3 id="memory-delete-title" className="text-lg font-semibold text-[#252B29]">{t("memory.deleteTitle")}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-[#747C76]">{t("memory.deleteCopy")}</p>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={deletingId !== null}
+                onClick={() => setConfirmDeleteId(null)}
+                className="btn-secondary min-h-11 px-4 text-sm"
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={deletingId !== null}
+                onClick={() => void handleDeleteOne(pendingDeleteMemory.id)}
+                className="btn-destructive inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"
+              >
+                {deletingId === pendingDeleteMemory.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                {t("memory.deleteConfirm")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Forget Me confirmation */}
       {confirmForgetMe && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">{t("memory.confirmTitle")}</h3>
-            <p className="text-sm text-slate-600">{t("memory.confirmDesc")}</p>
-            <div className="flex justify-end gap-3 pt-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#252B29]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="forget-me-title">
+          <div className="w-full max-w-md rounded-[24px] border border-[#E6E5DE] bg-[#FFFDF6] p-6 shadow-2xl">
+            <div className="flex items-center gap-2 text-[#8F1C13]">
+              <ShieldAlert className="h-5 w-5" strokeWidth={1.8} />
+              <h3 id="forget-me-title" className="text-lg font-semibold">{t("memory.confirmTitle")}</h3>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-[#747C76]">{t("memory.confirmDesc")}</p>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 disabled={erasingAll}
                 onClick={() => setConfirmForgetMe(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="btn-secondary min-h-11 px-4 text-sm"
               >
                 {t("memory.cancel")}
               </button>
               <button
                 type="button"
                 disabled={erasingAll}
-                onClick={handleForgetMe}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                onClick={() => void handleForgetMe()}
+                className="btn-destructive inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"
               >
                 {erasingAll && <Loader2 className="h-4 w-4 animate-spin" />}
                 {t("memory.confirmYes")}

@@ -3,7 +3,9 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { executeForgetMe } from "../services/erasure.js";
-import { forget, recall } from "../services/memory.js";
+import { forget, parseMemoryProvenance, recall } from "../services/memory.js";
+import { getStudentDashboard, retryAttemptMemory, TutorError } from "../services/tutor.js";
+import { translateTextsWithStatus } from "../services/translation.js";
 
 const router = Router();
 
@@ -14,6 +16,7 @@ const inspectQuerySchema = z.object({
 });
 
 const memoryIdParamSchema = z.coerce.number().int().positive();
+const attemptIdParamSchema = z.string().trim().min(1);
 
 router.get("/", async (req, res) => {
   const parsed = inspectQuerySchema.safeParse(req.query);
@@ -23,8 +26,43 @@ router.get("/", async (req, res) => {
   }
 
   try {
-    const result = await recall(req.user!.id, parsed.data.q, "inspect");
-    res.json(result);
+    const language = req.query.language === "bn" ? "bn" : "en";
+    const [result, dashboard] = await Promise.all([
+      recall(req.user!.id, parsed.data.q, "inspect"),
+      getStudentDashboard(req.user!.id, language),
+    ]);
+    const outcome = await translateTextsWithStatus([
+      { key: "context", recordKey: `memory-context:${req.user!.id}`, text: result.context },
+      ...result.memories.map((memory) => ({
+        key: `memory:${memory.id}`,
+        recordKey: `memory:${memory.id}`,
+        text: memory.text ?? "",
+      })),
+    ], language);
+    const failedKeys = [...new Set([...dashboard.translation.failedKeys, ...outcome.failedKeys])];
+    const translationStatus = language !== "bn"
+      ? "not_needed"
+      : failedKeys.length === 0
+        ? "complete"
+        : outcome.status === "unavailable" && dashboard.translation.status === "unavailable"
+          ? "unavailable"
+          : "partial";
+    res.json({
+      context: outcome.texts.get("context") ?? result.context,
+      originalContext: result.context,
+      memories: result.memories.map((memory) => ({
+        ...memory,
+        text: outcome.texts.get(`memory:${memory.id}`) ?? memory.text,
+        originalText: memory.text,
+        provenance: parseMemoryProvenance(memory.text ?? ""),
+      })),
+      currentLearningStatus: dashboard.misconceptions,
+      learningTimeline: dashboard.timeline,
+      translation: {
+        status: translationStatus,
+        failedKeys,
+      },
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to retrieve memories";
     res.status(502).json({ error: message });
@@ -54,6 +92,24 @@ router.delete("/:id", async (req, res) => {
     res.json({ deleted: true, memoryId: parsedId.data });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to delete memory";
+    res.status(502).json({ error: message });
+  }
+});
+
+router.post("/sync/:attemptId", async (req, res) => {
+  const parsedId = attemptIdParamSchema.safeParse(req.params.attemptId);
+  if (!parsedId.success) {
+    res.status(400).json({ error: "Attempt ID is required" });
+    return;
+  }
+  try {
+    res.json(await retryAttemptMemory(req.user!.id, parsedId.data));
+  } catch (err) {
+    if (err instanceof TutorError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    const message = err instanceof Error ? err.message : "Failed to synchronize attempt memory";
     res.status(502).json({ error: message });
   }
 });

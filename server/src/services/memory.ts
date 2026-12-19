@@ -32,6 +32,35 @@ export interface RecallInspectResult {
   memories: Memory[];
 }
 
+export interface MemoryProvenance {
+  attemptId: string | null;
+  generatedQuestionId: string | null;
+  misconceptionRecordId: string | null;
+  masteryEventId: string | null;
+  correctionId: string | null;
+  linked: boolean;
+}
+
+export function parseMemoryProvenance(text: string): MemoryProvenance {
+  const value = (label: string): string | null => {
+    const match = text.match(new RegExp(`${label}:\\s*([^|\\n]+)`));
+    return match?.[1]?.trim() || null;
+  };
+  const attemptId = value("AttemptId");
+  const generatedQuestionId = value("GeneratedQuestionId");
+  const misconceptionRecordId = value("MisconceptionRecordId");
+  const masteryEventId = value("MasteryEventId");
+  const correctionId = value("CorrectionId");
+  return {
+    attemptId,
+    generatedQuestionId,
+    misconceptionRecordId,
+    masteryEventId,
+    correctionId,
+    linked: Boolean(attemptId || masteryEventId),
+  };
+}
+
 export async function recall(
   studentId: string,
   topicOrQuestion: string,
@@ -66,6 +95,13 @@ export async function recall(
  * indicating it is historical context. The authoritative active misconceptions
  * are passed separately as a structured list to the AI.
  */
+const HISTORICAL_BRIEFING_HEADER = "[HISTORICAL CONTEXT - This briefing may contain mastered misconceptions. Do not treat as evidence of current active misconceptions. Use activeMisconceptions parameter for authoritative targets.]";
+
+export function stripBriefingPromptHeader(briefing: string): string {
+  if (!briefing.startsWith(HISTORICAL_BRIEFING_HEADER)) return briefing;
+  return briefing.slice(HISTORICAL_BRIEFING_HEADER.length).replace(/^\r?\n/, "");
+}
+
 export async function recallBriefingAsContext(
   studentId: string,
   topic: string
@@ -81,7 +117,7 @@ export async function recallBriefingAsContext(
   // it as evidence of currently active misconceptions.
   // The authoritative list of active misconceptions comes from SQLite
   // and is passed separately via activeMisconceptions parameter.
-  return `[HISTORICAL CONTEXT - This briefing may contain mastered misconceptions. Do not treat as evidence of current active misconceptions. Use activeMisconceptions parameter for authoritative targets.]\n${rawBriefing}`;
+  return `${HISTORICAL_BRIEFING_HEADER}\n${rawBriefing}`;
 }
 
 export interface RememberPayload {

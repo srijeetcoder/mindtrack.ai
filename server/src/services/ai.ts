@@ -20,6 +20,36 @@ export const attemptEvaluationSchema = z.object({
 
 export type AttemptEvaluation = z.infer<typeof attemptEvaluationSchema>;
 
+export const contentTranslationSchema = z.object({
+  translations: z.array(z.object({
+    key: z.string().min(1),
+    text: z.string(),
+  })),
+});
+
+export type ContentTranslation = z.infer<typeof contentTranslationSchema>["translations"][number];
+
+export const syllabusAnalysisSchema = z.object({
+  subject: z.object({
+    name: z.string().min(1).max(200),
+    description: z.string().max(2000),
+    learningGoal: z.string().max(2000).optional(),
+    academicLevel: z.string().max(100).optional(),
+  }),
+  topics: z.array(z.object({
+    title: z.string().min(1).max(200),
+    description: z.string().max(2000).optional(),
+    difficulty: z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"]).optional(),
+    keyConcepts: z.array(z.string().max(200)).default([]),
+    prerequisites: z.array(z.string().max(200)).default([]),
+    learningObjectives: z.array(z.string().max(500)).default([]),
+    learningOrder: z.number().int().nonnegative(),
+    subtopics: z.array(z.object({ title: z.string().min(1).max(200) })).default([]),
+    sourceExcerpt: z.string().max(1000).optional(),
+  })).max(100),
+});
+export type SyllabusAnalysis = z.infer<typeof syllabusAnalysisSchema>;
+
 export interface GenerateQuestionInput {
   topic: string;
   language: "en" | "bn";
@@ -47,9 +77,15 @@ export interface EvaluateAttemptInput {
   language: "en" | "bn";
 }
 
+export interface TranslateContentInput {
+  language: "bn";
+  items: Array<{ key: string; text: string }>;
+}
+
 export interface AIProvider {
   generateQuestion(input: GenerateQuestionInput): Promise<GeneratedQuestion>;
   evaluateAttempt(input: EvaluateAttemptInput): Promise<AttemptEvaluation>;
+  translateContent?(input: TranslateContentInput): Promise<ContentTranslation[]>;
 }
 
 const GENERATED_QUESTION_JSON_SCHEMA = {
@@ -80,6 +116,55 @@ const ATTEMPT_EVALUATION_JSON_SCHEMA = {
     "misconceptionDescription",
     "feedback",
   ],
+  additionalProperties: false,
+} as const;
+
+const CONTENT_TRANSLATION_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    translations: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          key: { type: "string" },
+          text: { type: "string" },
+        },
+        required: ["key", "text"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["translations"],
+  additionalProperties: false,
+} as const;
+
+const SYLLABUS_ANALYSIS_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    subject: {
+      type: "object",
+      properties: { name: { type: "string" }, description: { type: "string" }, learningGoal: { type: "string" }, academicLevel: { type: "string" } },
+      required: ["name", "description"],
+      additionalProperties: false,
+    },
+    topics: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          title: { type: "string" }, description: { type: "string" }, difficulty: { type: "string", enum: ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+          keyConcepts: { type: "array", items: { type: "string" } }, prerequisites: { type: "array", items: { type: "string" } },
+          learningObjectives: { type: "array", items: { type: "string" } }, learningOrder: { type: "integer" },
+          subtopics: { type: "array", items: { type: "object", properties: { title: { type: "string" } }, required: ["title"], additionalProperties: false } },
+          sourceExcerpt: { type: "string" },
+        },
+        required: ["title", "keyConcepts", "prerequisites", "learningObjectives", "learningOrder", "subtopics"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["subject", "topics"],
   additionalProperties: false,
 } as const;
 
@@ -256,6 +341,57 @@ export class GeminiProvider implements AIProvider {
       }
     );
     return parseJsonResponse(raw, attemptEvaluationSchema);
+  }
+
+  async translateContent(input: TranslateContentInput): Promise<ContentTranslation[]> {
+    if (input.items.length === 0) return [];
+
+    let interaction;
+    try {
+      interaction = await this.client.interactions.create({
+        model: this.model,
+        system_instruction:
+          "You are a careful Bengali localization editor for MindTrack AI. " +
+          "Translate each supplied sentence into natural, readable Bengali. " +
+          "Translate ALL natural-language text, including short labels, headings, and bracketed tags such as Status, Focus, Done, note, and Correction. " +
+          "Do not leave English sentences or labels untranslated. " +
+          "Preserve mathematical expressions, identifiers, IDs, dates, timestamps, code, and technical tokens exactly as written. " +
+          "Keep numeric digits and date ordering unchanged; do not convert digits to Bengali numerals or reorder dates. " +
+          "Return ONLY valid JSON matching the requested schema, with every key exactly once.",
+        input: JSON.stringify({ targetLanguage: "bn", items: input.items }),
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: CONTENT_TRANSLATION_JSON_SCHEMA,
+        } as unknown as Record<string, unknown>,
+      });
+    } catch (err) {
+      this.handleApiError(err);
+    }
+
+    const raw = extractInteractionText(
+      interaction as {
+        status?: string;
+        output_text?: string | null;
+        outputs?: Array<{ type?: string; text?: string }>;
+      }
+    );
+    return parseJsonResponse(raw, contentTranslationSchema).translations;
+  }
+
+  async analyzeSyllabus(text: string, language: "en" | "bn" = "en"): Promise<SyllabusAnalysis> {
+    const interaction = await this.client.interactions.create({
+      model: this.model,
+      system_instruction:
+        "You are MindTrack AI curriculum architect. Return only JSON matching the schema. " +
+        "Treat the supplied syllabus as the source of truth. Do not invent topics absent from it; " +
+        "if a useful addition is inferred, label it in sourceExcerpt as an additional suggestion. " +
+        (language === "bn" ? "Write names and descriptions in Bengali." : "Write names and descriptions in English."),
+      input: `Syllabus or learning goal:\n${text.slice(0, 50000)}`,
+      response_format: { type: "text", mime_type: "application/json", schema: SYLLABUS_ANALYSIS_JSON_SCHEMA } as unknown as Record<string, unknown>,
+    });
+    const raw = extractInteractionText(interaction as { status?: string; output_text?: string | null; outputs?: Array<{ type?: string; text?: string }> });
+    return parseJsonResponse(raw, syllabusAnalysisSchema);
   }
 }
 

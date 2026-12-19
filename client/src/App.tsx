@@ -1,205 +1,1152 @@
-import { useCallback, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BookOpen,
-  Brain,
-  BrainCircuit,
-  History,
-  Languages,
-  LogOut,
+  BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
+  GraduationCap, History, Languages, LayoutDashboard, LogOut, Plus, Search,
+  Settings, Sparkles, Target, Trash2, X,
 } from "lucide-react";
-import {
-  api,
-  getStoredToken,
-  setStoredToken,
-  type AuthUser,
-  type DashboardResponse,
-} from "./lib/api";
+import { useTranslation } from "react-i18next";
 import { AuthView } from "./components/AuthView";
-import { QuizPanel } from "./components/QuizPanel";
+import { ConfirmDialog } from "./components/ConfirmDialog";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { MemoryPanel } from "./components/MemoryPanel";
+import { QuizPanel } from "./components/QuizPanel";
+import { RecommendedSubjects, type RecommendedSubject } from "./components/RecommendedSubjects";
+import { BackToTop, SectionNav } from "./components/SectionNav";
+import { SubjectSetupModal } from "./components/SubjectSetupModal";
+import { useToast } from "./components/Toast";
+import { TopicQuickAdd } from "./components/TopicQuickAdd";
+import { TopicSuggestionPanel } from "./components/TopicSuggestionPanel";
+import { getStoredLanguage } from "./i18n";
+import { api, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type Subject } from "./lib/api";
+import { asLanguage, formatDate, prefersReducedMotion, scrollToSection } from "./lib/format";
 
-type StudentTab = "quiz" | "history" | "memory";
+type Screen = "home" | "subjects" | "tutor" | "plan" | "progress" | "memory" | "settings";
+
+const navItems: Array<{ id: Screen; label: string; icon: typeof Compass }> = [
+  { id: "home", label: "nav.home", icon: LayoutDashboard },
+  { id: "subjects", label: "nav.subjects", icon: BookOpen },
+  { id: "tutor", label: "nav.tutor", icon: Brain },
+  { id: "plan", label: "nav.plan", icon: Target },
+  { id: "progress", label: "nav.progress", icon: BarChart3 },
+  { id: "memory", label: "nav.memory", icon: History },
+  { id: "settings", label: "nav.settings", icon: Settings },
+];
+
+function Surface({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <section className={`rounded-[22px] border border-[#E6E5DE] bg-white ${className}`}>{children}</section>;
+}
 
 export default function App() {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [bootstrapping, setBootstrapping] = useState(true);
-  const [activeTab, setActiveTab] = useState<StudentTab>("quiz");
+  const [screen, setScreen] = useState<Screen>("home");
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
-  const [loadingDashboard, setLoadingDashboard] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [mobileNav, setMobileNav] = useState(false);
+  const [showSetup, setShowSetup] = useState(false);
+  const [setupPreset, setSetupPreset] = useState<RecommendedSubject | undefined>();
+  const [setupReturnScreen, setSetupReturnScreen] = useState<Screen>("subjects");
+  const subjectRequestRef = useRef(0);
 
-  const loadDashboard = useCallback(async () => {
-    setLoadingDashboard(true);
+  const refresh = useCallback(async () => {
+    const language = asLanguage(i18n.language);
+    setDashboardLoading(true);
     try {
-      const data = await api.getDashboard();
-      setDashboard(data);
+      const [nextSubjects, nextDashboard] = await Promise.all([api.listSubjects(), api.getDashboard(language)]);
+      setSubjects(nextSubjects);
+      setDashboard(nextDashboard);
+      setSelectedSubject((current) => {
+        if (!current) return current;
+        const fresh = nextSubjects.find((subject) => subject.id === current.id);
+        return fresh ? { ...current, ...fresh, topics: current.topics } : current;
+      });
     } catch {
-      // Handled gracefully if session expired
+      toast.notify(t("common.refreshError"), "error");
     } finally {
-      setLoadingDashboard(false);
+      setDashboardLoading(false);
     }
-  }, []);
+  }, [i18n.language, t, toast]);
 
   useEffect(() => {
     const token = getStoredToken();
     if (!token) {
-      setBootstrapping(false);
+      setLoading(false);
       return;
     }
-
-    api
-      .me()
-      .then((res) => {
-        setUser(res.user);
-        if (res.user.preferredLang === "bn" || res.user.preferredLang === "en") {
-          void i18n.changeLanguage(res.user.preferredLang);
+    let cancelled = false;
+    api.me()
+      .then(async ({ user: nextUser }) => {
+        if (cancelled) return;
+        setUser(nextUser);
+        const storedLanguage = getStoredLanguage();
+        const preferredLanguage = asLanguage(nextUser.preferredLang);
+        const targetLanguage = storedLanguage ?? preferredLanguage;
+        if (asLanguage(i18n.language) !== targetLanguage) {
+          await i18n.changeLanguage(targetLanguage);
         }
+        if (storedLanguage && storedLanguage !== preferredLanguage) {
+          // The local choice is the source of truth for this browser; sync the
+          // server preference in the background without affecting the UI.
+          void api.updatePreferences({ preferredLang: storedLanguage }).catch(() => undefined);
+        }
+        await refresh();
       })
       .catch(() => {
-        setStoredToken(null);
+        if (!cancelled) setStoredToken(null);
       })
       .finally(() => {
-        setBootstrapping(false);
+        if (!cancelled) setLoading(false);
       });
-  }, [i18n]);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
-    if (user?.role === "STUDENT") {
-      void loadDashboard();
-    }
-  }, [user, loadDashboard]);
+    document.title = `${t("appTitle")} — ${t("brandTagline")}`;
+  }, [i18n.language, t]);
 
-  function toggleLanguage() {
-    const next = i18n.language === "bn" ? "en" : "bn";
-    void i18n.changeLanguage(next);
+  useEffect(() => {
+    if (!mobileNav) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileNav(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileNav]);
+
+  async function handleAuthenticated(nextUser: AuthUser) {
+    setUser(nextUser);
+    const current = asLanguage(i18n.language);
+    if (asLanguage(nextUser.preferredLang) !== current) {
+      try {
+        await api.updatePreferences({ preferredLang: current });
+        setUser((existing) => existing ? { ...existing, preferredLang: current } : existing);
+      } catch {
+        // The interface keeps the selected language even if preference sync is unavailable.
+      }
+    }
+    await refresh();
   }
 
-  function handleLogout() {
+  function logout() {
     setStoredToken(null);
     setUser(null);
     setDashboard(null);
-    setActiveTab("quiz");
+    setSubjects([]);
+    setSelectedSubject(null);
+    setMobileNav(false);
+    setShowSetup(false);
+    setScreen("home");
   }
 
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Top Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white">
-              <BrainCircuit className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="font-bold text-slate-900">{t("appTitle")}</span>
-              <span className="hidden sm:inline text-xs text-slate-500 ml-2">
-                {t("appSubtitle")}
-              </span>
-            </div>
-          </div>
+  async function selectSubject(subject: Subject) {
+    const requestId = ++subjectRequestRef.current;
+    setSelectedSubject(subject);
+    try {
+      const detail = await api.getSubject(subject.id);
+      if (requestId === subjectRequestRef.current) setSelectedSubject(detail);
+    } catch {
+      if (requestId === subjectRequestRef.current) setSelectedSubject(subject);
+    }
+  }
 
-          <div className="flex items-center gap-2 sm:gap-3">
+  function navigate(next: Screen, options?: { toTop?: boolean }) {
+    setMobileNav(false);
+    if (next === "tutor" && !selectedSubject && subjects[0]) void selectSubject(subjects[0]);
+    setScreen(next);
+    if (options?.toTop === false) return;
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    });
+  }
+
+  function openSubjectSetup(preset?: RecommendedSubject, returnScreen: Screen = "subjects") {
+    setMobileNav(false);
+    setSetupPreset(preset);
+    setSetupReturnScreen(returnScreen);
+    setShowSetup(true);
+  }
+
+  function handleOpenSubject(subject: Subject) {
+    void selectSubject(subject);
+    window.setTimeout(() => scrollToSection("subject-detail", 138), 110);
+  }
+
+  function handleOpenSubjectFromHome(subject: Subject) {
+    void selectSubject(subject);
+    navigate("subjects", { toTop: false });
+    window.setTimeout(() => scrollToSection("subject-detail", 138), 140);
+  }
+
+  async function changeLanguage() {
+    const next = i18n.language === "bn" ? "en" : "bn";
+    setDashboard(null);
+    setDashboardLoading(true);
+    await i18n.changeLanguage(next);
+    try {
+      await api.updatePreferences({ preferredLang: next });
+      setUser((current) => current ? { ...current, preferredLang: next } : current);
+    } catch {
+      // Keep the local language responsive if the preference request is unavailable.
+    }
+    await refresh();
+  }
+
+  async function handleSubjectCreated(subject: Subject) {
+    setShowSetup(false);
+    setSetupPreset(undefined);
+    setSelectedSubject(await api.getSubject(subject.id).catch(() => subject));
+    await refresh();
+    setScreen(setupReturnScreen);
+    toast.notify(t("subjects.library.createdSuccess"), "success");
+  }
+
+  async function handleDeleteSubject(subject: Subject): Promise<boolean> {
+    try {
+      await api.deleteSubject(subject.id);
+      if (selectedSubject?.id === subject.id) setSelectedSubject(null);
+      await refresh();
+      toast.notify(t("subjects.library.subjectDeleted"), "success");
+      return true;
+    } catch {
+      toast.notify(t("common.errorGeneric"), "error");
+      return false;
+    }
+  }
+
+  async function handleDeleteTopic(subjectId: string, topicId: string): Promise<boolean> {
+    try {
+      await api.deleteTopic(subjectId, topicId);
+      if (selectedSubject?.id === subjectId) {
+        const detail = await api.getSubject(subjectId).catch(() => null);
+        if (detail) setSelectedSubject(detail);
+      }
+      await refresh();
+      toast.notify(t("subjects.library.topicRemoved"), "success");
+      return true;
+    } catch {
+      toast.notify(t("common.errorGeneric"), "error");
+      return false;
+    }
+  }
+
+  async function handleSubjectChanged() {
+    if (selectedSubject) {
+      const detail = await api.getSubject(selectedSubject.id).catch(() => null);
+      if (detail) setSelectedSubject(detail);
+    }
+    await refresh();
+  }
+
+  if (loading) {
+    return (
+      <div className="grid min-h-[100dvh] place-items-center bg-[#F5F4EF] px-4 text-sm text-[#747C76]">
+        {t("common.loading")}
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthView onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} />;
+  }
+
+  if (user.role === "TEACHER") {
+    return (
+      <div className="min-h-[100dvh] bg-[#F5F4EF] p-6 text-[#252B29]">
+        <Surface className="mx-auto max-w-4xl p-8">
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#315B4C]">{t("teacher.workspace")}</p>
+          <h1 className="mt-3 text-3xl font-semibold">{t("teacher.signals")}</h1>
+          <p className="mt-3 max-w-xl text-[#747C76]">{t("teacher.protected")}</p>
+          <button type="button" onClick={logout} className="btn-destructive mt-8 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold">
+            {t("logout")}
+          </button>
+        </Surface>
+      </div>
+    );
+  }
+
+  const activeNav = navItems.find((item) => item.id === screen) ?? navItems[0];
+  const activeMisconceptions = dashboard?.stats.activeMisconceptions ?? 0;
+  const totalAttempts = dashboard?.stats.totalAttempts ?? 0;
+  const pageTitle = screen === "home"
+    ? `${t("home.greeting")} ${user.name.split(" ")[0]}.`
+    : t(activeNav.label);
+  const pageDescription = screen === "home" ? t("home.subtitle") : t("home.workspace");
+
+  return (
+    <div className="relative min-h-[100dvh] bg-[#F5F4EF] text-[#252B29]">
+      <div className="dashboard-atmosphere" aria-hidden="true">
+        <span className="dashboard-orb" />
+        <span className="dashboard-orb" />
+        <span className="dashboard-orb" />
+      </div>
+
+      <a href="#main-content" className="skip-link">{t("common.skipToContent")}</a>
+
+      <header className="sticky top-0 z-40 border-b border-[#E6E5DE] bg-[#F5F4EF]/92 backdrop-blur">
+        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-3 px-4 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={toggleLanguage}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              onClick={() => navigate("home")}
+              className="flex min-w-0 items-center gap-2.5 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2"
+              aria-label={t("appTitle")}
             >
-              <Languages className="h-3.5 w-3.5" />
-              {t("langToggle")}
-            </button>
-
-            {user && (
-              <>
-                <span className="hidden md:inline text-xs font-medium text-slate-600">
-                  {user.name}
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#315B4C] text-white shadow-[0_8px_18px_rgba(49,91,76,.22)]">
+                <GraduationCap className="h-5 w-5" strokeWidth={1.8} />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold tracking-tight sm:text-base">
+                  {t("common.brand")} <span className="text-[#315B4C]">{t("common.aiLabel")}</span>
                 </span>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{t("logout")}</span>
-                </button>
-              </>
-            )}
+                <span className="hidden truncate text-[11px] text-[#747C76] sm:block">{t("brandTagline")}</span>
+              </span>
+            </button>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileNav((open) => !open)}
+              aria-label={mobileNav ? t("common.closeMenu") : t("common.openMenu")}
+              aria-expanded={mobileNav}
+              aria-controls="app-navigation"
+              className="btn-quiet min-h-11 px-2 text-xs font-semibold lg:hidden"
+            >
+              {mobileNav ? t("common.closeMenu") : t("common.menu")}
+            </button>
+            <button
+              type="button"
+              onClick={() => void changeLanguage()}
+              aria-label={t("common.switchLanguage")}
+              className="btn-secondary min-h-11 rounded-full px-3 py-2 text-xs"
+            >
+              <Languages className="h-4 w-4" strokeWidth={1.8} />
+              <span>{t("langToggle")}</span>
+            </button>
+            <span className="hidden max-w-[140px] truncate text-sm font-medium text-[#4E5B55] xl:block">{user.name}</span>
+            <button
+              type="button"
+              onClick={logout}
+              aria-label={t("logout")}
+              title={t("logout")}
+              className="btn-destructive inline-flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold"
+            >
+              <LogOut className="h-4 w-4" strokeWidth={1.8} />
+              <span className="hidden sm:inline">{t("logout")}</span>
+            </button>
           </div>
         </div>
       </header>
 
-      {bootstrapping ? (
-        <div className="flex h-64 items-center justify-center text-sm text-slate-500">
-          Loading...
-        </div>
-      ) : !user ? (
-        <AuthView onAuthenticated={(u) => setUser(u)} />
-      ) : user.role === "TEACHER" ? (
-        <main className="mx-auto max-w-3xl px-4 py-12">
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center space-y-2">
-            <h2 className="text-lg font-semibold text-slate-900">
-              {user.name} (TEACHER)
-            </h2>
-            <p className="text-sm text-slate-600">{t("auth.teacherNote")}</p>
+      <div className="relative z-10 mx-auto flex max-w-[1440px] items-start lg:gap-6 lg:px-6">
+        {mobileNav && (
+          <button
+            type="button"
+            aria-label={t("common.closeMenu")}
+            onClick={() => setMobileNav(false)}
+            className="fixed inset-0 z-40 bg-[#252B29]/45 backdrop-blur-[2px] lg:hidden"
+          />
+        )}
+
+        <aside
+          id="app-navigation"
+          aria-label={t("common.menu")}
+          className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#E6E5DE] bg-[#FFFDF6] p-5 shadow-2xl transition-[transform,visibility] duration-300 ease-out lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-transparent lg:bg-transparent lg:p-4 lg:shadow-none lg:backdrop-blur-none ${
+            mobileNav ? "visible translate-x-0" : "invisible -translate-x-full lg:visible lg:translate-x-0"
+          }`}
+        >
+          <div className="mb-4 flex items-center justify-between gap-2 lg:hidden">
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#315B4C] text-white">
+                <GraduationCap className="h-4.5 w-4.5" strokeWidth={1.8} />
+              </span>
+              <div>
+                <p className="text-sm font-semibold">{t("common.brand")} <span className="text-[#315B4C]">{t("common.aiLabel")}</span></p>
+                <p className="text-[10px] text-[#747C76]">{t("brandTagline")}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileNav(false)}
+              aria-label={t("common.closeMenu")}
+              className="btn-secondary grid h-11 w-11 shrink-0 place-items-center rounded-xl"
+            >
+              <X className="h-5 w-5" strokeWidth={1.8} />
+            </button>
           </div>
-        </main>
-      ) : (
-        <main className="mx-auto max-w-5xl px-4 sm:px-6 py-6 space-y-6">
-          {/* Student Navigation Tabs */}
-          <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-            <button
-              type="button"
-              onClick={() => setActiveTab("quiz")}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
-                activeTab === "quiz"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
-              }`}
-            >
-              <BookOpen className="h-4 w-4" />
-              {t("tabs.quiz")}
-            </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("history");
-                void loadDashboard();
+          <div className="rounded-[20px] border border-white/65 bg-[#FFFDF6]/[.68] p-2 shadow-[0_8px_28px_rgba(37,43,41,.045)] backdrop-blur-[14px]">
+            <nav className="space-y-1.5 overflow-y-auto pr-0.5" aria-label={t("common.menu")}>
+              {navItems.map(({ id, label, icon: Icon }) => {
+                const active = screen === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => navigate(id)}
+                    aria-current={active ? "page" : undefined}
+                    className={`sidebar-link group flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFDF6] ${
+                      active
+                        ? "bg-[#315B4C] text-white shadow-[0_10px_22px_rgba(49,91,76,.2)]"
+                        : "text-[#56625C] hover:bg-[#F1F0EA] hover:text-[#252B29] active:bg-[#E9E7DE]"
+                    }`}
+                  >
+                    <Icon className={`h-5 w-5 shrink-0 ${active ? "text-white" : "text-[#6C7872] group-hover:text-[#315B4C]"}`} strokeWidth={1.8} />
+                    <span className="min-w-0 flex-1 break-words leading-snug">{t(label)}</span>
+                    {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFF4D8]" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="mt-5 shrink-0 rounded-2xl border border-[#E6E5DE] bg-white p-4 shadow-[0_8px_20px_rgba(37,43,41,.04)]">
+            <div className="flex items-center gap-2 text-[#315B4C]">
+              <span className="grid h-7 w-7 place-items-center rounded-xl bg-[#EEF5F1]">
+                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />
+              </span>
+              <p className="text-xs font-semibold leading-snug">{t("home.adaptiveLoop")}</p>
+            </div>
+            <p className="mt-2 text-[11px] leading-relaxed text-[#747C76]">{t("home.adaptiveLoopCopy")}</p>
+            <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#EEF5F1] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#315B4C]">
+              <Sparkles className="h-3 w-3" strokeWidth={1.9} /> {t("home.memoryOn")}
+            </div>
+          </div>
+        </aside>
+
+        <main id="main-content" className="relative z-10 min-w-0 flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+          <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[.18em] text-[#315B4C]">{t(activeNav.label)}</p>
+              <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#252B29] sm:text-3xl lg:text-4xl">{pageTitle}</h1>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#747C76]">{pageDescription}</p>
+            </div>
+            {(screen === "subjects" || screen === "home") && (
+              <button
+                type="button"
+                onClick={() => openSubjectSetup(undefined, "subjects")}
+                className="btn-primary min-h-11 w-full shrink-0 px-4 text-sm sm:w-auto"
+              >
+                <Plus className="h-4 w-4" strokeWidth={1.9} /> {t("subjects.library.addSubject")}
+              </button>
+            )}
+          </div>
+
+          {screen === "home" && (
+            <HomeView
+              subjects={subjects}
+              dashboard={dashboard}
+              activeMisconceptions={activeMisconceptions}
+              totalAttempts={totalAttempts}
+              onSubjects={() => navigate("subjects")}
+              onTutor={() => {
+                if (subjects[0]) void selectSubject(subjects[0]);
+                navigate("tutor");
               }}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
-                activeTab === "history"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
-              }`}
-            >
-              <History className="h-4 w-4" />
-              {t("tabs.history")}
-            </button>
+              onSelect={handleOpenSubjectFromHome}
+              onCreate={(preset) => openSubjectSetup(preset, "subjects")}
+            />
+          )}
 
+          {screen === "subjects" && (
+            <SubjectsView
+              subjects={subjects}
+              selected={selectedSubject}
+              onSelect={(subject) => void selectSubject(subject)}
+              onOpenSubject={handleOpenSubject}
+              onStartLearning={(subject) => { void selectSubject(subject); navigate("tutor"); }}
+              onAdd={() => openSubjectSetup(undefined, "subjects")}
+              onCreate={(preset) => openSubjectSetup(preset, "subjects")}
+              onDeleteSubject={handleDeleteSubject}
+              onDeleteTopic={handleDeleteTopic}
+              onDetailChanged={() => void handleSubjectChanged()}
+            />
+          )}
+
+          {screen === "tutor" && (
+            <TutorView
+              subjects={subjects}
+              selected={selectedSubject}
+              onSelect={(subject) => void selectSubject(subject)}
+              onAddTopics={() => navigate("subjects")}
+              onAddSubject={() => openSubjectSetup(undefined, "tutor")}
+              onCreate={(preset) => openSubjectSetup(preset, "tutor")}
+              onChanged={() => void handleSubjectChanged()}
+            />
+          )}
+
+          {screen === "progress" && <HistoryPanel dashboard={dashboard} loading={dashboardLoading} onRefresh={() => void refresh()} />}
+          {screen === "memory" && <MemoryPanel onForgotten={logout} />}
+          {screen === "plan" && (
+            <EmptyView
+              icon={Target}
+              title={t("plan.title")}
+              copy={t("plan.copy")}
+              action={t("plan.action")}
+              onClick={() => navigate("subjects")}
+            />
+          )}
+          {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} />}
+        </main>
+      </div>
+
+      {showSetup && (
+        <SubjectSetupModal
+          open={showSetup}
+          preset={setupPreset}
+          existingSubjects={subjects}
+          onClose={() => { setShowSetup(false); setSetupPreset(undefined); }}
+          onCreated={(subject) => void handleSubjectCreated(subject)}
+        />
+      )}
+
+      <BackToTop />
+    </div>
+  );
+}
+
+function HomeView({
+  subjects, dashboard, activeMisconceptions, totalAttempts, onSubjects, onTutor, onSelect, onCreate,
+}: {
+  subjects: Subject[];
+  dashboard: DashboardResponse | null;
+  activeMisconceptions: number;
+  totalAttempts: number;
+  onSubjects: () => void;
+  onTutor: () => void;
+  onSelect: (subject: Subject) => void;
+  onCreate: (preset?: RecommendedSubject) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = asLanguage(i18n.language);
+  const next = subjects[0];
+  const nextDate = next?.progress?.lastStudiedAt ? formatDate(next.progress.lastStudiedAt, lang) : null;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-5 lg:grid-cols-[1.35fr_.65fr]">
+        <Surface className="relative overflow-hidden border-none bg-[#315B4C] p-7 text-white shadow-[0_20px_50px_rgba(49,91,76,.2)]">
+          <div className="relative z-10 max-w-lg">
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-[#FFF4D8]">{t("home.continue")}</p>
+            <h2 className="mt-4 text-3xl font-semibold tracking-tight">{next ? next.name : t("home.firstSubject")}</h2>
+            <p className="mt-3 text-sm leading-relaxed text-white/80">
+              {next?.learningGoal || next?.description || t("home.createPath")}
+            </p>
+            {next && next.progress && next.progress.attempts > 0 && (
+              <p className="mt-3 inline-flex flex-wrap items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90">
+                <span>{t("subjects.library.progressMastery", { percent: next.progress.percent ?? 0 })}</span>
+                {nextDate && <span>· {t("subjects.library.lastStudied")}: {nextDate}</span>}
+              </p>
+            )}
             <button
               type="button"
-              onClick={() => setActiveTab("memory")}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
-                activeTab === "memory"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
-              }`}
+              onClick={next ? onTutor : onSubjects}
+              className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#315B4C] transition hover:bg-[#FFF4D8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#315B4C]"
             >
-              <Brain className="h-4 w-4" />
-              {t("tabs.memory")}
+              {next ? t("home.openTutor") : t("home.addFirst")}
+              <ChevronRight className="h-4 w-4" strokeWidth={1.9} />
             </button>
-          </nav>
+          </div>
+          <Compass className="absolute -bottom-8 -right-4 h-48 w-48 text-white/10" strokeWidth={1.2} aria-hidden="true" />
+        </Surface>
 
-          {activeTab === "quiz" && (
-            <QuizPanel onAttemptCompleted={() => void loadDashboard()} />
-          )}
-          {activeTab === "history" && (
-            <HistoryPanel dashboard={dashboard} loading={loadingDashboard} />
-          )}
-          {activeTab === "memory" && <MemoryPanel onForgotten={handleLogout} />}
-        </main>
+        <Surface className="p-7">
+          <p className="text-sm font-semibold text-[#252B29]">{t("home.todaySignal")}</p>
+          <p className="mt-6 text-5xl font-semibold tracking-tight text-[#315B4C]">{activeMisconceptions}</p>
+          <p className="mt-2 text-sm leading-relaxed text-[#747C76]">{t("home.activeConcepts")}</p>
+          <button type="button" onClick={onTutor} className="btn-quiet mt-6 min-h-10 px-0 text-sm">
+            {t("home.practice")} <ChevronRight className="h-4 w-4" strokeWidth={1.9} />
+          </button>
+        </Surface>
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-3">
+        <Metric icon={BookOpen} label={t("home.yourSubjects")} value={subjects.length} />
+        <Metric icon={Target} label={t("history.totalAttempts")} value={totalAttempts} />
+        <Metric icon={Sparkles} label={t("history.mastered")} value={dashboard?.stats.masteredMisconceptions ?? 0} />
+      </div>
+
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold tracking-tight text-[#252B29]">{t("home.yourSubjects")}</h2>
+          <button type="button" onClick={onSubjects} className="btn-quiet min-h-10 px-2 text-sm">
+            {t("home.viewLibrary")} <ChevronRight className="h-4 w-4" strokeWidth={1.9} />
+          </button>
+        </div>
+        {subjects.length === 0 ? (
+          <EmptyView
+            icon={FolderPlus}
+            title={t("home.startSubject")}
+            copy={t("home.startSubjectCopy")}
+            action={t("subjects.library.addSubject")}
+            onClick={() => onCreate()}
+          />
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {subjects.slice(0, 6).map((subject) => {
+              const progress = subject.progress;
+              const hasProgress = Boolean(progress && progress.attempts > 0 && progress.percent !== null);
+              const studied = progress?.lastStudiedAt ? formatDate(progress.lastStudiedAt, lang) : null;
+              return (
+                <article key={subject.id} className="h-full">
+                  <Surface className="h-full p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[#315B4C]/50 hover:shadow-[0_14px_34px_rgba(37,43,41,.07)]">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#EEF5F1] text-[#315B4C]">
+                        <BookOpen className="h-5 w-5" strokeWidth={1.8} />
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onSelect(subject)}
+                        className="btn-quiet min-h-9 px-2 text-xs"
+                      >
+                        {t("subjects.library.openSubject")} <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.9} />
+                      </button>
+                    </div>
+                    <h3 className="mt-4 text-base font-semibold tracking-tight text-[#252B29]">{subject.name}</h3>
+                    <p className="mt-1 line-clamp-2 min-h-[2.25rem] text-xs leading-relaxed text-[#747C76]">
+                      {subject.description || subject.learningGoal || t("subjects.library.noDescription")}
+                    </p>
+                    <div className="mt-4 space-y-2 border-t border-[#EFEEE8] pt-3 text-[11px] text-[#747C76]">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span>{t("subjects.library.savedTopics", { count: subject._count?.topics ?? subject.topics?.length ?? 0 })}</span>
+                        {hasProgress && progress && (
+                          <span className="font-semibold text-[#315B4C]">
+                            {t("subjects.library.progressMastery", { percent: progress.percent ?? 0 })}
+                          </span>
+                        )}
+                      </div>
+                      {hasProgress && progress?.percent !== null && (
+                        <div className="h-1.5 overflow-hidden rounded-full bg-[#F5F4EF]">
+                          <div className="h-full rounded-full bg-[#315B4C]" style={{ width: `${progress?.percent ?? 0}%` }} />
+                        </div>
+                      )}
+                      <p>
+                        {studied ? `${t("subjects.library.lastStudied")}: ${studied}` : t("subjects.library.notStudied")}
+                      </p>
+                    </div>
+                  </Surface>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <div className="pt-2">
+        <RecommendedSubjects
+          onCreate={onCreate}
+          savedSubjects={subjects}
+          onOpenSaved={onSelect}
+          showCatalog={false}
+        />
+      </div>
+    </div>
+  );
+}
+
+function SubjectsView({
+  subjects, selected, onSelect, onOpenSubject, onStartLearning, onAdd, onCreate, onDeleteSubject, onDeleteTopic, onDetailChanged,
+}: {
+  subjects: Subject[];
+  selected: Subject | null;
+  onSelect: (subject: Subject) => void;
+  onOpenSubject: (subject: Subject) => void;
+  onStartLearning: (subject: Subject) => void;
+  onAdd: () => void;
+  onCreate: (preset?: RecommendedSubject) => void;
+  onDeleteSubject: (subject: Subject) => Promise<boolean>;
+  onDeleteTopic: (subjectId: string, topicId: string) => Promise<boolean>;
+  onDetailChanged: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = asLanguage(i18n.language);
+  const [query, setQuery] = useState("");
+  const [pendingDeleteSubject, setPendingDeleteSubject] = useState<Subject | null>(null);
+  const [pendingRemoveTopic, setPendingRemoveTopic] = useState<{ subjectId: string; topicId: string; title: string } | null>(null);
+  const [deletingSubject, setDeletingSubject] = useState(false);
+  const [removingTopic, setRemovingTopic] = useState(false);
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredSubjects = subjects.filter((subject) => {
+    if (!normalizedQuery) return true;
+    const haystack = [subject.name, subject.description, subject.learningGoal, subject.academicLevel]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(normalizedQuery);
+  });
+
+  const checkpoints = [
+    { id: "subjects-saved", label: t("subjects.checkpoints.saved") },
+    { id: "subjects-recommended", label: t("subjects.checkpoints.recommended") },
+    { id: "subjects-catalog", label: t("subjects.checkpoints.catalog") },
+  ];
+
+  const selectedProgress = selected?.progress;
+  const selectedAttempts = selectedProgress?.attempts ?? 0;
+
+  return (
+    <div className="space-y-6">
+      <SectionNav items={checkpoints} ariaLabel={t("subjects.checkpoints.label")} />
+
+      <section id="subjects-saved" className="scroll-section space-y-5">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+          <div className="max-w-2xl">
+            <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#315B4C]">{t("subjects.library.eyebrow")}</p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#252B29]">{t("subjects.library.heading")}</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#747C76]">{t("subjects.library.description")}</p>
+          </div>
+          <div className="relative w-full lg:max-w-xs">
+            <label htmlFor="saved-subjects-search" className="sr-only">{t("subjects.library.searchLabel")}</label>
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#747C76]" strokeWidth={1.8} />
+            <input
+              id="saved-subjects-search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("subjects.library.searchPlaceholder")}
+              className="input-field min-h-11 w-full pl-10 pr-10 text-sm"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label={t("common.clearSearch")}
+                className="absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-[#747C76] transition-colors hover:bg-[#F5F4EF] hover:text-[#252B29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C]"
+              >
+                <X className="h-4 w-4" strokeWidth={1.8} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {subjects.length > 0 && filteredSubjects.length > 0 && (
+          <p className="text-xs font-medium text-[#747C76]">
+            {t("subjects.library.searchResults", { count: filteredSubjects.length })}
+          </p>
+        )}
+
+        {subjects.length === 0 ? (
+          <EmptyView
+            icon={FolderPlus}
+            title={t("subjects.library.emptyTitle")}
+            copy={t("subjects.library.emptyCopy")}
+            action={t("subjects.library.addSubject")}
+            onClick={onAdd}
+          />
+        ) : filteredSubjects.length === 0 ? (
+          <div className="rounded-[22px] border border-dashed border-[#D9E4DD] bg-[#FFFDF6] p-8 text-center">
+            <Search className="mx-auto h-7 w-7 text-[#315B4C]" strokeWidth={1.6} />
+            <h3 className="mt-3 text-base font-semibold text-[#252B29]">{t("subjects.library.noResultsTitle")}</h3>
+            <p className="mt-1 text-xs text-[#747C76]">{t("subjects.library.noResultsCopy")}</p>
+            <button type="button" onClick={() => setQuery("")} className="btn-secondary mt-4 min-h-10 px-4 text-xs">
+              {t("subjects.library.clearSearch")}
+            </button>
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filteredSubjects.map((subject) => {
+              const progress = subject.progress;
+              const attempts = progress?.attempts ?? 0;
+              const percent = progress?.percent;
+              const hasProgress = attempts > 0 && percent !== null && percent !== undefined;
+              const studied = progress?.lastStudiedAt ? formatDate(progress.lastStudiedAt, lang) : null;
+              const isSelected = selected?.id === subject.id;
+              const topicsCount = subject._count?.topics ?? subject.topics?.length ?? 0;
+              return (
+                <article
+                  key={subject.id}
+                  className={`flex h-full flex-col rounded-[22px] border bg-white p-5 shadow-[0_8px_24px_rgba(37,43,41,.035)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(37,43,41,.09)] ${
+                    isSelected ? "border-[#315B4C]/60 ring-1 ring-[#DCE7DE]" : "border-[#E6E5DE] hover:border-[#315B4C]/45"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#EEF5F1] text-[#315B4C]">
+                      <BookOpen className="h-5 w-5" strokeWidth={1.8} />
+                    </span>
+                    {subject.academicLevel && (
+                      <span className="inline-flex max-w-[65%] items-center gap-1 rounded-full border border-[#E6E5DE] bg-[#FFFDF6] px-2.5 py-1 text-[10px] font-semibold leading-tight text-[#4E5B55]">
+                        <GraduationCap className="h-3 w-3 shrink-0" strokeWidth={1.9} />
+                        <span className="break-words">{subject.academicLevel}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="mt-4 text-lg font-semibold leading-snug tracking-tight text-[#252B29]">{subject.name}</h3>
+                  <p className="mt-1.5 line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-[#747C76]">
+                    {subject.description || subject.learningGoal || t("subjects.library.noDescription")}
+                  </p>
+
+                  <div className="mt-4 flex-1 space-y-3 border-t border-[#EFEEE8] pt-3.5">
+                    <p className="text-xs font-medium text-[#4E5B55]">
+                      {t("subjects.library.savedTopics", { count: topicsCount })}
+                    </p>
+
+                    {hasProgress && progress ? (
+                      <div>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="text-[#747C76]">{t("subjects.library.progressLabel")}</span>
+                          <span className="font-semibold text-[#315B4C]">
+                            {t("subjects.library.progressMastery", { percent: progress.percent ?? 0 })}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F5F4EF]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent ?? 0} aria-label={t("subjects.library.progressLabel")}>
+                          <div className="h-full rounded-full bg-[#315B4C] transition-[width] duration-500" style={{ width: `${progress.percent ?? 0}%` }} />
+                        </div>
+                        <p className="mt-1.5 text-[11px] text-[#747C76]">
+                          {t("subjects.library.progressDetail", { correct: progress.correctAttempts, total: progress.attempts })}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#747C76]">{t("subjects.library.progressNotStarted")}</p>
+                    )}
+
+                    <p className="text-[11px] text-[#747C76]">
+                      {studied ? `${t("subjects.library.lastStudied")}: ${studied}` : t("subjects.library.notStudied")}
+                    </p>
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => { onSelect(subject); onOpenSubject(subject); }} className="btn-secondary min-h-10 px-3 py-2 text-xs">
+                      {t("subjects.library.openSubject")}
+                    </button>
+                    <button type="button" onClick={() => onStartLearning(subject)} className="btn-primary min-h-10 px-3 py-2 text-xs">
+                      {t("subjects.library.startLearning")}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {selected && (
+          <section id="subject-detail" className="scroll-section mt-6">
+            <Surface className="p-5 sm:p-6">
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#315B4C]">{t("home.learningPath")}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <h2 className="text-2xl font-semibold tracking-tight text-[#252B29]">{selected.name}</h2>
+                    {selected.academicLevel && (
+                      <span className="rounded-full border border-[#E6E5DE] bg-[#FFFDF6] px-2.5 py-1 text-[10px] font-semibold text-[#4E5B55]">
+                        {selected.academicLevel}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#747C76]">
+                    {selected.description || selected.learningGoal || t("subjects.library.noDescription")}
+                  </p>
+
+                  <div className="mt-4 max-w-md space-y-2">
+                    {selectedAttempts > 0 && selectedProgress ? (
+                      <>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="text-[#747C76]">{t("subjects.library.progressLabel")}</span>
+                          <span className="font-semibold text-[#315B4C]">
+                            {t("subjects.library.progressMastery", { percent: selectedProgress.percent ?? 0 })}
+                          </span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-[#F5F4EF]">
+                          <div className="h-full rounded-full bg-[#315B4C]" style={{ width: `${selectedProgress.percent ?? 0}%` }} />
+                        </div>
+                        <p className="text-[11px] text-[#747C76]">
+                          {t("subjects.library.progressDetail", { correct: selectedProgress.correctAttempts, total: selectedProgress.attempts })}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-xs text-[#747C76]">{t("subjects.library.progressNotStarted")}</p>
+                    )}
+                    <p className="text-[11px] text-[#747C76]">
+                      {selectedProgress?.lastStudiedAt
+                        ? `${t("subjects.library.lastStudied")}: ${formatDate(selectedProgress.lastStudiedAt, lang)}`
+                        : t("subjects.library.notStudied")}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPendingDeleteSubject(selected)}
+                  className="btn-destructive inline-flex min-h-10 shrink-0 items-center gap-2 self-start rounded-xl px-3 py-2 text-xs font-semibold"
+                >
+                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} /> {t("subjects.library.deleteSubject")}
+                </button>
+              </div>
+
+              <div className="mt-6 border-t border-[#EFEEE8] pt-5">
+                <h3 className="text-sm font-semibold text-[#252B29]">{t("subjects.library.topicsHeading")}</h3>
+                <div className="mt-3 space-y-2.5">
+                  {(selected.topics || []).length === 0 ? (
+                    <p className="text-sm leading-relaxed text-[#747C76]">{t("subjects.library.noTopics")}</p>
+                  ) : (
+                    (selected.topics || []).map((topic, index) => {
+                      const effectiveStatus = topic.progress?.[0]?.status ?? topic.status ?? "NOT_STARTED";
+                      const masteryLevel = topic.progress?.[0]?.masteryLevel;
+                      return (
+                        <div key={topic.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#EFEEE8] bg-[#FFFDF6] p-3.5">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-[#315B4C] shadow-sm">
+                            {index + 1}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold leading-snug text-[#252B29]">{topic.title}</p>
+                            <p className="mt-0.5 text-xs text-[#747C76]">
+                              {t(`subjects.topicStatus.${effectiveStatus}`)}
+                              {typeof masteryLevel === "number" ? ` · ${t("subjects.library.progressMastery", { percent: masteryLevel })}` : ""}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`${t("subjects.library.removeTopic")}: ${topic.title}`}
+                            onClick={() => setPendingRemoveTopic({ subjectId: selected.id, topicId: topic.id, title: topic.title })}
+                            className="btn-destructive inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-semibold"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                            <span>{t("subjects.library.removeTopic")}</span>
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <TopicQuickAdd subjectId={selected.id} onCreated={onDetailChanged} />
+                  </div>
+                  <div>
+                    <TopicSuggestionPanel subjectId={selected.id} onCreated={onDetailChanged} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <button type="button" onClick={() => onStartLearning(selected)} className="btn-primary min-h-11 px-4 text-sm">
+                  {t("home.continueTutor")} <ChevronRight className="h-4 w-4" strokeWidth={1.9} />
+                </button>
+              </div>
+            </Surface>
+          </section>
+        )}
+      </section>
+
+      <RecommendedSubjects
+        onCreate={onCreate}
+        savedSubjects={subjects}
+        onOpenSaved={onOpenSubject}
+        showCatalog
+      />
+
+      <ConfirmDialog
+        open={pendingDeleteSubject !== null}
+        title={t("subjects.library.deleteSubjectTitle")}
+        description={t("subjects.library.deleteSubjectCopy")}
+        confirmLabel={t("subjects.library.deleteConfirm")}
+        cancelLabel={t("common.cancel")}
+        loading={deletingSubject}
+        onCancel={() => { if (!deletingSubject) setPendingDeleteSubject(null); }}
+        onConfirm={async () => {
+          if (!pendingDeleteSubject || deletingSubject) return;
+          setDeletingSubject(true);
+          const success = await onDeleteSubject(pendingDeleteSubject);
+          setDeletingSubject(false);
+          if (success) setPendingDeleteSubject(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={pendingRemoveTopic !== null}
+        title={t("subjects.library.removeTopicTitle")}
+        description={t("subjects.library.removeTopicCopy")}
+        confirmLabel={t("subjects.library.removeTopic")}
+        cancelLabel={t("common.cancel")}
+        loading={removingTopic}
+        onCancel={() => { if (!removingTopic) setPendingRemoveTopic(null); }}
+        onConfirm={async () => {
+          if (!pendingRemoveTopic || removingTopic) return;
+          setRemovingTopic(true);
+          const success = await onDeleteTopic(pendingRemoveTopic.subjectId, pendingRemoveTopic.topicId);
+          setRemovingTopic(false);
+          if (success) setPendingRemoveTopic(null);
+        }}
+      />
+    </div>
+  );
+}
+
+function TutorView({
+  subjects, selected, onSelect, onAddTopics, onAddSubject, onCreate, onChanged,
+}: {
+  subjects: Subject[];
+  selected: Subject | null;
+  onSelect: (subject: Subject) => void;
+  onAddTopics: () => void;
+  onAddSubject: () => void;
+  onCreate: (preset?: RecommendedSubject) => void;
+  onChanged: () => void;
+}) {
+  const { t } = useTranslation();
+  const [showRecommendations, setShowRecommendations] = useState(false);
+
+  return (
+    <div className="space-y-5">
+      {subjects.length === 0 && (
+        <div className="space-y-4">
+          <RecommendedSubjects
+            onCreate={onCreate}
+            savedSubjects={subjects}
+            onOpenSaved={onSelect}
+            showCatalog={false}
+          />
+          <button type="button" onClick={onAddSubject} className="btn-primary min-h-11 px-4 text-sm">
+            <Plus className="h-4 w-4" strokeWidth={1.9} /> {t("tutor.addAnotherSubject")}
+          </button>
+        </div>
       )}
+
+      {subjects.length > 0 && (
+        <div className="space-y-3 rounded-[22px] border border-[#E6E5DE] bg-white p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)]">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-[#747C76]">
+              {t("tutor.chooseSubject")}
+              <select
+                aria-label={t("tutor.chooseSubject")}
+                value={selected?.id ?? ""}
+                onChange={(event) => {
+                  const found = subjects.find((subject) => subject.id === event.target.value);
+                  if (found) onSelect(found);
+                }}
+                className="input-field mt-2 min-h-11 w-full px-3 py-2.5 text-sm"
+              >
+                <option value="">{t("tutor.chooseSubject")}</option>
+                {subjects.map((subject) => (
+                  <option key={subject.id} value={subject.id}>{subject.name}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" onClick={onAddSubject} className="btn-secondary min-h-11 px-4 text-sm">
+              <Plus className="h-4 w-4" strokeWidth={1.9} /> {t("tutor.addAnotherSubject")}
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowRecommendations((current) => !current)}
+            aria-expanded={showRecommendations}
+            className="btn-quiet min-h-10 px-1.5 text-sm"
+          >
+            {showRecommendations ? t("tutor.hideRecommendations") : t("tutor.browseRecommendations")}
+          </button>
+          {showRecommendations && (
+            <div className="pt-2">
+              <RecommendedSubjects
+                onCreate={onCreate}
+                savedSubjects={subjects}
+                onOpenSaved={onSelect}
+                showCatalog={false}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {selected && selected.topics?.length === 0 && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TopicQuickAdd subjectId={selected.id} onCreated={onChanged} />
+          <TopicSuggestionPanel subjectId={selected.id} onCreated={onChanged} />
+        </div>
+      )}
+
+      <QuizPanel
+        key={selected?.id ?? "none"}
+        subjectId={selected?.id}
+        topics={selected?.topics?.map((topic) => ({ id: topic.id, title: topic.title }))}
+        onAddTopics={onAddTopics}
+        onAttemptCompleted={onChanged}
+      />
+    </div>
+  );
+}
+
+function Metric({ icon: Icon, label, value }: { icon: typeof BookOpen; label: string; value: number }) {
+  return (
+    <Surface className="p-5">
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EEF5F1] text-[#315B4C]">
+        <Icon className="h-4.5 w-4.5" strokeWidth={1.8} />
+      </span>
+      <p className="mt-4 text-3xl font-semibold tracking-tight text-[#252B29]">{value}</p>
+      <p className="mt-1 text-sm text-[#747C76]">{label}</p>
+    </Surface>
+  );
+}
+
+function EmptyView({
+  icon: Icon, title, copy, action, onClick,
+}: {
+  icon: typeof Target;
+  title: string;
+  copy: string;
+  action: string;
+  onClick: () => void;
+}) {
+  return (
+    <Surface className="p-8 text-center">
+      <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#EEF5F1] text-[#315B4C]">
+        <Icon className="h-6 w-6" strokeWidth={1.7} />
+      </span>
+      <h2 className="mt-4 text-xl font-semibold tracking-tight text-[#252B29]">{title}</h2>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#747C76]">{copy}</p>
+      <button type="button" onClick={onClick} className="btn-primary mt-6 min-h-11 px-4 text-sm">
+        {action}
+      </button>
+    </Surface>
+  );
+}
+
+function SettingsView({ user, onLanguage }: { user: AuthUser; onLanguage: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="max-w-2xl space-y-5">
+      <Surface className="p-6">
+        <div className="flex items-center gap-4">
+          <div className="grid h-12 w-12 place-items-center rounded-full bg-[#315B4C] text-white">
+            <CircleUserRound strokeWidth={1.8} />
+          </div>
+          <div className="min-w-0">
+            <h2 className="truncate font-semibold text-[#252B29]">{user.name}</h2>
+            <p className="truncate text-sm text-[#747C76]">{user.email}</p>
+          </div>
+        </div>
+      </Surface>
+      <Surface className="divide-y divide-[#EFEEE8]">
+        <button
+          type="button"
+          onClick={onLanguage}
+          className="flex min-h-16 w-full items-center justify-between gap-4 p-5 text-left transition-colors hover:bg-[#FFFDF6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#315B4C]"
+        >
+          <span>
+            <span className="block text-sm font-semibold text-[#252B29]">{t("settings.language")}</span>
+            <span className="mt-1 block text-xs text-[#747C76]">{t("settings.languageCopy")}</span>
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#E6E5DE] bg-[#FFFDF6] px-3 py-1.5 text-xs font-semibold text-[#315B4C]">
+            <Languages className="h-4 w-4" strokeWidth={1.8} />
+            {t("langToggle")}
+          </span>
+        </button>
+        <div className="p-5">
+          <p className="text-sm font-semibold text-[#252B29]">{t("settings.preferences")}</p>
+          <p className="mt-1 text-xs leading-relaxed text-[#747C76]">{t("settings.preferencesCopy")}</p>
+        </div>
+      </Surface>
     </div>
   );
 }

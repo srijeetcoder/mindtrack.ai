@@ -1,182 +1,52 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import en from "./locales/en.json";
+import bn from "./locales/bn.json";
 
-const resources = {
-  en: {
-    translation: {
-      appTitle: "MindTrack AI",
-      appSubtitle: "Adaptive Tutoring from Past Mistakes",
-      langToggle: "বাংলা",
-      logout: "Sign Out",
-      auth: {
-        loginTab: "Sign In",
-        registerTab: "Register",
-        email: "Email Address",
-        password: "Password",
-        name: "Full Name",
-        batchCode: "Batch Code (optional)",
-        signInBtn: "Sign In",
-        registerBtn: "Create Student Account",
-        demoBtn: "Use Demo Student (Aarav)",
-        teacherNote: "Teacher portal will be available in Milestone 4.",
-      },
-      tabs: {
-        quiz: "Adaptive Quiz",
-        history: "Mastery & History",
-        memory: "What Do You Remember?",
-      },
-      quiz: {
-        selectTopic: "Select Topic",
-        getQuestion: "Load Next Question",
-        targetedBadge: "Targeted Revision",
-        foundationalBadge: "Diagnostic Question",
-        showHints: "Show Hints",
-        hideHints: "Hide Hints",
-        yourAnswer: "Your Answer",
-        answerPlaceholder: "e.g. 5/6 or 2/5",
-        yourReasoning: "Explain Your Reasoning",
-        reasoningPlaceholder: "Write the steps you used to reach your answer...",
-        submitBtn: "Submit Answer & Reasoning",
-        submitting: "Evaluating...",
-        nextQuestionBtn: "Continue Learning (Next Question)",
-        correct: "Correct Answer",
-        incorrect: "Needs Review",
-        reasoningValid: "Valid Reasoning",
-        reasoningInvalid: "Misconception Detected",
-        masteryProgress: "Mastery Progress",
-        briefingLabel: "Geniffy Memory Briefing Used",
-      },
-      status: {
-        ACTIVE: "Active Misconception (0/2)",
-        REINFORCING: "Reinforcing (1/2)",
-        MASTERED: "Mastered (2/2)",
-      },
-      history: {
-        totalAttempts: "Total Attempts",
-        active: "Active",
-        reinforcing: "Reinforcing (1/2)",
-        mastered: "Mastered (2/2)",
-        misconceptionsTitle: "Tracked Misconceptions",
-        noMisconceptions: "No misconceptions recorded yet. Start a quiz to begin!",
-        attemptsTitle: "Persistent Learning History",
-        noAttempts: "No attempts recorded yet.",
-        answerLabel: "Answer",
-        reasoningLabel: "Reasoning",
-        feedbackLabel: "AI Feedback",
-      },
-      memory: {
-        title: "What Do You Remember?",
-        subtitle: "Transparent view of your isolated Geniffy memory space.",
-        queryPlaceholder: "Ask what MindTrack remembers about you...",
-        refreshBtn: "Inspect Memory",
-        contextHeading: "Geniffy Synthesized Context",
-        recordsHeading: "Stored Memory Records",
-        noRecords: "No memories stored in your space yet.",
-        deleteItem: "Delete",
-        dangerTitle: "Forget Me (Permanent Erasure)",
-        dangerDesc:
-          "Permanently erase your entire Geniffy memory space and all local learning records. This cannot be undone.",
-        forgetMeBtn: "Forget Me",
-        confirmTitle: "Confirm Permanent Erasure",
-        confirmDesc:
-          "Are you sure you want to delete all your Geniffy memories, attempts, and account data? You will be signed out immediately.",
-        confirmYes: "Yes, Erase Everything",
-        cancel: "Cancel",
-      },
-    },
-  },
-  bn: {
-    translation: {
-      appTitle: "মাইন্ডট্র্যাক এআই",
-      appSubtitle: "অতীতের ভুল থেকে অভিযোজিত টিউটরিং",
-      langToggle: "EN",
-      logout: "সাইন আউট",
-      auth: {
-        loginTab: "সাইন ইন",
-        registerTab: "নিবন্ধন",
-        email: "ইমেইল ঠিকানা",
-        password: "পাসওয়ার্ড",
-        name: "পূর্ণ নাম",
-        batchCode: "ব্যাচ কোড (ঐচ্ছিক)",
-        signInBtn: "সাইন ইন করুন",
-        registerBtn: "শিক্ষার্থী অ্যাকাউন্ট তৈরি করুন",
-        demoBtn: "ডেমো শিক্ষার্থী ব্যবহার করুন (আরভ)",
-        teacherNote: "শিক্ষক ড্যাশবোর্ড পরবর্তী মাইলফলকে যুক্ত হবে।",
-      },
-      tabs: {
-        quiz: "অভিযোজিত কুইজ",
-        history: "দক্ষতা ও ইতিহাস",
-        memory: "আপনি কী মনে রেখেছেন?",
-      },
-      quiz: {
-        selectTopic: "বিষয় নির্বাচন করুন",
-        getQuestion: "পরবর্তী প্রশ্ন লোড করুন",
-        targetedBadge: "লক্ষ্যভিত্তিক সংশোধন",
-        foundationalBadge: "মূল্যায়ন প্রশ্ন",
-        showHints: "ইঙ্গিত দেখুন",
-        hideHints: "ইঙ্গিত লুকান",
-        yourAnswer: "আপনার উত্তর",
-        answerPlaceholder: "যেমন: 5/6 বা 2/5",
-        yourReasoning: "আপনার যুক্তি ব্যাখ্যা করুন",
-        reasoningPlaceholder: "উত্তরটি পেতে আপনি কোন ধাপগুলো অনুসরণ করেছেন তা লিখুন...",
-        submitBtn: "উত্তর ও যুক্তি জমা দিন",
-        submitting: "মূল্যায়ন চলছে...",
-        nextQuestionBtn: "শেখা চালিয়ে যান (পরবর্তী প্রশ্ন)",
-        correct: "সঠিক উত্তর",
-        incorrect: "সংশোধন প্রয়োজন",
-        reasoningValid: "সঠিক যুক্তি",
-        reasoningInvalid: "ভ্রান্ত ধারণা শনাক্ত হয়েছে",
-        masteryProgress: "দক্ষতার অগ্রগতি",
-        briefingLabel: "ব্যবহৃত জেনিফি মেমরি ব্রিফিং",
-      },
-      status: {
-        ACTIVE: "সক্রিয় ভ্রান্ত ধারণা (০/২)",
-        REINFORCING: "দৃঢ় হচ্ছে (১/২)",
-        MASTERED: "আয়ত্ত হয়েছে (২/২)",
-      },
-      history: {
-        totalAttempts: "মোট প্রচেষ্টা",
-        active: "সক্রিয়",
-        reinforcing: "দৃঢ় হচ্ছে (১/২)",
-        mastered: "আয়ত্ত (২/২)",
-        misconceptionsTitle: "শনাক্তকৃত ভ্রান্ত ধারণাসমূহ",
-        noMisconceptions: "এখনো কোনো ভ্রান্ত ধারণা নেই। শুরু করতে একটি কুইজ দিন!",
-        attemptsTitle: "শেখার ইতিহাস",
-        noAttempts: "এখনো কোনো প্রচেষ্টা নেই।",
-        answerLabel: "উত্তর",
-        reasoningLabel: "যুক্তি",
-        feedbackLabel: "এআই মতামত",
-      },
-      memory: {
-        title: "আপনি কী মনে রেখেছেন?",
-        subtitle: "আপনার ব্যক্তিগত জেনিফি মেমরি স্পেসের স্বচ্ছ বিবরণ।",
-        queryPlaceholder: "মাইন্ডট্র্যাক আপনার সম্পর্কে কী মনে রেখেছে তা জিজ্ঞাসা করুন...",
-        refreshBtn: "মেমরি দেখুন",
-        contextHeading: "জেনিফি সারসংক্ষেপ",
-        recordsHeading: "সংরক্ষিত মেমরি রেকর্ড",
-        noRecords: "আপনার স্পেসে এখনো কোনো মেমরি সংরক্ষিত নেই।",
-        deleteItem: "মুছুন",
-        dangerTitle: "আমাকে ভুলে যান (স্থায়ী মুছে ফেলা)",
-        dangerDesc:
-          "আপনার সম্পূর্ণ জেনিফি মেমরি স্পেস এবং সকল স্থানীয় শেখার তথ্য স্থায়ীভাবে মুছে ফেলুন। এটি পূর্বাবস্থায় ফেরানো যাবে না।",
-        forgetMeBtn: "আমাকে ভুলে যান",
-        confirmTitle: "স্থায়ীভাবে মুছে ফেলা নিশ্চিত করুন",
-        confirmDesc:
-          "আপনি কি নিশ্চিত যে আপনি আপনার সমস্ত জেনিফি মেমরি, প্রচেষ্টা এবং অ্যাকাউন্ট ডেটা মুছে ফেলতে চান?",
-        confirmYes: "হ্যাঁ, সব মুছে ফেলুন",
-        cancel: "বাতিল",
-      },
-    },
-  },
-};
+const LANGUAGE_KEY = "mindtrack_lang";
+
+export function getStoredLanguage(): "en" | "bn" | null {
+  try {
+    const stored = globalThis.localStorage?.getItem(LANGUAGE_KEY);
+    if (stored === "bn" || stored === "en") return stored;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+const initialLanguage = getStoredLanguage() ?? "en";
+
+function persistLanguage(language: string): void {
+  const normalized = language === "bn" ? "bn" : "en";
+  try {
+    globalThis.localStorage?.setItem(LANGUAGE_KEY, normalized);
+  } catch {
+    // Storage can be unavailable in privacy-restricted contexts.
+  }
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = normalized;
+  }
+}
+
+if (typeof document !== "undefined") {
+  document.documentElement.lang = initialLanguage;
+}
 
 i18n.use(initReactI18next).init({
-  resources,
-  lng: "en",
-  fallbackLng: "en",
+  resources: {
+    en: { translation: en },
+    bn: { translation: bn },
+  },
+  lng: initialLanguage,
+  fallbackLng: false,
+  supportedLngs: ["en", "bn"],
   interpolation: {
     escapeValue: false,
   },
 });
 
+i18n.on("languageChanged", persistLanguage);
+
+export { LANGUAGE_KEY };
 export default i18n;

@@ -13,15 +13,21 @@ enum Role {
 }
 
 enum MisconceptionStatus {
-  ACTIVE       // 0 correct targeted answers with valid reasoning
-  REINFORCING  // 1 correct targeted answer with valid reasoning
-  MASTERED     // 2 correct targeted answers with valid reasoning
+  ACTIVE // 0 correct targeted answers with valid reasoning
+  REINFORCING // 1 correct targeted answer with valid reasoning
+  MASTERED // 2 correct targeted answers with valid reasoning
 }
 
 enum CorrectionJobStatus {
-  PENDING      // Correction job created, not yet attempted
-  COMPLETED    // Geniffy correction succeeded
-  FAILED       // Geniffy correction failed, may be retried
+  PENDING // Correction job created, not yet attempted
+  COMPLETED // Geniffy correction succeeded
+  FAILED // Geniffy correction failed, may be retried
+}
+
+enum GeniffySyncStatus {
+  PENDING
+  COMPLETED
+  FAILED
 }
 
 model User {
@@ -39,6 +45,9 @@ model User {
   attempts           Attempt[]
   misconceptions     MisconceptionRecord[]
   generatedQuestions GeneratedQuestion[]
+  subjects           Subject[]
+  topicProgress      TopicProgress[]
+  studyPlans         StudyPlan[]
 }
 
 model Batch {
@@ -55,6 +64,7 @@ model Batch {
   attempts           Attempt[]
   misconceptions     MisconceptionRecord[]
   generatedQuestions GeneratedQuestion[]
+  subjects           Subject[]
 }
 
 model Enrollment {
@@ -78,9 +88,9 @@ model BatchMaterial {
 }
 
 model Attempt {
-  id                    String   @id @default(cuid())
+  id                    String               @id @default(cuid())
   studentId             String
-  batchId               String
+  batchId               String?
   topic                 String
   questionText          String
   studentAnswer         String
@@ -92,34 +102,40 @@ model Attempt {
   targetMisconceptionId String?
   targetMisconception   MisconceptionRecord? @relation("TargetedAttempts", fields: [targetMisconceptionId], references: [id], onDelete: SetNull)
   language              String               @default("en")
+  generatedQuestionId   String?              @unique
+  geniffySyncStatus     GeniffySyncStatus    @default(PENDING)
+  geniffySyncError      String?
   geniffySourceId       String?
   geniffyMemoryId       Int?
-  createdAt             DateTime @default(now())
+  createdAt             DateTime             @default(now())
 
-  student          User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  batch            Batch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  batch   Batch? @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  generatedQuestion GeneratedQuestion? @relation(fields: [generatedQuestionId], references: [id], onDelete: SetNull)
+  masteryEvent MasteryEvent?
 }
 
 model MisconceptionRecord {
   id                    String              @id @default(cuid())
   studentId             String
-  batchId               String
+  batchId               String?
   topic                 String
   misconceptionKey      String
   description           String
-  geniffySourceId       String?             // string ID returned by mem.memories.add()
-  geniffyMemoryId       Int?                // integer ID of extracted memory for memories.correct() / delete()
+  geniffySourceId       String? // string ID returned by mem.memories.add()
+  geniffyMemoryId       Int? // integer ID of extracted memory for memories.correct() / delete()
   status                MisconceptionStatus @default(ACTIVE)
   correctTargetedStreak Int                 @default(0)
   lastSeenAt            DateTime            @default(now())
   masteredAt            DateTime?
-  masteryEventId        String?             // Unique ID for each MASTERED transition event
+  masteryEventId        String? // Unique ID for each MASTERED transition event
 
   student            User                @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  batch              Batch               @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  batch              Batch?              @relation(fields: [batchId], references: [id], onDelete: Cascade)
   targetedAttempts   Attempt[]           @relation("TargetedAttempts")
   generatedQuestions GeneratedQuestion[] @relation("GeneratedTargetQuestions")
   correctionJobs     CorrectionJob[]
+  masteryEvents      MasteryEvent[]
 
   @@unique([studentId, batchId, misconceptionKey])
   @@index([batchId, misconceptionKey])
@@ -127,41 +143,246 @@ model MisconceptionRecord {
 }
 
 model GeneratedQuestion {
-  id                    String               @id @default(cuid())
+  id                    String    @id @default(cuid())
   studentId             String
-  batchId               String
+  batchId               String?
+  subjectId             String?
+  topicId               String?
   topic                 String
   questionText          String
-  isTargeted            Boolean              @default(false)
+  isTargeted            Boolean   @default(false)
   targetMisconceptionId String?
   usedAt                DateTime?
-  createdAt             DateTime             @default(now())
+  createdAt             DateTime  @default(now())
 
   student             User                 @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  batch               Batch                @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  batch               Batch?               @relation(fields: [batchId], references: [id], onDelete: Cascade)
   targetMisconception MisconceptionRecord? @relation("GeneratedTargetQuestions", fields: [targetMisconceptionId], references: [id], onDelete: SetNull)
+  attempt             Attempt?
 
   @@index([studentId, usedAt])
 }
 
-model CorrectionJob {
-  id                  String              @id @default(cuid())
-  misconceptionRecord MisconceptionRecord @relation(fields: [misconceptionRecordId], references: [id], onDelete: Cascade)
+model MasteryEvent {
+  id                    String              @id
   misconceptionRecordId String
-  correctionId        String              @unique // Stable identifier for idempotency (masteryEventId)
-  workerToken         String?             // Unique token identifying the worker that acquired the lock
-  status              CorrectionJobStatus @default(PENDING)
-  geniffySourceId     String?             // Geniffy source ID of the correction
-  geniffyMemoryId     Int?                // Geniffy memory ID of the corrected memory
-  errorMessage        String?             // Error details if FAILED
-  attemptCount        Int                 @default(0)
-  lastAttemptAt       DateTime?
-  nextRetryAt         DateTime?           // When the next retry is due (for exponential backoff)
-  lockExpiresAt       DateTime?           // Distributed lock expiration (prevents concurrent processing)
-  exhaustedAt         DateTime?           // When the job was permanently exhausted (after max attempts)
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
+  attemptId             String              @unique
+  correctionId          String              @unique
+  masteredAt            DateTime            @default(now())
+  geniffySourceId       String?
+  geniffyMemoryId       Int?
+
+  misconceptionRecord MisconceptionRecord @relation(fields: [misconceptionRecordId], references: [id], onDelete: Cascade)
+  attempt             Attempt              @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  correctionJob       CorrectionJob?
+
+  @@index([misconceptionRecordId, masteredAt])
+}
+
+model CorrectionJob {
+  id                    String              @id @default(cuid())
+  misconceptionRecord   MisconceptionRecord @relation(fields: [misconceptionRecordId], references: [id], onDelete: Cascade)
+  misconceptionRecordId String
+  correctionId          String              @unique // Stable identifier for idempotency (masteryEventId)
+  masteryEventId        String?             @unique
+  workerToken           String? // Unique token identifying the worker that acquired the lock
+  status                CorrectionJobStatus @default(PENDING)
+  geniffySourceId       String? // Geniffy source ID of the correction
+  geniffyMemoryId       Int? // Geniffy memory ID of the corrected memory
+  errorMessage          String? // Error details if FAILED
+  attemptCount          Int                 @default(0)
+  lastAttemptAt         DateTime?
+  nextRetryAt           DateTime? // When the next retry is due (for exponential backoff)
+  lockExpiresAt         DateTime? // Distributed lock expiration (prevents concurrent processing)
+  exhaustedAt           DateTime? // When the job was permanently exhausted (after max attempts)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  masteryEvent MasteryEvent? @relation(fields: [masteryEventId], references: [id], onDelete: SetNull)
 
   @@index([misconceptionRecordId, status])
   @@index([status, nextRetryAt])
+}
+
+model ContentTranslation {
+  id             String   @id @default(cuid())
+  sourceHash     String
+  sourceText     String
+  language       String
+  translatedText String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([sourceHash, language])
+  @@index([language])
+}
+
+enum SubjectVisibility {
+  PRIVATE
+  SHARED
+  PUBLIC
+}
+
+enum TopicStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  NEEDS_REVISION
+  COMPLETED
+  MASTERED
+}
+
+enum ResourceType {
+  PDF
+  DOCX
+  TXT
+  NOTE
+  LINK
+}
+
+model Subject {
+  id            String            @id @default(cuid())
+  studentId     String
+  student       User              @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  name          String
+  description   String?
+  visibility    SubjectVisibility @default(PRIVATE)
+  batchId       String?
+  batch         Batch?            @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  academicLevel String?
+  preferredLang String            @default("en")
+  learningGoal  String?
+  archivedAt    DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  topics     Topic[]
+  resources  SubjectResource[]
+  studyPlans StudyPlan[]
+
+  @@index([studentId, archivedAt])
+  @@index([batchId])
+}
+
+model Topic {
+  id                 String      @id @default(cuid())
+  subjectId          String
+  subject            Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  parentTopicId      String?
+  parentTopic        Topic?      @relation("TopicHierarchy", fields: [parentTopicId], references: [id], onDelete: SetNull)
+  children           Topic[]     @relation("TopicHierarchy")
+  title              String
+  description        String?
+  status             TopicStatus @default(NOT_STARTED)
+  learningOrder      Int         @default(0)
+  difficulty         String?
+  keyConcepts        String      @default("[]")
+  prerequisites      String      @default("[]")
+  learningObjectives String      @default("[]")
+  estimatedMinutes   Int?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  progress       TopicProgress[]
+  resources      TopicResource[]
+  studyPlanSteps StudyPlanStep[]
+
+  @@index([subjectId, learningOrder])
+  @@index([parentTopicId])
+}
+
+model TopicProgress {
+  id               String      @id @default(cuid())
+  studentId        String
+  student          User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  topicId          String
+  topic            Topic       @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  status           TopicStatus @default(NOT_STARTED)
+  masteryLevel     Float       @default(0)
+  timeSpentMinutes Int         @default(0)
+  lastStudiedAt    DateTime?
+  masteredAt       DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  @@unique([studentId, topicId])
+  @@index([studentId, status])
+}
+
+model StudyPlan {
+  id            String      @id @default(cuid())
+  studentId     String
+  student       User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId     String
+  subject       Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  name          String
+  description   String?
+  learningGoal  String?
+  targetDate    DateTime?
+  difficulty    String?
+  weeklyHours   Float?
+  preferredLang String      @default("en")
+  status        TopicStatus @default(NOT_STARTED)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  steps StudyPlanStep[]
+
+  @@index([studentId])
+  @@index([subjectId])
+}
+
+model StudyPlanStep {
+  id             String      @id @default(cuid())
+  studyPlanId    String
+  studyPlan      StudyPlan   @relation(fields: [studyPlanId], references: [id], onDelete: Cascade)
+  topicId        String
+  topic          Topic       @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  order          Int
+  estimatedHours Float?
+  status         TopicStatus @default(NOT_STARTED)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([studyPlanId, topicId])
+  @@index([studyPlanId, order])
+}
+
+model SubjectResource {
+  id               String       @id @default(cuid())
+  subjectId        String
+  subject          Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  type             ResourceType
+  title            String
+  description      String?
+  fileUrl          String?
+  content          String?
+  originalFilename String?
+  fileSize         Int?
+  mimeType         String?
+  uploadedBy       String
+  uploadedAt       DateTime     @default(now())
+  extractedAt      DateTime?
+  extractionError  String?
+  isProcessed      Boolean      @default(false)
+
+  @@index([subjectId])
+}
+
+model TopicResource {
+  id          String       @id @default(cuid())
+  topicId     String
+  topic       Topic        @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  type        ResourceType
+  title       String
+  description String?
+  fileUrl     String?
+  content     String?
+  fileSize    Int?
+  mimeType    String?
+  uploadedBy  String
+  uploadedAt  DateTime     @default(now())
+
+  @@index([topicId])
 }
