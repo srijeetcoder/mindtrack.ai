@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
@@ -9,7 +9,7 @@ import {
   Loader2,
   Target,
 } from "lucide-react";
-import { api, type NextQuestionResponse, type SubmitAttemptResponse } from "../lib/api";
+import { api, type AttemptConfidence, type NextQuestionResponse, type SubmitAttemptResponse } from "../lib/api";
 import { asLanguage } from "../lib/format";
 import { TeachBackCard } from "./TeachBackCard";
 import { VideoSuggestions } from "./VideoSuggestions";
@@ -17,13 +17,14 @@ import { SmoothExpand } from "./SmoothExpand";
 
 interface QuizPanelProps {
   onAttemptCompleted: () => void;
+  preferredTopic?: { topicId: string; nonce: number } | null;
   subjectId?: string;
   subjectName?: string;
   topics?: Array<{ id: string; title: string }>;
   onAddTopics?: () => void;
 }
 
-export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics = [], onAddTopics }: QuizPanelProps) {
+export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics = [], onAddTopics, preferredTopic }: QuizPanelProps) {
   const { t, i18n } = useTranslation();
   const lang = asLanguage(i18n.language);
 
@@ -33,6 +34,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
   const [showOriginalBriefing, setShowOriginalBriefing] = useState(false);
   const [studentAnswer, setStudentAnswer] = useState("");
   const [studentReasoning, setStudentReasoning] = useState("");
+  const [confidence, setConfidence] = useState<AttemptConfidence | null>(null);
   const [result, setResult] = useState<SubmitAttemptResponse | null>(null);
   const [loadingQuestion, setLoadingQuestion] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -48,6 +50,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
     setError(null);
     setStudentAnswer("");
     setStudentReasoning("");
+    setConfidence(null);
     setShowHints(false);
     setShowOriginalBriefing(false);
   }, [subjectId, topicSignature]);
@@ -58,9 +61,25 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
     setError(null);
     setStudentAnswer("");
     setStudentReasoning("");
+    setConfidence(null);
     setShowHints(false);
     setShowOriginalBriefing(false);
   }, [lang]);
+
+  // Mistake Replay jump: preselect that exact topic once it is available.
+  const appliedReplayNonce = useRef(0);
+  useEffect(() => {
+    if (!preferredTopic || preferredTopic.nonce === appliedReplayNonce.current) return;
+    if (!topics.some((item) => item.id === preferredTopic.topicId)) return;
+    appliedReplayNonce.current = preferredTopic.nonce;
+    setTopicId(preferredTopic.topicId);
+    setQuestion(null);
+    setResult(null);
+    setError(null);
+    setStudentAnswer("");
+    setStudentReasoning("");
+    setConfidence(null);
+  }, [preferredTopic, topicSignature]);
 
   function selectTopic(nextTopicId: string) {
     setTopicId(nextTopicId);
@@ -69,6 +88,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
     setError(null);
     setStudentAnswer("");
     setStudentReasoning("");
+    setConfidence(null);
     setShowHints(false);
     setShowOriginalBriefing(false);
   }
@@ -84,6 +104,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
     setResult(null);
     setStudentAnswer("");
     setStudentReasoning("");
+    setConfidence(null);
     setShowHints(false);
     setShowOriginalBriefing(false);
 
@@ -112,6 +133,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
         questionId: question.questionId,
         studentAnswer,
         studentReasoning,
+        ...(confidence ? { confidence } : {}),
         language: lang,
       });
       setResult(res);
@@ -322,6 +344,33 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
             </div>
 
             {!result && (
+              <fieldset>
+                <legend className="mb-1.5 text-xs font-semibold text-[#2a2d24]">{t("confidence.prompt")}</legend>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("confidence.prompt")}>
+                  {(["SURE", "UNSURE", "GUESSING"] as AttemptConfidence[]).map((value) => {
+                    const selected = confidence === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setConfidence(selected ? null : value)}
+                        className={`min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] focus-visible:ring-offset-2 ${
+                          selected
+                            ? "border-[#3c4f3a] bg-[#3c4f3a] text-white shadow-[0_8px_18px_rgba(60,79,58,.22)]"
+                            : "border-[#e3dfd2] bg-white/80 text-[#565a4c] hover:border-[#ccd2b8] hover:text-[#2a2d24]"
+                        }`}
+                      >
+                        {t(`confidence.${value}`)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+
+            {!result && (
               <button
                 type="submit"
                 disabled={submitting}
@@ -356,6 +405,16 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
               </div>
 
               <p className="text-sm leading-relaxed text-[#2a2d24]">{result.evaluation.feedback}</p>
+
+              {result.quadrant && (
+                <p className={`rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
+                  result.quadrant === "confidentMisconception"
+                    ? "border-[#EAD9AD] bg-[#FFF8E6] font-medium text-[#6B4A12]"
+                    : "border-[#dde0cd] bg-white/70 text-[#4c5044]"
+                }`}>
+                  {t(`confidence.quadrant.${result.quadrant}`)}
+                </p>
+              )}
 
               {result.misconception && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e3dfd2] bg-white/80 px-3.5 py-2.5 text-xs">

@@ -638,6 +638,7 @@ export interface StudentDashboardResult {
     aiFeedback: string;
     originalAiFeedback: string;
     isTargeted: boolean;
+    confidence: AttemptConfidence | null;
     generatedQuestionId: string | null;
     targetMisconceptionId: string | null;
     geniffySourceId: string | null;
@@ -775,6 +776,7 @@ export async function getStudentDashboard(
       aiFeedback: display(`attempt:${a.id}:feedback`, a.aiFeedback),
       originalAiFeedback: a.aiFeedback,
       isTargeted: a.isTargeted,
+      confidence: a.confidence,
       generatedQuestionId: a.generatedQuestionId,
       targetMisconceptionId: a.targetMisconceptionId,
       geniffySourceId: a.geniffySourceId,
@@ -1008,15 +1010,41 @@ export async function getNextQuestion(
   };
 }
 
+export type AttemptConfidence = "SURE" | "UNSURE" | "GUESSING";
+
+export type ConfidenceQuadrant =
+  | "confidentMisconception"
+  | "unsureWrong"
+  | "guessingWrong"
+  | "confidentCorrect"
+  | "unsureCorrect"
+  | "luckyGuess";
+
+/** How the student's stated confidence meets the actual result. */
+export function confidenceQuadrant(
+  confidence: AttemptConfidence | null | undefined,
+  isCorrect: boolean,
+  reasoningValid: boolean
+): ConfidenceQuadrant | null {
+  if (!confidence) return null;
+  const success = isCorrect && reasoningValid;
+  if (confidence === "SURE") return success ? "confidentCorrect" : "confidentMisconception";
+  if (confidence === "UNSURE") return success ? "unsureCorrect" : "unsureWrong";
+  return success ? "luckyGuess" : "guessingWrong";
+}
+
 export interface SubmitAttemptInput {
   questionId: string;
   studentAnswer: string;
   studentReasoning: string;
+  confidence?: AttemptConfidence;
   language?: "en" | "bn";
 }
 
 export interface SubmitAttemptResult {
   attemptId: string;
+  confidence: AttemptConfidence | null;
+  quadrant: ConfidenceQuadrant | null;
   evaluation: AttemptEvaluation;
   misconception: {
     id: string;
@@ -1200,6 +1228,9 @@ export async function submitAttempt(
   });
 
   const attemptDate = new Date();
+  const confidenceText = input.confidence
+    ? ` | Confidence: ${input.confidence}${input.confidence === "SURE" && (!evaluation.isCorrect || !evaluation.reasoningValid) ? " (confident misconception — prioritise this belief in revision)" : ""}`
+    : "";
   const attempt = await prisma.attempt.create({
     data: {
       studentId,
@@ -1214,6 +1245,7 @@ export async function submitAttempt(
       isTargeted,
       targetMisconceptionId,
       generatedQuestionId: storedQuestion.id,
+      confidence: input.confidence ?? null,
       language,
       createdAt: attemptDate,
     },
@@ -1336,7 +1368,7 @@ export async function submitAttempt(
           `Incorrect Answer: ${input.studentAnswer} | Reasoning: ${input.studentReasoning} | ` +
           `Misconception: ${targetRecord.misconceptionKey} (${targetRecord.description}) | ` +
           `AttemptId: ${attempt.id} | GeneratedQuestionId: ${storedQuestion.id} | ` +
-          `MisconceptionRecordId: ${targetRecord.id}`;
+          `MisconceptionRecordId: ${targetRecord.id}${confidenceText}`;
 
         const savedMem = await rememberAttempt(memText);
 
@@ -1372,7 +1404,7 @@ export async function submitAttempt(
       `Date: ${attemptDate.toISOString()} | Topic: ${topic} | Question: ${questionText} | ` +
       `Incorrect Answer: ${input.studentAnswer} | Reasoning: ${input.studentReasoning} | ` +
       `Misconception: ${evaluation.misconceptionKey} (${description}) | ` +
-      `AttemptId: ${attempt.id} | GeneratedQuestionId: ${storedQuestion.id}`;
+      `AttemptId: ${attempt.id} | GeneratedQuestionId: ${storedQuestion.id}${confidenceText}`;
 
     const savedMem = await rememberAttempt(memText);
 
@@ -1425,7 +1457,7 @@ export async function submitAttempt(
       `Result: ${evaluation.isCorrect && evaluation.reasoningValid ? "Correct" : "Needs review"} | ` +
       `Feedback: ${evaluation.feedback} | AttemptId: ${attempt.id} | ` +
       `GeneratedQuestionId: ${storedQuestion.id}` +
-      (resolvedTargetMisconceptionId ? ` | MisconceptionRecordId: ${resolvedTargetMisconceptionId}` : "")
+      (resolvedTargetMisconceptionId ? ` | MisconceptionRecordId: ${resolvedTargetMisconceptionId}` : "") + confidenceText
     );
   }
 
@@ -1450,7 +1482,72 @@ export async function submitAttempt(
 
   return {
     attemptId: attempt.id,
+    confidence: input.confidence ?? null,
+    quadrant: confidenceQuadrant(input.confidence, evaluation.isCorrect, evaluation.reasoningValid),
     evaluation,
     misconception: updatedMisconception,
+  };
+}
+
+export interface MistakeReplayResult {
+  replay: {
+    attemptId: string;
+    topic: string;
+    subjectId: string | null;
+    topicId: string | null;
+    questionText: string;
+    studentAnswer: string;
+    studentReasoning: string;
+    confidence: AttemptConfidence | null;
+    misconceptionId: string | null;
+    misconceptionKey: string | null;
+    misconceptionStatus: string | null;
+    createdAt: string;
+  } | null;
+}
+
+/**
+ * The student's own oldest wrong attempt tied to a still-active or
+ * reinforcing misconception — replayed verbatim, never fabricated.
+ * Returns { replay: null } when there is nothing honest to show.
+ */
+export async function getMistakeReplay(studentId: string): Promise<MistakeReplayResult> {
+  const record = await prisma.misconceptionRecord.findFirst({
+    where: { studentId, status: { in: ["ACTIVE", "REINFORCING"] } },
+    orderBy: { lastSeenAt: "asc" },
+  });
+
+  const wrong = { OR: [{ isCorrect: false }, { reasoningValid: false }] };
+  let attempt = record
+    ? await prisma.attempt.findFirst({
+        where: { studentId, targetMisconceptionId: record.id, ...wrong },
+        orderBy: { createdAt: "asc" },
+        include: { generatedQuestion: { select: { subjectId: true, topicId: true } } },
+      })
+    : null;
+  if (!attempt && record) {
+    attempt = await prisma.attempt.findFirst({
+      where: { studentId, topic: record.topic, ...wrong },
+      orderBy: { createdAt: "asc" },
+      include: { generatedQuestion: { select: { subjectId: true, topicId: true } } },
+    });
+  }
+  if (!attempt) return { replay: null };
+
+  return {
+    replay: {
+      attemptId: attempt.id,
+      topic: attempt.topic,
+      subjectId: attempt.generatedQuestion?.subjectId ?? null,
+      topicId: attempt.generatedQuestion?.topicId ?? null,
+      questionText: attempt.questionText,
+      studentAnswer: attempt.studentAnswer,
+      studentReasoning: attempt.studentReasoning,
+      confidence: attempt.confidence,
+      misconceptionId: record?.id ?? attempt.targetMisconceptionId,
+      misconceptionKey: record?.misconceptionKey ?? null,
+      misconceptionStatus: record?.status ?? null,
+      createdAt: attempt.createdAt.toISOString(),
+    },
   };
 }

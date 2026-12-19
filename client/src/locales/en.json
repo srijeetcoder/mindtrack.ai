@@ -655,5 +655,35 @@
     "khan": "Search Khan Academy",
     "loading": "Finding gentle video lessons…",
     "more": "More on YouTube"
+  },
+  "confidence": {
+    "prompt": "Sure, or guessing?",
+    "SURE": "Sure",
+    "UNSURE": "Unsure",
+    "GUESSING": "Guessing",
+    "badge": {
+      "SURE": "Was sure",
+      "UNSURE": "Was unsure",
+      "GUESSING": "Was guessing"
+    },
+    "quadrant": {
+      "confidentMisconception": "You were sure — and that's exactly the kind of mistake MindTrack remembers. A confident misconception gets priority in your revision.",
+      "unsureWrong": "You felt unsure, and your instinct was right to hesitate. This idea is now saved for gentle revision.",
+      "guessingWrong": "A guess that missed is useful data — now we know exactly where to start.",
+      "confidentCorrect": "Sure, and right. That's real understanding, not luck.",
+      "unsureCorrect": "You knew more than you thought. Let that confidence grow a little.",
+      "luckyGuess": "Right answer — but you were guessing, so MindTrack won't count it as mastery yet. Let's make it solid."
+    },
+    "landingTitle": "Sure, or guessing?",
+    "landingBody": "Before you submit, MindTrack asks how sure you are. Sure and wrong is a true misconception — a belief, not a slip — and it is remembered first. Right but guessing doesn't count as mastery yet."
+  },
+  "replay": {
+    "title": "Mistake Replay",
+    "youSaid": "You said: {{answer}}",
+    "stillAgree": "Still agree with yourself?",
+    "changedMind": "I've changed my mind",
+    "stillThink": "Still think so",
+    "landingBody": "And later, Mistake Replay brings back your exact old wrong answer — “You said this. Still agree?” — so you can feel your own understanding change.",
+    "landingQuote": "You said 2/5. Still agree?"
   }
 }

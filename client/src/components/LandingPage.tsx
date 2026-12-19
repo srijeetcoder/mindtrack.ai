@@ -216,6 +216,24 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
               <p className="mt-5 max-w-[54ch] leading-[1.8] text-[#4c5044]">{t("teachBack.landingBody")}</p>
             </div>
           </div>
+          <div className="landing-reveal grid items-center gap-10 lg:grid-cols-2">
+            <div>
+              <h2 className="landing-serif text-[clamp(1.9rem,4vw,2.7rem)] leading-tight">{t("confidence.landingTitle")}</h2>
+              <p className="mt-5 max-w-[54ch] leading-[1.8] text-[#4c5044]">{t("confidence.landingBody")}</p>
+              <p className="mt-4 max-w-[54ch] leading-[1.8] text-[#4c5044]">{t("replay.landingBody")}</p>
+            </div>
+            <div aria-hidden="true" className="rounded-[28px] border border-[#e3dfd2] bg-white/80 p-7 shadow-[0_20px_50px_rgba(60,79,58,.08)]">
+              <div className="flex flex-wrap gap-2">
+                {(["SURE", "UNSURE", "GUESSING"] as const).map((value, index) => (
+                  <span key={value} className={`rounded-full border px-4 py-2 text-sm font-medium ${index === 0 ? "border-[#3c4f3a] bg-[#3c4f3a] text-white" : "border-[#e3dfd2] text-[#565a4c]"}`}>
+                    {t(`confidence.${value}`)}
+                  </span>
+                ))}
+              </div>
+              <p className="landing-serif mt-6 text-xl leading-snug">“{t("replay.landingQuote")}”</p>
+              <p className="mt-3 text-sm text-[#65685c]">{t("replay.title")}</p>
+            </div>
+          </div>
         </section>
 
         {/* Mastery — the one saturated moment */}

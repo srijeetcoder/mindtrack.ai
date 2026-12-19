@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from "../middleware/auth.js";
 import {
   TutorError,
   getNextQuestion,
+  getMistakeReplay,
   getStudentDashboard,
   submitAttempt,
 } from "../services/tutor.js";
@@ -39,7 +40,17 @@ const submitBodySchema = z.object({
   questionId: z.string().trim().min(1),
   studentAnswer: z.string().trim().min(1).max(1000),
   studentReasoning: z.string().trim().min(1).max(3000),
+  confidence: z.enum(["SURE", "UNSURE", "GUESSING"]).optional(),
   language: z.enum(["en", "bn"]).optional().default("en"),
+});
+
+router.get("/replay", async (req, res) => {
+  try {
+    res.json(await getMistakeReplay(req.user!.id));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to load mistake replay";
+    res.status(400).json({ error: message });
+  }
 });
 
 router.get("/next-question", async (req, res) => {

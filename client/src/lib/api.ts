@@ -34,8 +34,32 @@ export interface NextQuestionResponse {
   briefingTranslationFailed: boolean;
 }
 
+export type AttemptConfidence = "SURE" | "UNSURE" | "GUESSING";
+export type ConfidenceQuadrant =
+  | "confidentMisconception" | "unsureWrong" | "guessingWrong"
+  | "confidentCorrect" | "unsureCorrect" | "luckyGuess";
+
+export interface MistakeReplayResponse {
+  replay: {
+    attemptId: string;
+    topic: string;
+    subjectId: string | null;
+    topicId: string | null;
+    questionText: string;
+    studentAnswer: string;
+    studentReasoning: string;
+    confidence: AttemptConfidence | null;
+    misconceptionId: string | null;
+    misconceptionKey: string | null;
+    misconceptionStatus: string | null;
+    createdAt: string;
+  } | null;
+}
+
 export interface SubmitAttemptResponse {
   attemptId: string;
+  confidence: AttemptConfidence | null;
+  quadrant: ConfidenceQuadrant | null;
   evaluation: {
     isCorrect: boolean;
     reasoningValid: boolean;
@@ -91,6 +115,7 @@ export interface DashboardResponse {
     aiFeedback: string;
     originalAiFeedback: string;
     isTargeted: boolean;
+    confidence: AttemptConfidence | null;
     generatedQuestionId: string | null;
     targetMisconceptionId: string | null;
     geniffySourceId: string | null;
@@ -267,10 +292,14 @@ export const api = {
     const params = new URLSearchParams({ subjectId: input.subjectId, topicId: input.topicId, language: input.language });
     return apiFetch<NextQuestionResponse>(`/api/tutor/next-question?${params}`);
   },
+  getMistakeReplay() {
+    return apiFetch<MistakeReplayResponse>("/api/tutor/replay");
+  },
   submitAttempt(payload: {
     questionId: string;
     studentAnswer: string;
     studentReasoning: string;
+    confidence?: AttemptConfidence;
     language: "en" | "bn";
   }) {
     return apiFetch<SubmitAttemptResponse>("/api/tutor/submit", {

@@ -334,6 +334,15 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
                           {t("quiz.targetedBadge")}
                         </span>
                       )}
+                      {a.confidence && (
+                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                          a.confidence === "SURE" && !success
+                            ? "border-[#EAD9AD] bg-[#FFF4D8] text-[#7A5A1C]"
+                            : "border-[#dde0cd] bg-[#eef0e4] text-[#3c4f3a]"
+                        }`}>
+                          {t(`confidence.badge.${a.confidence}`)}
+                        </span>
+                      )}
                     </div>
                     <time className="text-xs text-[#65685c]">{formatDateTime(a.createdAt, lang)}</time>
                   </div>

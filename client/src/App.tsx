@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import {
   BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
-  ArrowLeft, GraduationCap, History, Languages, LayoutDashboard, LogOut, Menu, Plus, Search,
+  ArrowLeft, GraduationCap, History, Languages, LayoutDashboard, LogOut, Plus, RotateCcw, Search,
   Settings, Sparkles, Target, Trash2, X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -30,7 +30,7 @@ const TopicSuggestionPanel = lazy(() => import("./components/TopicSuggestionPane
 function ViewFallback() {
   return <div aria-busy="true" className="min-h-[40vh] animate-pulse rounded-[22px] border border-[#e3dfd2] bg-white/60" />;
 }
-import { api, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type Subject } from "./lib/api";
+import { api, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type MistakeReplayResponse, type Subject } from "./lib/api";
 import { asLanguage, formatDate, prefersReducedMotion, scrollToSection } from "./lib/format";
 
 type Screen = "home" | "subjects" | "tutor" | "plan" | "mock" | "progress" | "memory" | "settings";
@@ -59,6 +59,7 @@ export default function App() {
   // question, typed reasoning and feedback survive tab switches.
   const [tutorVisited, setTutorVisited] = useState(false);
   const tutorScrollRef = useRef(0);
+  const [preferredTopic, setPreferredTopic] = useState<{ topicId: string; nonce: number } | null>(null);
   useEffect(() => { if (screen === "tutor") setTutorVisited(true); }, [screen]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
@@ -375,7 +376,9 @@ export default function App() {
               aria-controls="app-navigation"
               className="btn-secondary grid h-11 w-11 shrink-0 place-items-center rounded-xl lg:hidden"
             >
-              {mobileNav ? <X className="h-5 w-5" strokeWidth={1.8} /> : <Menu className="h-5 w-5" strokeWidth={1.8} />}
+              <span className="hamburger" data-open={mobileNav} aria-hidden="true">
+                <span /><span /><span />
+              </span>
             </button>
             <button
               type="button"
@@ -422,19 +425,20 @@ export default function App() {
       </header>
 
       <div className={`relative z-10 mx-auto flex items-start transition-[max-width] duration-500 lg:gap-6 lg:px-6 ${screen === "tutor" || screen === "plan" ? "max-w-[1680px]" : "max-w-[1440px]"}`}>
-        {mobileNav && (
-          <button
-            type="button"
-            aria-label={t("common.closeMenu")}
-            onClick={() => setMobileNav(false)}
-            className="fixed inset-0 z-40 bg-[#2a2d24]/45 backdrop-blur-[2px] lg:hidden"
-          />
-        )}
+        <button
+          type="button"
+          aria-label={t("common.closeMenu")}
+          aria-hidden={!mobileNav}
+          tabIndex={mobileNav ? 0 : -1}
+          onClick={() => setMobileNav(false)}
+          className={`nav-backdrop fixed inset-0 z-40 bg-[#2a2d24]/45 lg:hidden ${mobileNav ? "nav-backdrop-open" : ""}`}
+        />
 
         <aside
           id="app-navigation"
           aria-label={t("common.menu")}
-          className={`dash-enter-aside fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#e3dfd2] bg-[#FFFDF6] p-5 shadow-2xl transition-[transform,visibility] duration-300 ease-out lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-transparent lg:bg-transparent lg:p-4 lg:shadow-none lg:backdrop-blur-none ${
+          data-open={mobileNav}
+          className={`nav-drawer dash-enter-aside fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#e3dfd2] bg-[#FFFDF6] p-5 shadow-2xl transition-[translate,visibility] duration-500 ease-[cubic-bezier(.22,1,.36,1)] lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-transparent lg:bg-transparent lg:p-4 lg:shadow-none lg:backdrop-blur-none ${
             mobileNav ? "visible translate-x-0" : "invisible -translate-x-full lg:visible lg:translate-x-0"
           }`}
         >
@@ -465,7 +469,7 @@ export default function App() {
 
           <div className="sidebar-card rounded-[20px] border border-white/65 bg-[#FFFDF6]/[.68] p-2 shadow-[0_8px_28px_rgba(42,45,36,.045)] backdrop-blur-[14px]">
             <nav className="smooth-scroll space-y-1.5 overflow-y-auto pr-0.5" aria-label={t("common.menu")}>
-              {navItems.map(({ id, label, icon: Icon }) => {
+              {navItems.map(({ id, label, icon: Icon }, navIndex) => {
                 const active = screen === id;
                 return (
                   <button
@@ -473,7 +477,8 @@ export default function App() {
                     type="button"
                     onClick={() => navigate(id)}
                     aria-current={active ? "page" : undefined}
-                    className={`sidebar-link group flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFDF6] ${
+                    style={{ "--nav-delay": `${60 + navIndex * 45}ms` } as React.CSSProperties}
+                    className={`nav-drawer-item sidebar-link group flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFDF6] ${
                       active
                         ? "bg-[#3c4f3a] text-white shadow-[0_10px_22px_rgba(60,79,58,.2)]"
                         : "text-[#565a4c] hover:bg-[#F1F0EA] hover:text-[#2a2d24] active:bg-[#E9E7DE]"
@@ -534,6 +539,12 @@ export default function App() {
                 if (subjects[0]) void selectSubject(subjects[0]);
                 navigate("tutor");
               }}
+              onReplay={(replay) => {
+                const subject = subjects.find((item) => item.id === replay.subjectId) ?? subjects[0];
+                if (subject) void selectSubject(subject);
+                if (replay.topicId) setPreferredTopic({ topicId: replay.topicId, nonce: Date.now() });
+                navigate("tutor");
+              }}
               onSelect={handleOpenSubjectFromHome}
               onCreate={(preset) => openSubjectSetup(preset, "subjects")}
             />
@@ -569,6 +580,7 @@ export default function App() {
               className={screen === "tutor" ? "view-enter" : "hidden"}
             >
               <TutorView
+                preferredTopic={preferredTopic}
                 subjects={subjects}
                 selected={selectedSubject}
                 onSelect={(subject) => void selectSubject(subject)}
@@ -601,8 +613,9 @@ export default function App() {
 }
 
 function HomeView({
-  subjects, dashboard, activeMisconceptions, totalAttempts, onSubjects, onProgress, onTutor, onSelect, onCreate,
+  subjects, dashboard, activeMisconceptions, totalAttempts, onSubjects, onProgress, onTutor, onSelect, onCreate, onReplay,
 }: {
+  onReplay: (replay: NonNullable<MistakeReplayResponse["replay"]>) => void;
   subjects: Subject[];
   dashboard: DashboardResponse | null;
   activeMisconceptions: number;
@@ -615,6 +628,14 @@ function HomeView({
 }) {
   const { t, i18n } = useTranslation();
   const lang = asLanguage(i18n.language);
+  const [replay, setReplay] = useState<MistakeReplayResponse["replay"]>(null);
+  useEffect(() => {
+    let cancelled = false;
+    api.getMistakeReplay()
+      .then((data) => { if (!cancelled) setReplay(data.replay); })
+      .catch(() => { if (!cancelled) setReplay(null); });
+    return () => { cancelled = true; };
+  }, [dashboard?.stats.totalAttempts]);
   const next = subjects[0];
   const nextDate = next?.progress?.lastStudiedAt ? formatDate(next.progress.lastStudiedAt, lang) : null;
   const latest = dashboard?.attempts?.[0];
@@ -663,6 +684,39 @@ function HomeView({
         <Metric icon={Target} label={t("history.totalAttempts")} value={totalAttempts} />
         <Metric icon={Sparkles} label={t("history.mastered")} value={dashboard?.stats.masteredMisconceptions ?? 0} />
       </div>
+
+      {replay && (
+        <Surface className="glass-card relative overflow-hidden p-6 sm:p-7">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="grid h-9 w-9 place-items-center rounded-2xl bg-[#FFF4D8] text-[#7A5A1C]">
+              <RotateCcw className="h-4.5 w-4.5" strokeWidth={1.8} />
+            </span>
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-[#7A5A1C]">{t("replay.title")}</p>
+            <span className="text-xs text-[#65685c]">{replay.topic} · {formatDate(replay.createdAt, lang)}</span>
+            {replay.confidence === "SURE" && (
+              <span className="rounded-full border border-[#EAD9AD] bg-[#FFF4D8] px-2 py-0.5 text-[10px] font-semibold text-[#7A5A1C]">
+                {t("confidence.badge.SURE")}
+              </span>
+            )}
+          </div>
+          <p className="mt-4 text-base font-medium leading-relaxed text-[#2a2d24]">{replay.questionText}</p>
+          <p className="mt-2 text-sm leading-relaxed text-[#565a4c]">
+            {t("replay.youSaid", { answer: replay.studentAnswer })}
+          </p>
+          {replay.studentReasoning && (
+            <p className="mt-1 line-clamp-2 text-xs italic leading-relaxed text-[#65685c]">“{replay.studentReasoning}”</p>
+          )}
+          <p className="mt-3 text-sm font-semibold text-[#3c4f3a]">{t("replay.stillAgree")}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick={() => onReplay(replay)} className="btn-primary min-h-11 px-4 py-2.5 text-sm">
+              {t("replay.changedMind")}
+            </button>
+            <button type="button" onClick={() => onReplay(replay)} className="btn-secondary min-h-11 px-4 py-2.5 text-sm">
+              {t("replay.stillThink")}
+            </button>
+          </div>
+        </Surface>
+      )}
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1073,8 +1127,9 @@ function SubjectsView({
 }
 
 function TutorView({
-  subjects, selected, onSelect, onAddTopics, onAddSubject, onCreate, onChanged,
+  subjects, selected, onSelect, onAddTopics, onAddSubject, onCreate, onChanged, preferredTopic,
 }: {
+  preferredTopic?: { topicId: string; nonce: number } | null;
   subjects: Subject[];
   selected: Subject | null;
   onSelect: (subject: Subject) => void;
@@ -1160,6 +1215,7 @@ function TutorView({
         subjectName={selected?.name}
         topics={selected?.topics?.map((topic) => ({ id: topic.id, title: topic.title }))}
         onAddTopics={onAddTopics}
+        preferredTopic={preferredTopic}
         onAttemptCompleted={onChanged}
       />
     </div>
