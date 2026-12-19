@@ -117,8 +117,8 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
             </button>
           </p>
           {showOrig && (
-            <div lang="en" className="rounded-xl border border-[#E6E5DE] bg-white p-3 text-xs text-[#4E5B55]">
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#747C76]">{t("memory.originalTextLabel")}</p>
+            <div lang="en" className="rounded-xl border border-[#e3dfd2] bg-white p-3 text-xs text-[#4c5044]">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#65685c]">{t("memory.originalTextLabel")}</p>
               <p className="whitespace-pre-wrap">{original}</p>
             </div>
           )}
@@ -127,15 +127,15 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
     }
     return (
       <>
-        <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#252B29]">{translated}</p>
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#2a2d24]">{translated}</p>
         {isBn && original !== translated && (
           <div className="mt-2">
             <button type="button" onClick={() => toggleOriginal(key)} className="btn-quiet min-h-8 px-2 py-1 text-[11px]">
               {showOrig ? t("memory.hideOriginalText") : t("memory.originalText")}
             </button>
             {showOrig && (
-              <div lang="en" className="mt-1.5 rounded-xl border border-[#E6E5DE] bg-white p-3 text-xs text-[#4E5B55]">
-                <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#747C76]">{t("memory.originalTextLabel")}</p>
+              <div lang="en" className="mt-1.5 rounded-xl border border-[#e3dfd2] bg-white p-3 text-xs text-[#4c5044]">
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#65685c]">{t("memory.originalTextLabel")}</p>
                 <p className="whitespace-pre-wrap">{original}</p>
               </div>
             )}
@@ -162,14 +162,14 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
   return (
     <div className="mx-auto max-w-[1100px] space-y-6">
       {/* Header and query */}
-      <section className="rounded-[24px] border border-[#E6E5DE] bg-white p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)] sm:p-6">
+      <section className="rounded-[24px] border border-[#e3dfd2] bg-white p-5 shadow-[0_10px_28px_rgba(42,45,36,.04)] sm:p-6">
         <div className="flex items-start gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#EEF5F1] text-[#315B4C]">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#eef0e4] text-[#3c4f3a]">
             <Brain className="h-5 w-5" strokeWidth={1.8} />
           </div>
           <div>
-            <h2 className="text-lg font-semibold tracking-tight text-[#252B29]">{t("memory.title")}</h2>
-            <p className="mt-0.5 text-xs leading-relaxed text-[#747C76]">{t("memory.subtitle")}</p>
+            <h2 className="text-lg font-semibold tracking-tight text-[#2a2d24]">{t("memory.title")}</h2>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#65685c]">{t("memory.subtitle")}</p>
           </div>
         </div>
 
@@ -205,7 +205,7 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
       {checkpoints.length > 0 && <SectionNav items={checkpoints} ariaLabel={t("memory.checkpoints.label")} />}
 
       {loading && isBn && (
-        <div className="flex items-center gap-2 rounded-2xl border border-[#D9E4DD] bg-[#EEF5F1] px-4 py-3 text-xs font-medium text-[#264B3E]">
+        <div className="flex items-center gap-2 rounded-2xl border border-[#dde0cd] bg-[#eef0e4] px-4 py-3 text-xs font-medium text-[#2e4034]">
           <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.9} />
           {t("memory.translationLoading")}
         </div>
@@ -222,12 +222,12 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
       )}
 
       {!data && loading && (
-        <div className="rounded-[24px] border border-[#E6E5DE] bg-white p-8 text-center shadow-sm">
-          <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#315B4C]" strokeWidth={1.8} />
-          <p className="mt-3 text-sm font-semibold text-[#252B29]">
+        <div className="rounded-[24px] border border-[#e3dfd2] bg-white p-8 text-center shadow-sm">
+          <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#3c4f3a]" strokeWidth={1.8} />
+          <p className="mt-3 text-sm font-semibold text-[#2a2d24]">
             {isBn ? t("memory.translationLoading") : t("memory.loading")}
           </p>
-          <p className="mt-1 text-xs text-[#747C76]">
+          <p className="mt-1 text-xs text-[#65685c]">
             {isBn ? t("memory.translationLoadingHint") : t("memory.loadingHint")}
           </p>
         </div>
@@ -236,28 +236,28 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
       {data && (
         <>
           {/* Current Learning Status */}
-          <section id="memory-status" className="scroll-section rounded-[24px] border border-[#E6E5DE] bg-white p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)] sm:p-6">
+          <section id="memory-status" className="scroll-section rounded-[24px] border border-[#e3dfd2] bg-white p-5 shadow-[0_10px_28px_rgba(42,45,36,.04)] sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-semibold text-[#252B29]">{t("memory.currentStatusHeading")}</h3>
-              <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#747C76]">
+              <h3 className="text-base font-semibold text-[#2a2d24]">{t("memory.currentStatusHeading")}</h3>
+              <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#65685c]">
                 {data.currentLearningStatus.length}
               </span>
             </div>
             {data.currentLearningStatus.length === 0 ? (
-              <p className="mt-3 text-sm text-[#747C76]">{t("history.noMisconceptions")}</p>
+              <p className="mt-3 text-sm text-[#65685c]">{t("history.noMisconceptions")}</p>
             ) : (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {data.currentLearningStatus.map((item) => (
-                  <div key={item.id} className="rounded-2xl border border-[#E6E5DE] bg-[#FFFDF6] p-4">
+                  <div key={item.id} className="rounded-2xl border border-[#e3dfd2] bg-[#FFFDF6] p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-[#315B4C]">{item.topic}</span>
-                        <p className="break-all font-mono text-xs font-semibold text-[#252B29]">{item.misconceptionKey}</p>
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-[#3c4f3a]">{item.topic}</span>
+                        <p className="break-all font-mono text-xs font-semibold text-[#2a2d24]">{item.misconceptionKey}</p>
                       </div>
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           item.status === "MASTERED"
-                            ? "bg-[#EEF5F1] text-[#264B3E]"
+                            ? "bg-[#eef0e4] text-[#2e4034]"
                             : item.status === "REINFORCING"
                               ? "bg-[#FFF4D8] text-[#7A5A1C]"
                               : "bg-[#FBEEEE] text-[#A3392F]"
@@ -266,10 +266,10 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
                         {t(`status.${item.status}`)}
                       </span>
                     </div>
-                    <div className="mt-2 text-xs leading-relaxed text-[#4E5B55]">
+                    <div className="mt-2 text-xs leading-relaxed text-[#4c5044]">
                       {renderDynamic(`misconception:${item.id}`, item.description, item.originalDescription)}
                     </div>
-                    <p className="mt-2 text-[11px] text-[#747C76]">
+                    <p className="mt-2 text-[11px] text-[#65685c]">
                       {t("history.streakLabel")}: {item.correctTargetedStreak}/2 · {formatDateTime(item.lastSeenAt, lang)}
                     </p>
                   </div>
@@ -279,21 +279,21 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
           </section>
 
           {/* Learning Timeline */}
-          <section id="memory-timeline" className="scroll-section rounded-[24px] border border-[#E6E5DE] bg-white p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)] sm:p-6">
+          <section id="memory-timeline" className="scroll-section rounded-[24px] border border-[#e3dfd2] bg-white p-5 shadow-[0_10px_28px_rgba(42,45,36,.04)] sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-semibold text-[#252B29]">{t("memory.timelineHeading")}</h3>
-              <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#747C76]">
+              <h3 className="text-base font-semibold text-[#2a2d24]">{t("memory.timelineHeading")}</h3>
+              <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#65685c]">
                 {data.learningTimeline.length}
               </span>
             </div>
             {data.learningTimeline.length === 0 ? (
-              <p className="mt-3 text-sm text-[#747C76]">{t("history.noAttempts")}</p>
+              <p className="mt-3 text-sm text-[#65685c]">{t("history.noAttempts")}</p>
             ) : (
               <div className="mt-4 space-y-2">
                 {data.learningTimeline.map((event) => (
                   <div key={event.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#EFEEE8] bg-[#FFFDF6] p-3 text-[11px]">
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#252B29]">
+                      <p className="font-semibold text-[#2a2d24]">
                         {event.type === "RELAPSE"
                           ? t("history.timelineRelapse")
                           : event.type === "MASTERY_TRANSITION"
@@ -303,17 +303,17 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
                               : t("history.timelineIncorrect")}
                       </p>
                       {event.attemptId && (
-                        <p className="mt-0.5 break-all font-mono text-[10px] text-[#747C76]">
+                        <p className="mt-0.5 break-all font-mono text-[10px] text-[#65685c]">
                           {t("history.attemptId")}: {event.attemptId}
                         </p>
                       )}
                       {event.masteryEventId && (
-                        <p className="break-all font-mono text-[10px] text-[#747C76]">
+                        <p className="break-all font-mono text-[10px] text-[#65685c]">
                           {t("history.masteryEventId")}: {event.masteryEventId}
                         </p>
                       )}
                     </div>
-                    <time className="shrink-0 text-[#747C76]">{formatDateTime(event.occurredAt, lang)}</time>
+                    <time className="shrink-0 text-[#65685c]">{formatDateTime(event.occurredAt, lang)}</time>
                   </div>
                 ))}
               </div>
@@ -321,19 +321,19 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
           </section>
 
           {/* Geniffy Historical Memories */}
-          <section id="memory-records" className="scroll-section rounded-[24px] border border-[#E6E5DE] bg-white p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)] sm:p-6">
+          <section id="memory-records" className="scroll-section rounded-[24px] border border-[#e3dfd2] bg-white p-5 shadow-[0_10px_28px_rgba(42,45,36,.04)] sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-semibold text-[#252B29]">
+              <h3 className="text-base font-semibold text-[#2a2d24]">
                 {t("memory.recordsHeading")}
               </h3>
-              <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#747C76]">
+              <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#65685c]">
                 {data.memories.length}
               </span>
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#747C76]">{t("memory.providerRelationNote")}</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#65685c]">{t("memory.providerRelationNote")}</p>
 
             {data.memories.length === 0 ? (
-              <p className="mt-4 text-sm text-[#747C76]">{t("memory.noRecords")}</p>
+              <p className="mt-4 text-sm text-[#65685c]">{t("memory.noRecords")}</p>
             ) : (
               <div className="mt-4 space-y-2.5">
                 {data.memories.map((memory) => {
@@ -343,21 +343,21 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
                   const failed = failedKeys.has(memoryKey);
                   const isDeleting = deletingId === memory.id;
                   return (
-                    <div key={memory.id} className="flex flex-col gap-3 rounded-2xl border border-[#E6E5DE] bg-[#FFFDF6] p-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div key={memory.id} className="flex flex-col gap-3 rounded-2xl border border-[#e3dfd2] bg-[#FFFDF6] p-4 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1 space-y-1.5">
                         {failed ? (
                           renderDynamic(memoryKey, memory.text, memory.originalText)
                         ) : (
                           <>
-                            <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#252B29]">{memory.text}</p>
+                            <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#2a2d24]">{memory.text}</p>
                             {isBn && memory.originalText !== memory.text && (
                               <>
                                 <button type="button" onClick={() => toggleOriginal(toggleKey)} className="btn-quiet min-h-8 px-2 py-1 text-[11px]">
                                   {showOrig ? t("memory.hideOriginalText") : t("memory.originalText")}
                                 </button>
                                 {showOrig && (
-                                  <div lang="en" className="rounded-xl border border-[#E6E5DE] bg-white p-3 text-xs text-[#4E5B55]">
-                                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#747C76]">{t("memory.originalTextLabel")}</p>
+                                  <div lang="en" className="rounded-xl border border-[#e3dfd2] bg-white p-3 text-xs text-[#4c5044]">
+                                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#65685c]">{t("memory.originalTextLabel")}</p>
                                     <p className="whitespace-pre-wrap">{memory.originalText}</p>
                                   </div>
                                 )}
@@ -365,25 +365,25 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
                             )}
                           </>
                         )}
-                        <div className="flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-[#747C76]">
+                        <div className="flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-[#65685c]">
                           <span>{t("memory.recordIdLabel")}: #{memory.id}</span>
                           <span>• {memory.kind === "detail" ? t("memory.kindDetail") : memory.kind === "plan" ? t("memory.kindPlan") : memory.kind === "note" ? t("memory.kindNote") : memory.kind}</span>
                           <span>• {memory.status === "current" ? t("memory.statusCurrent") : memory.status === "clash" ? t("memory.statusClash") : memory.status}</span>
                           {memory.said_at && <span>• {formatDate(memory.said_at, lang)}</span>}
                         </div>
-                        <p className="break-all text-[10px] text-[#747C76]">
+                        <p className="break-all text-[10px] text-[#65685c]">
                           {memory.provenance.linked
                             ? `${t("memory.linkedAttempt")}: ${memory.provenance.attemptId ?? memory.provenance.masteryEventId}`
                             : t("memory.unlinkedMemory")}
                         </p>
                         {memory.provenance.generatedQuestionId && (
-                          <p className="break-all font-mono text-[10px] text-[#747C76]">{t("history.generatedQuestionId")}: {memory.provenance.generatedQuestionId}</p>
+                          <p className="break-all font-mono text-[10px] text-[#65685c]">{t("history.generatedQuestionId")}: {memory.provenance.generatedQuestionId}</p>
                         )}
                         {memory.provenance.masteryEventId && (
-                          <p className="break-all font-mono text-[10px] text-[#747C76]">{t("memory.masteryEvent")}: {memory.provenance.masteryEventId}</p>
+                          <p className="break-all font-mono text-[10px] text-[#65685c]">{t("memory.masteryEvent")}: {memory.provenance.masteryEventId}</p>
                         )}
                         {memory.provenance.correctionId && (
-                          <p className="break-all font-mono text-[10px] text-[#747C76]">{t("memory.correction")}: {memory.provenance.correctionId}</p>
+                          <p className="break-all font-mono text-[10px] text-[#65685c]">{t("memory.correction")}: {memory.provenance.correctionId}</p>
                         )}
                       </div>
 
@@ -404,9 +404,9 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
           </section>
 
           {/* Geniffy Synthesized Context */}
-          <section id="memory-context" className="scroll-section rounded-[24px] border border-[#D9E4DD] bg-[#EEF5F1]/70 p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)] sm:p-6">
-            <h3 className="text-base font-semibold text-[#252B29]">{t("memory.contextHeading")}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-[#747C76]">{t("memory.historicalContextNote")}</p>
+          <section id="memory-context" className="scroll-section rounded-[24px] border border-[#dde0cd] bg-[#eef0e4]/70 p-5 shadow-[0_10px_28px_rgba(42,45,36,.04)] sm:p-6">
+            <h3 className="text-base font-semibold text-[#2a2d24]">{t("memory.contextHeading")}</h3>
+            <p className="mt-1 text-xs leading-relaxed text-[#65685c]">{t("memory.historicalContextNote")}</p>
             <div className="mt-4 rounded-2xl border border-white/80 bg-white/85 p-4">
               {renderDynamic("context", data.context, data.originalContext)}
             </div>
@@ -433,10 +433,10 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
 
       {/* Delete memory confirmation */}
       {pendingDeleteMemory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#252B29]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="memory-delete-title">
-          <div className="w-full max-w-md rounded-[24px] border border-[#E6E5DE] bg-[#FFFDF6] p-6 shadow-2xl">
-            <h3 id="memory-delete-title" className="text-lg font-semibold text-[#252B29]">{t("memory.deleteTitle")}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#747C76]">{t("memory.deleteCopy")}</p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2a2d24]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="memory-delete-title">
+          <div className="w-full max-w-md rounded-[24px] border border-[#e3dfd2] bg-[#FFFDF6] p-6 shadow-2xl">
+            <h3 id="memory-delete-title" className="text-lg font-semibold text-[#2a2d24]">{t("memory.deleteTitle")}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-[#65685c]">{t("memory.deleteCopy")}</p>
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
@@ -462,13 +462,13 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
 
       {/* Forget Me confirmation */}
       {confirmForgetMe && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#252B29]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="forget-me-title">
-          <div className="w-full max-w-md rounded-[24px] border border-[#E6E5DE] bg-[#FFFDF6] p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2a2d24]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="forget-me-title">
+          <div className="w-full max-w-md rounded-[24px] border border-[#e3dfd2] bg-[#FFFDF6] p-6 shadow-2xl">
             <div className="flex items-center gap-2 text-[#8F1C13]">
               <ShieldAlert className="h-5 w-5" strokeWidth={1.8} />
               <h3 id="forget-me-title" className="text-lg font-semibold">{t("memory.confirmTitle")}</h3>
             </div>
-            <p className="mt-2 text-sm leading-relaxed text-[#747C76]">{t("memory.confirmDesc")}</p>
+            <p className="mt-2 text-sm leading-relaxed text-[#65685c]">{t("memory.confirmDesc")}</p>
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
                 type="button"

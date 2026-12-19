@@ -27,7 +27,7 @@ const StudyPlanView = lazy(() => import("./components/StudyPlanView").then((m) =
 const TopicSuggestionPanel = lazy(() => import("./components/TopicSuggestionPanel").then((m) => ({ default: m.TopicSuggestionPanel })));
 
 function ViewFallback() {
-  return <div aria-busy="true" className="min-h-[40vh] animate-pulse rounded-[22px] border border-[#E6E5DE] bg-white/60" />;
+  return <div aria-busy="true" className="min-h-[40vh] animate-pulse rounded-[22px] border border-[#e3dfd2] bg-white/60" />;
 }
 import { api, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type Subject } from "./lib/api";
 import { asLanguage, formatDate, prefersReducedMotion, scrollToSection } from "./lib/format";
@@ -46,7 +46,7 @@ const navItems: Array<{ id: Screen; label: string; icon: typeof Compass }> = [
 ];
 
 function Surface({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <section className={`rounded-[22px] border border-[#E6E5DE] bg-white ${className}`}>{children}</section>;
+  return <section className={`rounded-[22px] border border-[#e3dfd2] bg-white ${className}`}>{children}</section>;
 }
 
 export default function App() {
@@ -329,11 +329,11 @@ export default function App() {
   if (user.role === "TEACHER") {
     return (
       <>{bootOverlay}<SmoothFX />{veilOverlay}
-      <div className="min-h-[100dvh] bg-[#F5F4EF] p-6 text-[#252B29]">
+      <div className="min-h-[100dvh] bg-[#F5F4EF] p-6 text-[#2a2d24]">
         <Surface className="mx-auto max-w-4xl p-8">
-          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#315B4C]">{t("teacher.workspace")}</p>
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#3c4f3a]">{t("teacher.workspace")}</p>
           <h1 className="mt-3 text-3xl font-semibold">{t("teacher.signals")}</h1>
-          <p className="mt-3 max-w-xl text-[#747C76]">{t("teacher.protected")}</p>
+          <p className="mt-3 max-w-xl text-[#65685c]">{t("teacher.protected")}</p>
           <button type="button" onClick={logout} className="btn-destructive mt-8 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold">
             {t("logout")}
           </button>
@@ -352,7 +352,7 @@ export default function App() {
   const pageDescription = screen === "home" ? t("home.subtitle") : t("home.workspace");
 
   return (
-    <div className="relative min-h-[100dvh] bg-[#F5F4EF] text-[#252B29]">
+    <div className="relative min-h-[100dvh] bg-[#F5F4EF] text-[#2a2d24]">
       {bootOverlay}<SmoothFX />
       {veilOverlay}
       <div className="dashboard-atmosphere" aria-hidden="true">
@@ -363,8 +363,8 @@ export default function App() {
 
       <a href="#main-content" className="skip-link">{t("common.skipToContent")}</a>
 
-      <header className="app-header dash-enter sticky top-0 z-40 border-b border-[#E6E5DE] bg-[#F5F4EF]/92 backdrop-blur">
-        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-3 px-4 lg:px-8">
+      <header className="app-header dash-enter sticky top-0 z-40 border-b border-[#e3dfd2] bg-[#F5F4EF]/92 backdrop-blur">
+        <div className={`mx-auto flex h-[72px] items-center justify-between gap-3 px-4 transition-[max-width] duration-500 lg:px-8 ${screen === "tutor" || screen === "plan" ? "max-w-[1680px]" : "max-w-[1440px]"}`}>
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
@@ -379,17 +379,17 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowLanding(true)}
-              className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-2xl text-left transition-transform duration-200 hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2"
+              className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-2xl text-left transition-transform duration-200 hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] focus-visible:ring-offset-2"
               aria-label={t("landing.backToLanding")}
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#315B4C] text-white shadow-[0_8px_18px_rgba(49,91,76,.22)]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#3c4f3a] text-white shadow-[0_8px_18px_rgba(60,79,58,.22)]">
                 <GraduationCap className="h-5 w-5" strokeWidth={1.8} />
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold tracking-tight sm:text-base">
-                  {t("common.brand")} <span className="text-[#315B4C]">{t("common.aiLabel")}</span>
+                  {t("common.brand")} <span className="text-[#3c4f3a]">{t("common.aiLabel")}</span>
                 </span>
-                <span className="hidden truncate text-[11px] text-[#747C76] sm:block">{t("brandTagline")}</span>
+                <span className="hidden truncate text-[11px] text-[#65685c] sm:block">{t("brandTagline")}</span>
               </span>
             </button>
           </div>
@@ -400,12 +400,12 @@ export default function App() {
               onClick={() => setShowLanding(true)}
               aria-label={t("landing.backToLanding")}
               title={t("landing.backToLanding")}
-              className="btn-secondary btn-pill min-h-9 px-2.5 py-1 text-[11px] font-medium text-[#4E5B55] shadow-none"
+              className="btn-secondary btn-pill min-h-9 px-2.5 py-1 text-[11px] font-medium text-[#4c5044] shadow-none"
             >
               <ArrowLeft className="h-4 w-4" strokeWidth={1.8} />
               <span className="hidden md:inline">{t("landing.backShort")}</span>
             </button>
-            <span className="hidden max-w-[140px] truncate text-sm font-medium text-[#4E5B55] xl:block">{user.name}</span>
+            <span className="hidden max-w-[140px] truncate text-sm font-medium text-[#4c5044] xl:block">{user.name}</span>
             <button
               type="button"
               onClick={logout}
@@ -420,20 +420,20 @@ export default function App() {
         </div>
       </header>
 
-      <div className="relative z-10 mx-auto flex max-w-[1440px] items-start lg:gap-6 lg:px-6">
+      <div className={`relative z-10 mx-auto flex items-start transition-[max-width] duration-500 lg:gap-6 lg:px-6 ${screen === "tutor" || screen === "plan" ? "max-w-[1680px]" : "max-w-[1440px]"}`}>
         {mobileNav && (
           <button
             type="button"
             aria-label={t("common.closeMenu")}
             onClick={() => setMobileNav(false)}
-            className="fixed inset-0 z-40 bg-[#252B29]/45 backdrop-blur-[2px] lg:hidden"
+            className="fixed inset-0 z-40 bg-[#2a2d24]/45 backdrop-blur-[2px] lg:hidden"
           />
         )}
 
         <aside
           id="app-navigation"
           aria-label={t("common.menu")}
-          className={`dash-enter-aside fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#E6E5DE] bg-[#FFFDF6] p-5 shadow-2xl transition-[transform,visibility] duration-300 ease-out lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-transparent lg:bg-transparent lg:p-4 lg:shadow-none lg:backdrop-blur-none ${
+          className={`dash-enter-aside fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#e3dfd2] bg-[#FFFDF6] p-5 shadow-2xl transition-[transform,visibility] duration-300 ease-out lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-transparent lg:bg-transparent lg:p-4 lg:shadow-none lg:backdrop-blur-none ${
             mobileNav ? "visible translate-x-0" : "invisible -translate-x-full lg:visible lg:translate-x-0"
           }`}
         >
@@ -442,14 +442,14 @@ export default function App() {
               type="button"
               onClick={() => { setMobileNav(false); setShowLanding(true); }}
               aria-label={t("landing.backToLanding")}
-              className="flex min-h-11 items-center gap-2.5 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C]"
+              className="flex min-h-11 items-center gap-2.5 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]"
             >
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#315B4C] text-white">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#3c4f3a] text-white">
                 <GraduationCap className="h-4.5 w-4.5" strokeWidth={1.8} />
               </span>
               <span>
-                <span className="block text-sm font-semibold">{t("common.brand")} <span className="text-[#315B4C]">{t("common.aiLabel")}</span></span>
-                <span className="block text-[10px] text-[#747C76]">{t("brandTagline")}</span>
+                <span className="block text-sm font-semibold">{t("common.brand")} <span className="text-[#3c4f3a]">{t("common.aiLabel")}</span></span>
+                <span className="block text-[10px] text-[#65685c]">{t("brandTagline")}</span>
               </span>
             </button>
             <button
@@ -462,7 +462,7 @@ export default function App() {
             </button>
           </div>
 
-          <div className="sidebar-card rounded-[20px] border border-white/65 bg-[#FFFDF6]/[.68] p-2 shadow-[0_8px_28px_rgba(37,43,41,.045)] backdrop-blur-[14px]">
+          <div className="sidebar-card rounded-[20px] border border-white/65 bg-[#FFFDF6]/[.68] p-2 shadow-[0_8px_28px_rgba(42,45,36,.045)] backdrop-blur-[14px]">
             <nav className="smooth-scroll space-y-1.5 overflow-y-auto pr-0.5" aria-label={t("common.menu")}>
               {navItems.map(({ id, label, icon: Icon }) => {
                 const active = screen === id;
@@ -472,13 +472,13 @@ export default function App() {
                     type="button"
                     onClick={() => navigate(id)}
                     aria-current={active ? "page" : undefined}
-                    className={`sidebar-link group flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFDF6] ${
+                    className={`sidebar-link group flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFDF6] ${
                       active
-                        ? "bg-[#315B4C] text-white shadow-[0_10px_22px_rgba(49,91,76,.2)]"
-                        : "text-[#56625C] hover:bg-[#F1F0EA] hover:text-[#252B29] active:bg-[#E9E7DE]"
+                        ? "bg-[#3c4f3a] text-white shadow-[0_10px_22px_rgba(60,79,58,.2)]"
+                        : "text-[#565a4c] hover:bg-[#F1F0EA] hover:text-[#2a2d24] active:bg-[#E9E7DE]"
                     }`}
                   >
-                    <Icon className={`h-5 w-5 shrink-0 ${active ? "text-white" : "text-[#6C7872] group-hover:text-[#315B4C]"}`} strokeWidth={1.8} />
+                    <Icon className={`h-5 w-5 shrink-0 ${active ? "text-white" : "text-[#6a6e60] group-hover:text-[#3c4f3a]"}`} strokeWidth={1.8} />
                     <span className="min-w-0 flex-1 break-words leading-snug">{t(label)}</span>
                     {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFF4D8]" aria-hidden="true" />}
                   </button>
@@ -487,15 +487,15 @@ export default function App() {
             </nav>
           </div>
 
-          <div className="mt-5 shrink-0 rounded-2xl border border-[#E6E5DE] bg-white p-4 shadow-[0_8px_20px_rgba(37,43,41,.04)]">
-            <div className="flex items-center gap-2 text-[#315B4C]">
-              <span className="grid h-7 w-7 place-items-center rounded-xl bg-[#EEF5F1]">
+          <div className="mt-5 shrink-0 rounded-2xl border border-[#e3dfd2] bg-white p-4 shadow-[0_8px_20px_rgba(42,45,36,.04)]">
+            <div className="flex items-center gap-2 text-[#3c4f3a]">
+              <span className="grid h-7 w-7 place-items-center rounded-xl bg-[#eef0e4]">
                 <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />
               </span>
               <p className="text-xs font-semibold leading-snug">{t("home.adaptiveLoop")}</p>
             </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-[#747C76]">{t("home.adaptiveLoopCopy")}</p>
-            <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#EEF5F1] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#315B4C]">
+            <p className="mt-2 text-[11px] leading-relaxed text-[#65685c]">{t("home.adaptiveLoopCopy")}</p>
+            <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#eef0e4] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#3c4f3a]">
               <Sparkles className="h-3 w-3" strokeWidth={1.9} /> {t("home.memoryOn")}
             </div>
           </div>
@@ -506,9 +506,9 @@ export default function App() {
           <div key={screen} className="view-enter">
           <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-[.18em] text-[#315B4C]">{t(activeNav.label)}</p>
-              <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#252B29] sm:text-3xl lg:text-4xl">{pageTitle}</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#747C76]">{pageDescription}</p>
+              <p className="text-xs font-bold uppercase tracking-[.18em] text-[#3c4f3a]">{t(activeNav.label)}</p>
+              <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#2a2d24] sm:text-3xl lg:text-4xl">{pageTitle}</h1>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#65685c]">{pageDescription}</p>
             </div>
             {(screen === "subjects" || screen === "home") && (
               <button
@@ -621,7 +621,7 @@ function HomeView({
   return (
     <div className="space-y-6">
       <div className="grid gap-5 lg:grid-cols-[1.35fr_.65fr]">
-        <Surface className="relative overflow-hidden border-none !bg-[#315B4C] p-7 text-white shadow-[0_20px_50px_rgba(49,91,76,.2)]">
+        <Surface className="continue-card relative overflow-hidden border-none p-7 text-white">
           <div className="relative z-10 max-w-lg">
             <p className="text-xs font-bold uppercase tracking-[.18em] text-[#FFF4D8]">{t("home.continue")}</p>
             <h2 className="mt-4 text-3xl font-semibold tracking-tight">{latest ? latest.topic : next ? next.name : t("home.firstSubject")}</h2>
@@ -638,7 +638,7 @@ function HomeView({
             <button
               type="button"
               onClick={latest ? onProgress : next ? onTutor : onSubjects}
-              className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#315B4C] transition hover:bg-[#FFF4D8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#315B4C]"
+              className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#3c4f3a] transition hover:bg-[#FFF4D8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#3c4f3a]"
             >
               {latest ? t("home.reviewActivity") : next ? t("home.openTutor") : t("home.addFirst")}
               <ChevronRight className="h-4 w-4" strokeWidth={1.9} />
@@ -648,9 +648,9 @@ function HomeView({
         </Surface>
 
         <Surface className="p-7">
-          <p className="text-sm font-semibold text-[#252B29]">{t("home.todaySignal")}</p>
-          <p className="mt-6 text-5xl font-semibold tracking-tight text-[#315B4C]">{activeMisconceptions}</p>
-          <p className="mt-2 text-sm leading-relaxed text-[#747C76]">{t("home.activeConcepts")}</p>
+          <p className="text-sm font-semibold text-[#2a2d24]">{t("home.todaySignal")}</p>
+          <p className="mt-6 text-5xl font-semibold tracking-tight text-[#3c4f3a]">{activeMisconceptions}</p>
+          <p className="mt-2 text-sm leading-relaxed text-[#65685c]">{t("home.activeConcepts")}</p>
           <button type="button" onClick={onTutor} className="btn-quiet mt-6 min-h-10 px-0 text-sm">
             {t("home.practice")} <ChevronRight className="h-4 w-4" strokeWidth={1.9} />
           </button>
@@ -665,7 +665,7 @@ function HomeView({
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold tracking-tight text-[#252B29]">{t("home.yourSubjects")}</h2>
+          <h2 className="text-lg font-semibold tracking-tight text-[#2a2d24]">{t("home.yourSubjects")}</h2>
           <button type="button" onClick={onSubjects} className="btn-quiet min-h-10 px-2 text-sm">
             {t("home.viewLibrary")} <ChevronRight className="h-4 w-4" strokeWidth={1.9} />
           </button>
@@ -686,9 +686,9 @@ function HomeView({
               const studied = progress?.lastStudiedAt ? formatDate(progress.lastStudiedAt, lang) : null;
               return (
                 <article key={subject.id} className="h-full">
-                  <Surface className="h-full p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[#315B4C]/50 hover:shadow-[0_14px_34px_rgba(37,43,41,.07)]">
+                  <Surface className="h-full p-5 transition duration-200 hover:-translate-y-0.5 hover:border-[#3c4f3a]/50 hover:shadow-[0_14px_34px_rgba(42,45,36,.07)]">
                     <div className="flex items-start justify-between gap-3">
-                      <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#EEF5F1] text-[#315B4C]">
+                      <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#eef0e4] text-[#3c4f3a]">
                         <BookOpen className="h-5 w-5" strokeWidth={1.8} />
                       </span>
                       <button
@@ -699,22 +699,22 @@ function HomeView({
                         {t("subjects.library.openSubject")} <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.9} />
                       </button>
                     </div>
-                    <h3 className="mt-4 text-base font-semibold tracking-tight text-[#252B29]">{subject.name}</h3>
-                    <p className="mt-1 line-clamp-2 min-h-[2.25rem] text-xs leading-relaxed text-[#747C76]">
+                    <h3 className="mt-4 text-base font-semibold tracking-tight text-[#2a2d24]">{subject.name}</h3>
+                    <p className="mt-1 line-clamp-2 min-h-[2.25rem] text-xs leading-relaxed text-[#65685c]">
                       {subject.description || subject.learningGoal || t("subjects.library.noDescription")}
                     </p>
-                    <div className="mt-4 space-y-2 border-t border-[#EFEEE8] pt-3 text-[11px] text-[#747C76]">
+                    <div className="mt-4 space-y-2 border-t border-[#EFEEE8] pt-3 text-[11px] text-[#65685c]">
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <span>{t("subjects.library.savedTopics", { count: subject._count?.topics ?? subject.topics?.length ?? 0 })}</span>
                         {hasProgress && progress && (
-                          <span className="font-semibold text-[#315B4C]">
+                          <span className="font-semibold text-[#3c4f3a]">
                             {t("subjects.library.progressMastery", { percent: progress.percent ?? 0 })}
                           </span>
                         )}
                       </div>
                       {hasProgress && progress?.percent !== null && (
                         <div className="h-1.5 overflow-hidden rounded-full bg-[#F5F4EF]">
-                          <div className="h-full rounded-full bg-[#315B4C]" style={{ width: `${progress?.percent ?? 0}%` }} />
+                          <div className="h-full rounded-full bg-[#3c4f3a]" style={{ width: `${progress?.percent ?? 0}%` }} />
                         </div>
                       )}
                       <p>
@@ -789,13 +789,13 @@ function SubjectsView({
       <section id="subjects-saved" className="scroll-section space-y-5">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
-            <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#315B4C]">{t("subjects.library.eyebrow")}</p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#252B29]">{t("subjects.library.heading")}</h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#747C76]">{t("subjects.library.description")}</p>
+            <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#3c4f3a]">{t("subjects.library.eyebrow")}</p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#2a2d24]">{t("subjects.library.heading")}</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#65685c]">{t("subjects.library.description")}</p>
           </div>
           <div className="relative w-full lg:max-w-xs">
             <label htmlFor="saved-subjects-search" className="sr-only">{t("subjects.library.searchLabel")}</label>
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#747C76]" strokeWidth={1.8} />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65685c]" strokeWidth={1.8} />
             <input
               id="saved-subjects-search"
               type="search"
@@ -809,7 +809,7 @@ function SubjectsView({
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label={t("common.clearSearch")}
-                className="absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-[#747C76] transition-colors hover:bg-[#F5F4EF] hover:text-[#252B29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C]"
+                className="absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-[#65685c] transition-colors hover:bg-[#F5F4EF] hover:text-[#2a2d24] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]"
               >
                 <X className="h-4 w-4" strokeWidth={1.8} />
               </button>
@@ -818,7 +818,7 @@ function SubjectsView({
         </div>
 
         {subjects.length > 0 && filteredSubjects.length > 0 && (
-          <p className="text-xs font-medium text-[#747C76]">
+          <p className="text-xs font-medium text-[#65685c]">
             {t("subjects.library.searchResults", { count: filteredSubjects.length })}
           </p>
         )}
@@ -832,10 +832,10 @@ function SubjectsView({
             onClick={onAdd}
           />
         ) : filteredSubjects.length === 0 ? (
-          <div className="rounded-[22px] border border-dashed border-[#D9E4DD] bg-[#FFFDF6] p-8 text-center">
-            <Search className="mx-auto h-7 w-7 text-[#315B4C]" strokeWidth={1.6} />
-            <h3 className="mt-3 text-base font-semibold text-[#252B29]">{t("subjects.library.noResultsTitle")}</h3>
-            <p className="mt-1 text-xs text-[#747C76]">{t("subjects.library.noResultsCopy")}</p>
+          <div className="rounded-[22px] border border-dashed border-[#dde0cd] bg-[#FFFDF6] p-8 text-center">
+            <Search className="mx-auto h-7 w-7 text-[#3c4f3a]" strokeWidth={1.6} />
+            <h3 className="mt-3 text-base font-semibold text-[#2a2d24]">{t("subjects.library.noResultsTitle")}</h3>
+            <p className="mt-1 text-xs text-[#65685c]">{t("subjects.library.noResultsCopy")}</p>
             <button type="button" onClick={() => setQuery("")} className="btn-secondary mt-4 min-h-10 px-4 text-xs">
               {t("subjects.library.clearSearch")}
             </button>
@@ -853,52 +853,52 @@ function SubjectsView({
               return (
                 <article
                   key={subject.id}
-                  className={`flex h-full flex-col rounded-[22px] border bg-white p-5 shadow-[0_8px_24px_rgba(37,43,41,.035)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(37,43,41,.09)] ${
-                    isSelected ? "border-[#315B4C]/60 ring-1 ring-[#DCE7DE]" : "border-[#E6E5DE] hover:border-[#315B4C]/45"
+                  className={`flex h-full flex-col rounded-[22px] border bg-white p-5 shadow-[0_8px_24px_rgba(42,45,36,.035)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(42,45,36,.09)] ${
+                    isSelected ? "border-[#3c4f3a]/60 ring-1 ring-[#e0e3d2]" : "border-[#e3dfd2] hover:border-[#3c4f3a]/45"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#EEF5F1] text-[#315B4C]">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#eef0e4] text-[#3c4f3a]">
                       <BookOpen className="h-5 w-5" strokeWidth={1.8} />
                     </span>
                     {subject.academicLevel && (
-                      <span className="inline-flex max-w-[65%] items-center gap-1 rounded-full border border-[#E6E5DE] bg-[#FFFDF6] px-2.5 py-1 text-[10px] font-semibold leading-tight text-[#4E5B55]">
+                      <span className="inline-flex max-w-[65%] items-center gap-1 rounded-full border border-[#e3dfd2] bg-[#FFFDF6] px-2.5 py-1 text-[10px] font-semibold leading-tight text-[#4c5044]">
                         <GraduationCap className="h-3 w-3 shrink-0" strokeWidth={1.9} />
                         <span className="break-words">{subject.academicLevel}</span>
                       </span>
                     )}
                   </div>
 
-                  <h3 className="mt-4 text-lg font-semibold leading-snug tracking-tight text-[#252B29]">{subject.name}</h3>
-                  <p className="mt-1.5 line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-[#747C76]">
+                  <h3 className="mt-4 text-lg font-semibold leading-snug tracking-tight text-[#2a2d24]">{subject.name}</h3>
+                  <p className="mt-1.5 line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-[#65685c]">
                     {subject.description || subject.learningGoal || t("subjects.library.noDescription")}
                   </p>
 
                   <div className="mt-4 flex-1 space-y-3 border-t border-[#EFEEE8] pt-3.5">
-                    <p className="text-xs font-medium text-[#4E5B55]">
+                    <p className="text-xs font-medium text-[#4c5044]">
                       {t("subjects.library.savedTopics", { count: topicsCount })}
                     </p>
 
                     {hasProgress && progress ? (
                       <div>
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="text-[#747C76]">{t("subjects.library.progressLabel")}</span>
-                          <span className="font-semibold text-[#315B4C]">
+                          <span className="text-[#65685c]">{t("subjects.library.progressLabel")}</span>
+                          <span className="font-semibold text-[#3c4f3a]">
                             {t("subjects.library.progressMastery", { percent: progress.percent ?? 0 })}
                           </span>
                         </div>
                         <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F5F4EF]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent ?? 0} aria-label={t("subjects.library.progressLabel")}>
-                          <div className="h-full rounded-full bg-[#315B4C] transition-[width] duration-500" style={{ width: `${progress.percent ?? 0}%` }} />
+                          <div className="h-full rounded-full bg-[#3c4f3a] transition-[width] duration-500" style={{ width: `${progress.percent ?? 0}%` }} />
                         </div>
-                        <p className="mt-1.5 text-[11px] text-[#747C76]">
+                        <p className="mt-1.5 text-[11px] text-[#65685c]">
                           {t("subjects.library.progressDetail", { correct: progress.correctAttempts, total: progress.attempts })}
                         </p>
                       </div>
                     ) : (
-                      <p className="text-xs text-[#747C76]">{t("subjects.library.progressNotStarted")}</p>
+                      <p className="text-xs text-[#65685c]">{t("subjects.library.progressNotStarted")}</p>
                     )}
 
-                    <p className="text-[11px] text-[#747C76]">
+                    <p className="text-[11px] text-[#65685c]">
                       {studied ? `${t("subjects.library.lastStudied")}: ${studied}` : t("subjects.library.notStudied")}
                     </p>
                   </div>
@@ -922,16 +922,16 @@ function SubjectsView({
             <Surface className="p-5 sm:p-6">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#315B4C]">{t("home.learningPath")}</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#3c4f3a]">{t("home.learningPath")}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#252B29]">{selected.name}</h2>
+                    <h2 className="text-2xl font-semibold tracking-tight text-[#2a2d24]">{selected.name}</h2>
                     {selected.academicLevel && (
-                      <span className="rounded-full border border-[#E6E5DE] bg-[#FFFDF6] px-2.5 py-1 text-[10px] font-semibold text-[#4E5B55]">
+                      <span className="rounded-full border border-[#e3dfd2] bg-[#FFFDF6] px-2.5 py-1 text-[10px] font-semibold text-[#4c5044]">
                         {selected.academicLevel}
                       </span>
                     )}
                   </div>
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#747C76]">
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#65685c]">
                     {selected.description || selected.learningGoal || t("subjects.library.noDescription")}
                   </p>
 
@@ -939,22 +939,22 @@ function SubjectsView({
                     {selectedAttempts > 0 && selectedProgress ? (
                       <>
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="text-[#747C76]">{t("subjects.library.progressLabel")}</span>
-                          <span className="font-semibold text-[#315B4C]">
+                          <span className="text-[#65685c]">{t("subjects.library.progressLabel")}</span>
+                          <span className="font-semibold text-[#3c4f3a]">
                             {t("subjects.library.progressMastery", { percent: selectedProgress.percent ?? 0 })}
                           </span>
                         </div>
                         <div className="h-2 overflow-hidden rounded-full bg-[#F5F4EF]">
-                          <div className="h-full rounded-full bg-[#315B4C]" style={{ width: `${selectedProgress.percent ?? 0}%` }} />
+                          <div className="h-full rounded-full bg-[#3c4f3a]" style={{ width: `${selectedProgress.percent ?? 0}%` }} />
                         </div>
-                        <p className="text-[11px] text-[#747C76]">
+                        <p className="text-[11px] text-[#65685c]">
                           {t("subjects.library.progressDetail", { correct: selectedProgress.correctAttempts, total: selectedProgress.attempts })}
                         </p>
                       </>
                     ) : (
-                      <p className="text-xs text-[#747C76]">{t("subjects.library.progressNotStarted")}</p>
+                      <p className="text-xs text-[#65685c]">{t("subjects.library.progressNotStarted")}</p>
                     )}
-                    <p className="text-[11px] text-[#747C76]">
+                    <p className="text-[11px] text-[#65685c]">
                       {selectedProgress?.lastStudiedAt
                         ? `${t("subjects.library.lastStudied")}: ${formatDate(selectedProgress.lastStudiedAt, lang)}`
                         : t("subjects.library.notStudied")}
@@ -972,22 +972,22 @@ function SubjectsView({
               </div>
 
               <div className="mt-6 border-t border-[#EFEEE8] pt-5">
-                <h3 className="text-sm font-semibold text-[#252B29]">{t("subjects.library.topicsHeading")}</h3>
+                <h3 className="text-sm font-semibold text-[#2a2d24]">{t("subjects.library.topicsHeading")}</h3>
                 <div className="mt-3 space-y-2.5">
                   {(selected.topics || []).length === 0 ? (
-                    <p className="text-sm leading-relaxed text-[#747C76]">{t("subjects.library.noTopics")}</p>
+                    <p className="text-sm leading-relaxed text-[#65685c]">{t("subjects.library.noTopics")}</p>
                   ) : (
                     (selected.topics || []).map((topic, index) => {
                       const effectiveStatus = topic.progress?.[0]?.status ?? topic.status ?? "NOT_STARTED";
                       const masteryLevel = topic.progress?.[0]?.masteryLevel;
                       return (
                         <div key={topic.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#EFEEE8] bg-[#FFFDF6] p-3.5">
-                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-[#315B4C] shadow-sm">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-[#3c4f3a] shadow-sm">
                             {index + 1}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold leading-snug text-[#252B29]">{topic.title}</p>
-                            <p className="mt-0.5 text-xs text-[#747C76]">
+                            <p className="text-sm font-semibold leading-snug text-[#2a2d24]">{topic.title}</p>
+                            <p className="mt-0.5 text-xs text-[#65685c]">
                               {t(`subjects.topicStatus.${effectiveStatus}`)}
                               {typeof masteryLevel === "number" ? ` · ${t("subjects.library.progressMastery", { percent: masteryLevel })}` : ""}
                             </p>
@@ -1102,9 +1102,9 @@ function TutorView({
       )}
 
       {subjects.length > 0 && (
-        <div className="space-y-3 rounded-[22px] border border-[#E6E5DE] bg-white p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)]">
+        <div className="space-y-3 rounded-[22px] border border-[#e3dfd2] bg-white p-5 shadow-[0_10px_28px_rgba(42,45,36,.04)]">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-[#747C76]">
+            <label className="min-w-0 flex-1 text-xs font-semibold uppercase tracking-wide text-[#65685c]">
               {t("tutor.chooseSubject")}
               <select
                 aria-label={t("tutor.chooseSubject")}
@@ -1168,11 +1168,11 @@ function TutorView({
 function Metric({ icon: Icon, label, value }: { icon: typeof BookOpen; label: string; value: number }) {
   return (
     <Surface className="p-5">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EEF5F1] text-[#315B4C]">
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#eef0e4] text-[#3c4f3a]">
         <Icon className="h-4.5 w-4.5" strokeWidth={1.8} />
       </span>
-      <p className="mt-4 text-3xl font-semibold tracking-tight text-[#252B29]">{value}</p>
-      <p className="mt-1 text-sm text-[#747C76]">{label}</p>
+      <p className="mt-4 text-3xl font-semibold tracking-tight text-[#2a2d24]">{value}</p>
+      <p className="mt-1 text-sm text-[#65685c]">{label}</p>
     </Surface>
   );
 }
@@ -1188,11 +1188,11 @@ function EmptyView({
 }) {
   return (
     <Surface className="p-8 text-center">
-      <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#EEF5F1] text-[#315B4C]">
+      <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#eef0e4] text-[#3c4f3a]">
         <Icon className="h-6 w-6" strokeWidth={1.7} />
       </span>
-      <h2 className="mt-4 text-xl font-semibold tracking-tight text-[#252B29]">{title}</h2>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#747C76]">{copy}</p>
+      <h2 className="mt-4 text-xl font-semibold tracking-tight text-[#2a2d24]">{title}</h2>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#65685c]">{copy}</p>
       <button type="button" onClick={onClick} className="btn-primary mt-6 min-h-11 px-4 text-sm">
         {action}
       </button>
@@ -1206,12 +1206,12 @@ function SettingsView({ user, onLanguage }: { user: AuthUser; onLanguage: () => 
     <div className="max-w-2xl space-y-5">
       <Surface className="p-6">
         <div className="flex items-center gap-4">
-          <div className="grid h-12 w-12 place-items-center rounded-full bg-[#315B4C] text-white">
+          <div className="grid h-12 w-12 place-items-center rounded-full bg-[#3c4f3a] text-white">
             <CircleUserRound strokeWidth={1.8} />
           </div>
           <div className="min-w-0">
-            <h2 className="truncate font-semibold text-[#252B29]">{user.name}</h2>
-            <p className="truncate text-sm text-[#747C76]">{user.email}</p>
+            <h2 className="truncate font-semibold text-[#2a2d24]">{user.name}</h2>
+            <p className="truncate text-sm text-[#65685c]">{user.email}</p>
           </div>
         </div>
       </Surface>
@@ -1219,20 +1219,20 @@ function SettingsView({ user, onLanguage }: { user: AuthUser; onLanguage: () => 
         <button
           type="button"
           onClick={onLanguage}
-          className="flex min-h-16 w-full items-center justify-between gap-4 p-5 text-left transition-colors hover:bg-[#FFFDF6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#315B4C]"
+          className="flex min-h-16 w-full items-center justify-between gap-4 p-5 text-left transition-colors hover:bg-[#FFFDF6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3c4f3a]"
         >
           <span>
-            <span className="block text-sm font-semibold text-[#252B29]">{t("settings.language")}</span>
-            <span className="mt-1 block text-xs text-[#747C76]">{t("settings.languageCopy")}</span>
+            <span className="block text-sm font-semibold text-[#2a2d24]">{t("settings.language")}</span>
+            <span className="mt-1 block text-xs text-[#65685c]">{t("settings.languageCopy")}</span>
           </span>
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#E6E5DE] bg-[#FFFDF6] px-3 py-1.5 text-xs font-semibold text-[#315B4C]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#e3dfd2] bg-[#FFFDF6] px-3 py-1.5 text-xs font-semibold text-[#3c4f3a]">
             <Languages className="h-4 w-4" strokeWidth={1.8} />
             {t("langToggle")}
           </span>
         </button>
         <div className="p-5">
-          <p className="text-sm font-semibold text-[#252B29]">{t("settings.preferences")}</p>
-          <p className="mt-1 text-xs leading-relaxed text-[#747C76]">{t("settings.preferencesCopy")}</p>
+          <p className="text-sm font-semibold text-[#2a2d24]">{t("settings.preferences")}</p>
+          <p className="mt-1 text-xs leading-relaxed text-[#65685c]">{t("settings.preferencesCopy")}</p>
         </div>
       </Surface>
     </div>

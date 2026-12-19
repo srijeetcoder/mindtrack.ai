@@ -175,7 +175,7 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center smooth-scroll overflow-y-auto bg-[#252B29]/45 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center smooth-scroll overflow-y-auto bg-[#2a2d24]/45 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="subject-setup-title"
@@ -183,11 +183,11 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
         if (event.target === event.currentTarget && !loading) onClose();
       }}
     >
-      <div className="my-4 w-full max-w-2xl rounded-[24px] border border-[#E6E5DE] bg-[#FFFDF6] p-5 shadow-2xl sm:p-7">
+      <div className="my-4 w-full max-w-2xl rounded-[24px] border border-[#e3dfd2] bg-[#FFFDF6] p-5 shadow-2xl sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#315B4C]">{t("subjects.setup.eyebrow")}</p>
-            <h2 id="subject-setup-title" className="mt-2 text-2xl font-semibold tracking-tight text-[#252B29]">{t("subjects.setup.title")}</h2>
+            <p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#3c4f3a]">{t("subjects.setup.eyebrow")}</p>
+            <h2 id="subject-setup-title" className="mt-2 text-2xl font-semibold tracking-tight text-[#2a2d24]">{t("subjects.setup.title")}</h2>
           </div>
           <button
             type="button"
@@ -206,7 +206,7 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
             role="tab"
             aria-selected={mode === "manual"}
             onClick={() => { setMode("manual"); setError(""); }}
-            className={`min-h-11 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] ${mode === "manual" ? "bg-white text-[#315B4C] shadow-sm" : "text-[#747C76] hover:text-[#252B29]"}`}
+            className={`min-h-11 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] ${mode === "manual" ? "bg-white text-[#3c4f3a] shadow-sm" : "text-[#65685c] hover:text-[#2a2d24]"}`}
           >
             {t("subjects.setup.manual")}
           </button>
@@ -215,7 +215,7 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
             role="tab"
             aria-selected={mode === "ai"}
             onClick={() => { setMode("ai"); setError(""); }}
-            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] ${mode === "ai" ? "bg-white text-[#315B4C] shadow-sm" : "text-[#747C76] hover:text-[#252B29]"}`}
+            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] ${mode === "ai" ? "bg-white text-[#3c4f3a] shadow-sm" : "text-[#65685c] hover:text-[#2a2d24]"}`}
           >
             <Sparkles className="h-4 w-4" strokeWidth={1.8} /> {t("subjects.setup.ai")}
           </button>
@@ -223,7 +223,7 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
 
         {mode === "ai" ? (
           <div className="mt-6 space-y-4">
-            <label className="block text-sm font-medium text-[#252B29]">
+            <label className="block text-sm font-medium text-[#2a2d24]">
               {t("subjects.setup.syllabus")}
               <textarea
                 value={syllabus}
@@ -246,7 +246,7 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
         ) : (
           <form onSubmit={proposalReady ? (e) => { e.preventDefault(); void confirmAi(); } : createManual} className="mt-6 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm font-medium text-[#252B29]">
+              <label className="block text-sm font-medium text-[#2a2d24]">
                 {t("subjects.setup.name")}
                 <input
                   required
@@ -256,7 +256,7 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
                   className="input-field mt-2 min-h-11 w-full px-3 py-2.5 text-sm"
                 />
               </label>
-              <label className="block text-sm font-medium text-[#252B29]">
+              <label className="block text-sm font-medium text-[#2a2d24]">
                 {t("subjects.setup.level")}
                 <input
                   value={academicLevel}
@@ -266,7 +266,7 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
                 />
               </label>
             </div>
-            <label className="block text-sm font-medium text-[#252B29]">
+            <label className="block text-sm font-medium text-[#2a2d24]">
               {t("subjects.setup.goal")}
               <textarea
                 value={goal}
@@ -289,7 +289,7 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
                         type="checkbox"
                         checked={duplicateAcknowledged}
                         onChange={(e) => setDuplicateAcknowledged(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 accent-[#315B4C]"
+                        className="mt-0.5 h-4 w-4 accent-[#3c4f3a]"
                       />
                       <span>{t("subjects.setup.duplicateConfirm")}</span>
                     </label>
@@ -300,7 +300,7 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
 
             <div>
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-medium text-[#252B29]">
+                <p className="text-sm font-medium text-[#2a2d24]">
                   {proposalReady ? t("subjects.setup.reviewTopics") : t("subjects.setup.optionalTopics")}
                 </p>
                 <button

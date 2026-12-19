@@ -64,8 +64,8 @@ export function TopicSuggestionPanel({ subjectId, onCreated }: { subjectId: stri
 
   return (
     <div className="rounded-2xl border border-[#EAD9AD] bg-[#FFFDF6] p-4">
-      <p className="text-sm font-semibold text-[#252B29]">{t("subjects.topics.suggestTitle")}</p>
-      <p className="mt-1 text-xs leading-relaxed text-[#747C76]">{t("subjects.topics.suggestCopy")}</p>
+      <p className="text-sm font-semibold text-[#2a2d24]">{t("subjects.topics.suggestTitle")}</p>
+      <p className="mt-1 text-xs leading-relaxed text-[#65685c]">{t("subjects.topics.suggestCopy")}</p>
       <textarea
         value={source}
         onChange={(event) => setSource(event.target.value)}
@@ -79,7 +79,7 @@ export function TopicSuggestionPanel({ subjectId, onCreated }: { subjectId: stri
       </button>
       {topics.length > 0 && (
         <div className="mt-4 space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#315B4C]">{t("subjects.topics.review")}</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#3c4f3a]">{t("subjects.topics.review")}</p>
           {topics.map((topic, index) => (
             <div key={`${index}-${topic}`} className="flex gap-2">
               <input

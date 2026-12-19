@@ -22,12 +22,12 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
 
   if (loading && !dashboard) {
     return (
-      <div className="rounded-[24px] border border-[#E6E5DE] bg-white p-8 text-center shadow-sm">
-        <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#315B4C]" strokeWidth={1.8} />
-        <p className="mt-3 text-sm font-semibold text-[#252B29]">
+      <div className="rounded-[24px] border border-[#e3dfd2] bg-white p-8 text-center shadow-sm">
+        <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#3c4f3a]" strokeWidth={1.8} />
+        <p className="mt-3 text-sm font-semibold text-[#2a2d24]">
           {isBn ? t("history.translationLoading") : t("history.loading")}
         </p>
-        <p className="mt-1 text-xs text-[#747C76]">
+        <p className="mt-1 text-xs text-[#65685c]">
           {isBn ? t("history.translationLoadingHint") : t("history.loadingHint")}
         </p>
       </div>
@@ -52,7 +52,7 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
       label: t("history.totalAttempts"),
       value: dashboard.stats.totalAttempts,
       icon: Clock,
-      tone: "bg-[#F5F4EF] text-[#315B4C]",
+      tone: "bg-[#F5F4EF] text-[#3c4f3a]",
     },
     {
       label: t("history.active"),
@@ -70,7 +70,7 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
       label: t("history.mastered"),
       value: dashboard.stats.masteredMisconceptions,
       icon: Award,
-      tone: "bg-[#EEF5F1] text-[#315B4C]",
+      tone: "bg-[#eef0e4] text-[#3c4f3a]",
     },
   ];
 
@@ -100,8 +100,8 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
             {showOrig ? t("common.hideOriginal") : t("common.viewOriginal")}
           </button>
           {showOrig && (
-            <span lang="en" className="mt-1 block w-full rounded-lg border border-[#E6E5DE] bg-white p-2 text-xs text-[#4E5B55]">
-              <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#747C76]">
+            <span lang="en" className="mt-1 block w-full rounded-lg border border-[#e3dfd2] bg-white p-2 text-xs text-[#4c5044]">
+              <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#65685c]">
                 {t("history.originalTextLabel")}
               </span>
               <span className="whitespace-pre-wrap">{original}</span>
@@ -118,7 +118,7 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
       <SectionNav items={navigate} ariaLabel={t("history.checkpoints.label")} />
 
       {loading && isBn && (
-        <div className="flex items-center gap-2 rounded-2xl border border-[#D9E4DD] bg-[#EEF5F1] px-4 py-3 text-xs font-medium text-[#264B3E]">
+        <div className="flex items-center gap-2 rounded-2xl border border-[#dde0cd] bg-[#eef0e4] px-4 py-3 text-xs font-medium text-[#2e4034]">
           <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.9} />
           {t("history.translationLoading")}
         </div>
@@ -137,33 +137,33 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
       {/* Overview */}
       <section id="history-overview" className="scroll-section space-y-5">
         <div className="flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-xl bg-[#EEF5F1] text-[#315B4C]">
+          <span className="grid h-7 w-7 place-items-center rounded-xl bg-[#eef0e4] text-[#3c4f3a]">
             <Award className="h-4 w-4" strokeWidth={1.8} />
           </span>
-          <h2 className="text-lg font-semibold tracking-tight text-[#252B29]">{t("history.overviewHeading")}</h2>
+          <h2 className="text-lg font-semibold tracking-tight text-[#2a2d24]">{t("history.overviewHeading")}</h2>
         </div>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {statCards.map((card) => {
             const Icon = card.icon;
             return (
-              <div key={card.label} className="rounded-[20px] border border-[#E6E5DE] bg-white p-4 shadow-[0_8px_24px_rgba(37,43,41,.03)]">
+              <div key={card.label} className="rounded-[20px] border border-[#e3dfd2] bg-white p-4 shadow-[0_8px_24px_rgba(42,45,36,.03)]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-[#747C76]">{card.label}</span>
+                  <span className="text-xs font-medium text-[#65685c]">{card.label}</span>
                   <span className={`grid h-8 w-8 place-items-center rounded-xl ${card.tone}`}>
                     <Icon className="h-4 w-4" strokeWidth={1.8} />
                   </span>
                 </div>
-                <p className="mt-2 text-2xl font-semibold tracking-tight text-[#252B29]">{card.value}</p>
+                <p className="mt-2 text-2xl font-semibold tracking-tight text-[#2a2d24]">{card.value}</p>
               </div>
             );
           })}
         </div>
 
-        <div className="rounded-[20px] border border-[#E6E5DE] bg-white p-5 shadow-[0_8px_24px_rgba(37,43,41,.03)] sm:p-6">
-          <h3 className="text-base font-semibold text-[#252B29]">{t("history.timelineHeading")}</h3>
+        <div className="rounded-[20px] border border-[#e3dfd2] bg-white p-5 shadow-[0_8px_24px_rgba(42,45,36,.03)] sm:p-6">
+          <h3 className="text-base font-semibold text-[#2a2d24]">{t("history.timelineHeading")}</h3>
           <div className="mt-4">
             {dashboard.timeline.length === 0 ? (
-              <p className="text-sm text-[#747C76]">{t("history.noAttempts")}</p>
+              <p className="text-sm text-[#65685c]">{t("history.noAttempts")}</p>
             ) : (
               <div className="space-y-2.5">
                 {dashboard.timeline.map((event) => {
@@ -177,26 +177,26 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
                   const tone = event.type === "RELAPSE"
                     ? "bg-[#FBEEEE] text-[#A3392F]"
                     : event.type === "MASTERY_TRANSITION"
-                      ? "bg-[#EEF5F1] text-[#315B4C]"
+                      ? "bg-[#eef0e4] text-[#3c4f3a]"
                       : event.type === "CORRECT_TARGETED"
-                        ? "bg-[#EEF5F1] text-[#264B3E]"
+                        ? "bg-[#eef0e4] text-[#2e4034]"
                         : "bg-[#FFF4D8] text-[#7A5A1C]";
                   return (
                     <div key={event.id} className="flex items-start justify-between gap-3 rounded-xl border border-[#EFEEE8] bg-[#FFFDF6] p-3 text-xs">
                       <div className="min-w-0">
                         <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{label}</span>
                         {event.attemptId && (
-                          <p className="mt-1 break-all font-mono text-[10px] text-[#747C76]">
+                          <p className="mt-1 break-all font-mono text-[10px] text-[#65685c]">
                             {t("history.attemptId")}: {event.attemptId}
                           </p>
                         )}
                         {event.masteryEventId && (
-                          <p className="break-all font-mono text-[10px] text-[#747C76]">
+                          <p className="break-all font-mono text-[10px] text-[#65685c]">
                             {t("history.masteryEventId")}: {event.masteryEventId}
                           </p>
                         )}
                       </div>
-                      <time className="shrink-0 text-[11px] text-[#747C76]">{formatDateTime(event.occurredAt, lang)}</time>
+                      <time className="shrink-0 text-[11px] text-[#65685c]">{formatDateTime(event.occurredAt, lang)}</time>
                     </div>
                   );
                 })}
@@ -207,32 +207,32 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
       </section>
 
       {/* Misconceptions */}
-      <section id="history-misconceptions" className="scroll-section rounded-[20px] border border-[#E6E5DE] bg-white p-5 shadow-[0_8px_24px_rgba(37,43,41,.03)] sm:p-6">
+      <section id="history-misconceptions" className="scroll-section rounded-[20px] border border-[#e3dfd2] bg-white p-5 shadow-[0_8px_24px_rgba(42,45,36,.03)] sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-[#252B29]">{t("history.currentStatusHeading")}</h2>
-          <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#747C76]">
+          <h2 className="text-base font-semibold text-[#2a2d24]">{t("history.currentStatusHeading")}</h2>
+          <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#65685c]">
             {dashboard.misconceptions.length}
           </span>
         </div>
 
         {dashboard.misconceptions.length === 0 ? (
-          <p className="mt-4 text-sm text-[#747C76]">{t("history.noMisconceptions")}</p>
+          <p className="mt-4 text-sm text-[#65685c]">{t("history.noMisconceptions")}</p>
         ) : (
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {dashboard.misconceptions.map((m) => {
               const progressPct = Math.min(100, (m.correctTargetedStreak / 2) * 100);
               const failed = failedKeys.has(`misconception:${m.id}`);
               return (
-                <div key={m.id} className="space-y-2.5 rounded-2xl border border-[#E6E5DE] bg-[#FFFDF6] p-4">
+                <div key={m.id} className="space-y-2.5 rounded-2xl border border-[#e3dfd2] bg-[#FFFDF6] p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[#315B4C]">{m.topic}</span>
-                      <p className="break-all font-mono text-xs font-semibold text-[#252B29]">{m.misconceptionKey}</p>
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-[#3c4f3a]">{m.topic}</span>
+                      <p className="break-all font-mono text-xs font-semibold text-[#2a2d24]">{m.misconceptionKey}</p>
                     </div>
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                         m.status === "MASTERED"
-                          ? "bg-[#EEF5F1] text-[#264B3E]"
+                          ? "bg-[#eef0e4] text-[#2e4034]"
                           : m.status === "REINFORCING"
                             ? "bg-[#FFF4D8] text-[#7A5A1C]"
                             : "bg-[#FBEEEE] text-[#A3392F]"
@@ -242,7 +242,7 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
                     </span>
                   </div>
 
-                  <div className="text-xs leading-relaxed text-[#4E5B55]">
+                  <div className="text-xs leading-relaxed text-[#4c5044]">
                     {failed ? (
                       renderTranslatable(`misconception:${m.id}`, m.description, m.originalDescription)
                     ) : (
@@ -258,7 +258,7 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
                               {showOriginal[`mc-orig-${m.id}`] ? t("common.hideOriginal") : t("common.viewOriginal")}
                             </button>
                             {showOriginal[`mc-orig-${m.id}`] && (
-                              <p lang="en" className="mt-1 whitespace-pre-wrap rounded-lg border border-[#E6E5DE] bg-white p-2 text-[11px]">
+                              <p lang="en" className="mt-1 whitespace-pre-wrap rounded-lg border border-[#e3dfd2] bg-white p-2 text-[11px]">
                                 {m.originalDescription}
                               </p>
                             )}
@@ -268,15 +268,15 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
                     )}
                   </div>
 
-                  <p className="text-[11px] text-[#747C76]">
+                  <p className="text-[11px] text-[#65685c]">
                     {t("history.streakLabel")}: {m.correctTargetedStreak}/2 · {t("history.latestAttempt")}: {formatDateTime(m.lastSeenAt, lang)}
                   </p>
 
-                  <div className="h-1.5 w-full overflow-hidden rounded-full border border-[#E6E5DE] bg-[#F5F4EF]">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full border border-[#e3dfd2] bg-[#F5F4EF]">
                     <div
                       className={`h-full rounded-full transition-all ${
                         m.status === "MASTERED"
-                          ? "bg-[#315B4C]"
+                          ? "bg-[#3c4f3a]"
                           : m.status === "REINFORCING"
                             ? "bg-[#C99A3E]"
                             : "bg-[#C45B52]"
@@ -292,16 +292,16 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
       </section>
 
       {/* Attempt History */}
-      <section id="history-attempts" className="scroll-section rounded-[20px] border border-[#E6E5DE] bg-white p-5 shadow-[0_8px_24px_rgba(37,43,41,.03)] sm:p-6">
+      <section id="history-attempts" className="scroll-section rounded-[20px] border border-[#e3dfd2] bg-white p-5 shadow-[0_8px_24px_rgba(42,45,36,.03)] sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-[#252B29]">{t("history.attemptsTitle")}</h2>
-          <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#747C76]">
+          <h2 className="text-base font-semibold text-[#2a2d24]">{t("history.attemptsTitle")}</h2>
+          <span className="rounded-full bg-[#F5F4EF] px-2.5 py-1 text-[11px] font-semibold text-[#65685c]">
             {dashboard.attempts.length}
           </span>
         </div>
 
         {dashboard.attempts.length === 0 ? (
-          <p className="mt-4 text-sm text-[#747C76]">{t("history.noAttempts")}</p>
+          <p className="mt-4 text-sm text-[#65685c]">{t("history.noAttempts")}</p>
         ) : (
           <div className="mt-2 divide-y divide-[#EFEEE8]">
             {dashboard.attempts.map((a) => {
@@ -324,37 +324,37 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       {success ? (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#315B4C]" strokeWidth={1.9} />
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#3c4f3a]" strokeWidth={1.9} />
                       ) : (
                         <XCircle className="h-4 w-4 shrink-0 text-[#B0453D]" strokeWidth={1.9} />
                       )}
-                      <span className="text-xs font-semibold text-[#315B4C]">{a.topic}</span>
+                      <span className="text-xs font-semibold text-[#3c4f3a]">{a.topic}</span>
                       {a.isTargeted && (
                         <span className="rounded-full border border-[#EAD9AD] bg-[#FFF4D8] px-2 py-0.5 text-[10px] font-semibold text-[#7A5A1C]">
                           {t("quiz.targetedBadge")}
                         </span>
                       )}
                     </div>
-                    <time className="text-xs text-[#747C76]">{formatDateTime(a.createdAt, lang)}</time>
+                    <time className="text-xs text-[#65685c]">{formatDateTime(a.createdAt, lang)}</time>
                   </div>
 
-                  <div className="text-sm font-medium leading-relaxed text-[#252B29]">
+                  <div className="text-sm font-medium leading-relaxed text-[#2a2d24]">
                     {renderTranslatable(`attempt:${a.id}:question`, a.questionText, a.originalQuestionText)}
                   </div>
 
-                  <div className="grid gap-2 rounded-xl border border-[#EFEEE8] bg-[#F5F4EF]/70 p-3 text-xs text-[#4E5B55] sm:grid-cols-2">
+                  <div className="grid gap-2 rounded-xl border border-[#EFEEE8] bg-[#F5F4EF]/70 p-3 text-xs text-[#4c5044] sm:grid-cols-2">
                     <div>
-                      <span className="font-semibold text-[#252B29]">{t("history.answerLabel")}:</span>{" "}
+                      <span className="font-semibold text-[#2a2d24]">{t("history.answerLabel")}:</span>{" "}
                       {renderTranslatable(`attempt:${a.id}:answer`, a.studentAnswer, a.originalStudentAnswer, { inline: true })}
                     </div>
                     <div>
-                      <span className="font-semibold text-[#252B29]">{t("history.reasoningLabel")}:</span>{" "}
+                      <span className="font-semibold text-[#2a2d24]">{t("history.reasoningLabel")}:</span>{" "}
                       {renderTranslatable(`attempt:${a.id}:reasoning`, a.studentReasoning, a.originalStudentReasoning, { inline: true })}
                     </div>
                   </div>
 
-                  <p className="text-xs leading-relaxed text-[#4E5B55]">
-                    <span className="font-semibold text-[#252B29]">{t("history.feedbackLabel")}:</span>{" "}
+                  <p className="text-xs leading-relaxed text-[#4c5044]">
+                    <span className="font-semibold text-[#2a2d24]">{t("history.feedbackLabel")}:</span>{" "}
                     {renderTranslatable(`attempt:${a.id}:feedback`, a.aiFeedback, a.originalAiFeedback, { inline: true })}
                   </p>
 
@@ -368,8 +368,8 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
                         {showOrig ? t("history.hideSourceText") : t("history.sourceText")}
                       </button>
                       {showOrig && (
-                        <div lang="en" className="mt-1.5 space-y-1.5 rounded-xl border border-[#E6E5DE] bg-white p-3 text-xs text-[#4E5B55]">
-                          <p className="text-[10px] font-bold uppercase tracking-wide text-[#747C76]">{t("history.originalTextLabel")}</p>
+                        <div lang="en" className="mt-1.5 space-y-1.5 rounded-xl border border-[#e3dfd2] bg-white p-3 text-xs text-[#4c5044]">
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-[#65685c]">{t("history.originalTextLabel")}</p>
                           <p className="whitespace-pre-wrap">{a.originalQuestionText}</p>
                           <p><strong>{t("history.answerLabel")}:</strong> {a.originalStudentAnswer}</p>
                           <p><strong>{t("history.reasoningLabel")}:</strong> {a.originalStudentReasoning}</p>
@@ -379,12 +379,12 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-[#747C76]">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-[#65685c]">
                     <span>{t("history.provenance")}: {t("history.attemptId")} {a.id}</span>
                     {a.generatedQuestionId && <span>· {t("history.generatedQuestionId")}: {a.generatedQuestionId}</span>}
                     {a.geniffySourceId && <span>· {t("history.geniffySourceId")}: {a.geniffySourceId}</span>}
                     {a.geniffyMemoryId !== null && <span>· {t("history.geniffyMemoryId")}: {a.geniffyMemoryId}</span>}
-                    <span className={a.geniffySyncStatus === "FAILED" ? "font-semibold text-[#A3392F]" : a.geniffySyncStatus === "COMPLETED" ? "font-semibold text-[#264B3E]" : "font-semibold text-[#7A5A1C]"}>
+                    <span className={a.geniffySyncStatus === "FAILED" ? "font-semibold text-[#A3392F]" : a.geniffySyncStatus === "COMPLETED" ? "font-semibold text-[#2e4034]" : "font-semibold text-[#7A5A1C]"}>
                       · {a.geniffySyncStatus === "FAILED" ? t("history.syncFailed") : a.geniffySyncStatus === "COMPLETED" ? t("history.syncComplete") : t("history.syncPending")}
                     </span>
                   </div>

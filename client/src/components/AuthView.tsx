@@ -43,7 +43,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
   const showEmailError = emailTouched && email.length > 0 && !emailValid;
   const strength = passwordStrength(password);
   const strengthLabel = [t("auth.strengthWeak"), t("auth.strengthWeak"), t("auth.strengthFair"), t("auth.strengthGood"), t("auth.strengthStrong")][strength];
-  const strengthColor = ["#E6E5DE", "#D98A7E", "#E3B341", "#7FB069", "#315B4C"][strength];
+  const strengthColor = ["#e3dfd2", "#D98A7E", "#E3B341", "#7FB069", "#3c4f3a"][strength];
 
   // Calm exit: card fades/scales down while the branded veil fades in,
   // then the parent swaps views underneath it (dashboard / landing).
@@ -89,16 +89,16 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
       </div>
 
 
-      <div className="auth-card relative z-10 w-full max-w-[440px] rounded-[28px] border border-[#E7E1D1] bg-[#FFFDF8]/95 px-6 py-8 shadow-[0_1px_2px_rgba(37,43,41,.05),0_24px_60px_-12px_rgba(49,91,76,.22)] backdrop-blur-xl sm:px-9 sm:py-10">
+      <div className="auth-card relative z-10 w-full max-w-[440px] rounded-[28px] border border-[#E7E1D1] bg-[#FFFDF8]/95 px-6 py-8 shadow-[0_1px_2px_rgba(42,45,36,.05),0_24px_60px_-12px_rgba(60,79,58,.22)] backdrop-blur-xl sm:px-9 sm:py-10">
         <div className="mb-8 text-center">
-          <button type="button" onClick={() => onBack && leaveTo(onBack)} aria-label={t("landing.backToLanding")} className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#315B4C] text-white shadow-[0_10px_24px_rgba(49,91,76,.25)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2">
+          <button type="button" onClick={() => onBack && leaveTo(onBack)} aria-label={t("landing.backToLanding")} className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#3c4f3a] text-white shadow-[0_10px_24px_rgba(60,79,58,.25)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] focus-visible:ring-offset-2">
             <BrainCircuit className="h-6 w-6" strokeWidth={1.8} />
           </button>
           <p className="mt-5 text-[11px] font-semibold uppercase tracking-[.22em] text-[#7A6A45]">{t("appTitle")}</p>
-          <h1 className="landing-serif mt-2 text-[32px] leading-tight text-[#252B29]">
+          <h1 className="landing-serif mt-2 text-[32px] leading-tight text-[#2a2d24]">
             {mode === "login" ? t("auth.welcomeBack") : t("auth.welcomeRegister")}
           </h1>
-          <p className="mx-auto mt-2 max-w-[36ch] text-sm leading-relaxed text-[#747C76]">
+          <p className="mx-auto mt-2 max-w-[36ch] text-sm leading-relaxed text-[#65685c]">
             {mode === "login" ? t("auth.loginSub") : t("auth.registerSub")}
           </p>
         </div>
@@ -106,7 +106,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
         <div className="relative mb-7 grid grid-cols-2 rounded-full border border-[#E7E1D1] bg-[#F3EFE3] p-1" role="tablist" aria-label={t("appTitle")}>
           <span
             aria-hidden="true"
-            className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-white shadow-[0_2px_10px_rgba(37,43,41,.12)] transition-transform duration-300 ease-out"
+            className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-white shadow-[0_2px_10px_rgba(42,45,36,.12)] transition-transform duration-300 ease-out"
             style={{ transform: mode === "register" ? "translateX(100%)" : "translateX(0)" }}
           />
           <button
@@ -114,8 +114,8 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
             role="tab"
             aria-selected={mode === "login"}
             onClick={() => { setMode("login"); setError(null); }}
-            className={`relative z-10 min-h-11 rounded-full text-sm font-semibold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] ${
-              mode === "login" ? "text-[#315B4C]" : "text-[#747C76] hover:text-[#252B29]"
+            className={`relative z-10 min-h-11 rounded-full text-sm font-semibold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] ${
+              mode === "login" ? "text-[#3c4f3a]" : "text-[#65685c] hover:text-[#2a2d24]"
             }`}
           >
             {t("auth.loginTab")}
@@ -125,8 +125,8 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
             role="tab"
             aria-selected={mode === "register"}
             onClick={() => { setMode("register"); setError(null); }}
-            className={`relative z-10 min-h-11 rounded-full text-sm font-semibold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] ${
-              mode === "register" ? "text-[#315B4C]" : "text-[#747C76] hover:text-[#252B29]"
+            className={`relative z-10 min-h-11 rounded-full text-sm font-semibold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] ${
+              mode === "register" ? "text-[#3c4f3a]" : "text-[#65685c] hover:text-[#2a2d24]"
             }`}
           >
             {t("auth.registerTab")}
@@ -195,7 +195,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
                 onClick={() => setShowPassword((current) => !current)}
                 aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                 aria-pressed={showPassword}
-                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#747C76] transition-colors hover:bg-[#F5F4EF] hover:text-[#315B4C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C]"
+                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#65685c] transition-colors hover:bg-[#F5F4EF] hover:text-[#3c4f3a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" strokeWidth={1.8} /> : <Eye className="h-4 w-4" strokeWidth={1.8} />}
               </button>
@@ -204,10 +204,10 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
               <div className="mt-2">
                 <div className="flex gap-1.5" role="progressbar" aria-valuenow={strength} aria-valuemin={0} aria-valuemax={4} aria-label={t("auth.passwordStrength")}>
                   {[1, 2, 3, 4].map((segment) => (
-                    <span key={segment} className="h-1.5 flex-1 rounded-full transition-colors duration-300" style={{ backgroundColor: segment <= strength ? strengthColor : "#E6E5DE" }} />
+                    <span key={segment} className="h-1.5 flex-1 rounded-full transition-colors duration-300" style={{ backgroundColor: segment <= strength ? strengthColor : "#e3dfd2" }} />
                   ))}
                 </div>
-                <p id="auth-password-hint" aria-live="polite" className="mt-1.5 text-xs text-[#747C76]">
+                <p id="auth-password-hint" aria-live="polite" className="mt-1.5 text-xs text-[#65685c]">
                   {password ? <><span className="font-semibold" style={{ color: strengthColor }}>{t("auth.passwordStrength")}: {strengthLabel}</span>{" · "}</> : null}
                   {t("auth.passwordHint")}
                 </p>
@@ -248,7 +248,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
               : mode === "login" ? t("auth.signInBtn") : t("auth.registerBtn")}
           </button>
         </form>
-        <p className="mt-6 text-center text-xs text-[#8A918B]">{t("landing.poweredBy")} <span className="font-semibold text-[#315B4C]">Geniffy</span></p>
+        <p className="mt-6 text-center text-xs text-[#8A918B]">{t("landing.poweredBy")} <span className="font-semibold text-[#3c4f3a]">Geniffy</span></p>
       </div>
       {leaving && <BootLoader entering />}
     </div>

@@ -13,7 +13,7 @@
     <style>
       body { margin: 0; background: #f5f2e7; }
       .boot-loader { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
-        background: radial-gradient(circle at 14% 10%, rgb(178 205 186 / 38%), transparent 38%),
+        background: radial-gradient(circle at 14% 10%, rgb(183 192 158 / 38%), transparent 38%),
           radial-gradient(circle at 86% 16%, rgb(246 217 139 / 38%), transparent 40%),
           radial-gradient(circle at 78% 92%, rgb(244 205 165 / 28%), transparent 42%),
           linear-gradient(160deg, #f8f5ec, #f5f2e7 45%, #eaf1e8);
@@ -21,20 +21,20 @@
       .boot-loader--leaving { opacity: 0; pointer-events: none; }
       .boot-loader__inner { display: flex; flex-direction: column; align-items: center; padding: 24px; text-align: center; }
       .boot-loader__mark { position: relative; display: grid; place-items: center; width: 64px; height: 64px;
-        border-radius: 19px; background: #315b4c; color: #fff;
-        box-shadow: 0 16px 34px -10px rgb(49 91 76 / 50%);
+        border-radius: 19px; background: #3c4f3a; color: #fff;
+        box-shadow: 0 16px 34px -10px rgb(60 79 58 / 50%);
         animation: boot-breathe 2.4s ease-in-out infinite; }
       .boot-loader__mark::after { content: ""; position: absolute; inset: -9px; border-radius: 26px;
-        border: 1px solid rgb(49 91 76 / 28%); animation: boot-ring 2.4s ease-in-out infinite; }
+        border: 1px solid rgb(60 79 58 / 28%); animation: boot-ring 2.4s ease-in-out infinite; }
       .boot-loader__glyph { width: 52px; height: 52px; }
       .boot-loader__wordmark { margin: 22px 0 0; font-family: "Source Serif 4", Georgia, serif;
-        font-size: 27px; letter-spacing: .01em; color: #252b29; }
+        font-size: 27px; letter-spacing: .01em; color: #2a2d24; }
       .boot-loader__tagline { margin: 7px 0 0; font-family: "Avenir Next", "Segoe UI", sans-serif;
-        font-size: 14px; color: #747c76; }
+        font-size: 14px; color: #65685c; }
       .boot-loader__bar { display: block; width: 132px; height: 3px; margin-top: 26px;
-        border-radius: 999px; background: rgb(49 91 76 / 14%); overflow: hidden; }
+        border-radius: 999px; background: rgb(60 79 58 / 14%); overflow: hidden; }
       .boot-loader__bar-fill { display: block; width: 42%; height: 100%; border-radius: 999px;
-        background: #315b4c; animation: boot-bar 1.5s ease-in-out infinite; }
+        background: #3c4f3a; animation: boot-bar 1.5s ease-in-out infinite; }
       @keyframes boot-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.055); } }
       @keyframes boot-ring { 0%, 100% { opacity: .25; transform: scale(.97); } 50% { opacity: .7; transform: scale(1.03); } }
       @keyframes boot-bar { 0% { transform: translateX(-110%); } 100% { transform: translateX(330%); } }

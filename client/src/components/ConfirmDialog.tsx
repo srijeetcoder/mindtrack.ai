@@ -40,7 +40,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#252B29]/45 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2a2d24]/45 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
@@ -48,14 +48,14 @@ export function ConfirmDialog({
         if (event.target === event.currentTarget && !loading) onCancel();
       }}
     >
-      <div className="w-full max-w-md rounded-[24px] border border-[#E6E5DE] bg-[#FFFDF6] p-6 shadow-2xl">
+      <div className="w-full max-w-md rounded-[24px] border border-[#e3dfd2] bg-[#FFFDF6] p-6 shadow-2xl">
         <div className="flex items-start gap-2.5">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#FBEEEE] text-[#A3392F]">
             <AlertTriangle className="h-5 w-5" strokeWidth={1.8} />
           </span>
           <div>
-            <h3 id="confirm-dialog-title" className="text-lg font-semibold text-[#252B29]">{title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-[#747C76]">{description}</p>
+            <h3 id="confirm-dialog-title" className="text-lg font-semibold text-[#2a2d24]">{title}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-[#65685c]">{description}</p>
           </div>
         </div>
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

@@ -31,12 +31,12 @@ export function TeachBackCard({ misconceptionId, onDone }: { misconceptionId: st
   }
 
   return (
-    <div className="rounded-2xl border border-[#D9E4DD] bg-[#FFFDF6] p-5">
+    <div className="rounded-[24px] border border-white/60 bg-[#FFFDF6]/70 p-5 shadow-[inset_0_1px_0_rgb(255_255_255/60%)]">
       <div className="flex items-center gap-2">
-        <MessagesSquare className="h-5 w-5 text-[#315B4C]" strokeWidth={1.9} />
-        <h3 className="font-serif text-lg text-[#252B29]">{t("teachBack.title")}</h3>
+        <MessagesSquare className="h-5 w-5 text-[#3c4f3a]" strokeWidth={1.9} />
+        <h3 className="font-serif text-lg text-[#2a2d24]">{t("teachBack.title")}</h3>
       </div>
-      <p className="mt-1.5 text-sm leading-relaxed text-[#56625C]">{t("teachBack.prompt")}</p>
+      <p className="mt-1.5 text-sm leading-relaxed text-[#565a4c]">{t("teachBack.prompt")}</p>
 
       {!result && (
         <>
@@ -65,14 +65,14 @@ export function TeachBackCard({ misconceptionId, onDone }: { misconceptionId: st
 
       {result && (
         <div className="mt-3 space-y-2" aria-live="polite">
-          <p className="text-sm font-semibold text-[#315B4C]">
+          <p className="text-sm font-semibold text-[#3c4f3a]">
             {t(`teachBack.verdict${result.evaluation.verdict}`)}
             {" · "}
-            <span className="font-medium text-[#56625C]">{t(`status.${result.misconception.status}`)} ({result.misconception.correctTargetedStreak}/2)</span>
+            <span className="font-medium text-[#565a4c]">{t(`status.${result.misconception.status}`)} ({result.misconception.correctTargetedStreak}/2)</span>
           </p>
-          <p className="text-sm leading-relaxed text-[#252B29]">{result.evaluation.feedback}</p>
+          <p className="text-sm leading-relaxed text-[#2a2d24]">{result.evaluation.feedback}</p>
           {result.evaluation.missing && (
-            <p className="text-sm text-[#56625C]">
+            <p className="text-sm text-[#565a4c]">
               <span className="font-medium">{t("teachBack.missing")}:</span> {result.evaluation.missing}
             </p>
           )}

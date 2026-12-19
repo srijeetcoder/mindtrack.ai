@@ -40,13 +40,13 @@ export function VideoSuggestions({ queryParts, className = "", variant = "inline
   const khanUrl = `https://www.khanacademy.org/search?page_search_query=${encodeURIComponent(query)}`;
 
   return (
-    <div className={`rounded-2xl border border-[#EAD9AD] bg-[#FFF8E6]/80 px-4 py-3.5 ${className}`}>
+    <div className={`glass-card px-4 py-3.5 ${className}`}>
       <div className="flex items-start gap-3">
         <PlayCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#C28A28]" strokeWidth={1.9} aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-[#252B29]">{t("video.title")}</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-[#747C76]">
-            {t("video.copy")} <span className="font-medium text-[#4E5B55]">“{query}”</span>
+          <p className="text-sm font-semibold text-[#2a2d24]">{t("video.title")}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-[#65685c]">
+            {t("video.copy")} <span className="font-medium text-[#4c5044]">“{query}”</span>
           </p>
 
           {videos === null && (
@@ -69,7 +69,7 @@ export function VideoSuggestions({ queryParts, className = "", variant = "inline
               {videos.map((video, i) => (
                 <li key={video.videoId} className="video-row" style={{ animationDelay: `${i * 90}ms` }}>
                   <a href={video.url} target="_blank" rel="noreferrer"
-                    className="group flex gap-3 rounded-xl p-1.5 -m-1.5 transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C]">
+                    className="group flex gap-3 rounded-xl p-1.5 -m-1.5 transition-colors hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]">
                     <span className={`relative block aspect-video shrink-0 overflow-hidden rounded-lg bg-[#EFE3C2] ${rail ? "w-24" : "w-24 sm:w-32"}`}>
                       <img src={video.thumbnailUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
@@ -81,8 +81,8 @@ export function VideoSuggestions({ queryParts, className = "", variant = "inline
                       )}
                     </span>
                     <span className="min-w-0 py-0.5">
-                      <span className={`line-clamp-2 font-medium leading-snug text-[#252B29] group-hover:text-[#315B4C] ${rail ? "text-[13px]" : "text-sm"}`}>{video.title}</span>
-                      {video.channel && <span className="mt-1 block truncate text-xs text-[#747C76]">{video.channel} · YouTube</span>}
+                      <span className={`line-clamp-2 font-medium leading-snug text-[#2a2d24] group-hover:text-[#3c4f3a] ${rail ? "text-[13px]" : "text-sm"}`}>{video.title}</span>
+                      {video.channel && <span className="mt-1 block truncate text-xs text-[#65685c]">{video.channel} · YouTube</span>}
                     </span>
                   </a>
                 </li>

@@ -7,7 +7,7 @@ import { parseStudyPlanList } from "../lib/studyPlanView";
 import { VideoSuggestions } from "./VideoSuggestions";
 
 const SESSION_TYPE_STYLES: Record<StudySession["sessionType"], { badge: string; border: string }> = {
-  LEARNING: { badge: "bg-[#EEF5F1] text-[#315B4C]", border: "border-l-[#315B4C]" },
+  LEARNING: { badge: "bg-[#eef0e4] text-[#3c4f3a]", border: "border-l-[#3c4f3a]" },
   PRACTICE: { badge: "bg-[#FFF4D8] text-[#8A5A12]", border: "border-l-[#E3B341]" },
   REVISION: { badge: "bg-[#EAF0FB] text-[#35507E]", border: "border-l-[#7FA3D9]" },
   MOCK_PREPARATION: { badge: "bg-[#F6EAF7] text-[#6E3A78]", border: "border-l-[#B07CC0]" },
@@ -101,8 +101,8 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
   }
 
   return <div className="space-y-6">
-    <section className="rounded-[24px] border border-[#D9E4DD] bg-[#EEF5F1]/80 p-5 shadow-[0_12px_30px_rgba(37,43,41,.05)] sm:p-7">
-      <div className="flex items-start gap-3"><CalendarDays className="mt-1 h-6 w-6 text-[#315B4C]" /><div><h2 className="text-xl font-semibold">{t("plan.centerTitle")}</h2><p className="mt-1 text-sm text-[#747C76]">{t("plan.centerCopy")}</p></div></div>
+    <section className="rounded-[24px] border border-[#dde0cd] bg-[#eef0e4]/80 p-5 shadow-[0_12px_30px_rgba(42,45,36,.05)] sm:p-7">
+      <div className="flex items-start gap-3"><CalendarDays className="mt-1 h-6 w-6 text-[#3c4f3a]" /><div><h2 className="text-xl font-semibold">{t("plan.centerTitle")}</h2><p className="mt-1 text-sm text-[#65685c]">{t("plan.centerCopy")}</p></div></div>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-semibold">{t("plan.subject")}<select value={subjectId} onChange={(event) => setSubjectId(event.target.value)} className="input-field mt-2 min-h-11 w-full px-3"><option value="">{t("plan.chooseSubject")}</option>{subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label>
         <label className="text-sm font-semibold">{t("plan.examDate")}<input type="date" value={examDate} onChange={(event) => setExamDate(event.target.value)} className="input-field mt-2 min-h-11 w-full px-3" /></label>
@@ -116,7 +116,7 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
     {loadError && <p className="rounded-xl bg-[#FBEEEE] px-3 py-2 text-sm text-[#A3392F]">{loadError}</p>}
 
     {plans.length > 0 && activePlan && (
-      <section className="rounded-[24px] border border-[#E6E5DE] bg-white/90 p-5 shadow-[0_12px_30px_rgba(37,43,41,.05)] sm:p-7">
+      <section className="rounded-[24px] border border-[#e3dfd2] bg-white/90 p-5 shadow-[0_12px_30px_rgba(42,45,36,.05)] sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <select value={activePlan.id} onChange={(event) => setSelectedPlanId(event.target.value)} className="input-field min-h-11 px-3" aria-label={t("plan.centerTitle")}>
             {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {plan.subject.name}</option>)}
@@ -127,26 +127,26 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
         </div>
 
         <div className="mt-5 rounded-2xl bg-[#F7F8F3] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#56625C]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#565a4c]">
             <span>{t("plan.progress")}: {completed}/{totalSessions} {t("plan.completed")} · {progressPercent}%</span>
             {activePlan.examDate && <span className="rounded-full bg-[#FFF4D8] px-3 py-1 text-[#8A5A12]">{t("plan.examDate")}: {formatDate(activePlan.examDate, lang)}</span>}
           </div>
-          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[#E6E5DE]" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label={t("plan.progress")}>
-            <div className="h-full rounded-full bg-gradient-to-r from-[#315B4C] to-[#7FB069] transition-[width] duration-700 ease-out" style={{ width: `${progressPercent}%` }} />
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[#e3dfd2]" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} aria-label={t("plan.progress")}>
+            <div className="h-full rounded-full bg-gradient-to-r from-[#3c4f3a] to-[#7FB069] transition-[width] duration-700 ease-out" style={{ width: `${progressPercent}%` }} />
           </div>
         </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => moveCalendar(-1)} className="btn-secondary min-h-9 px-2.5 text-xs" aria-label={t("plan.previousPeriod")}><ChevronLeft className="h-4 w-4" /></button>
-            <span className="min-w-28 text-center text-sm font-semibold text-[#252B29]">{calendarLabel}</span>
+            <span className="min-w-28 text-center text-sm font-semibold text-[#2a2d24]">{calendarLabel}</span>
             <button type="button" onClick={() => moveCalendar(1)} className="btn-secondary min-h-9 px-2.5 text-xs" aria-label={t("plan.nextPeriod")}><ChevronRight className="h-4 w-4" /></button>
             <button type="button" onClick={() => { setCalendarDate(new Date()); setCalendarView("today"); }} className="btn-secondary min-h-9 px-3 text-xs">{t("plan.today")}</button>
           </div>
           <div className="flex rounded-xl bg-[#F5F4EF] p-1" role="tablist" aria-label={t("plan.centerTitle")}>
             {(["month", "week", "today"] as const).map((view) => (
               <button key={view} type="button" role="tab" aria-selected={calendarView === view} onClick={() => setCalendarView(view)}
-                className={`min-h-9 rounded-lg px-3 text-xs font-semibold transition-all duration-200 ${calendarView === view ? "bg-[#315B4C] text-white shadow-sm" : "text-[#747C76] hover:bg-white hover:text-[#252B29]"}`}>
+                className={`min-h-9 rounded-lg px-3 text-xs font-semibold transition-all duration-200 ${calendarView === view ? "bg-[#3c4f3a] text-white shadow-sm" : "text-[#65685c] hover:bg-white hover:text-[#2a2d24]"}`}>
                 {t(`plan.${view}`)}
               </button>
             ))}
@@ -161,34 +161,34 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
             const sessionDate = new Date(session.sessionDate);
             return (
               <article key={session.id}
-                className={`rounded-2xl border border-l-4 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(37,43,41,.10)] ${typeStyle.border} ${isCompleted ? "border-[#BBD7C5] bg-[#F2F8F4]" : "border-[#E6E5DE] bg-[#FFFDF6]"} ${isSelected ? "ring-2 ring-[#315B4C]/40 shadow-[0_14px_30px_rgba(49,91,76,.14)] md:col-span-2" : ""}`}>
+                className={`rounded-2xl border border-l-4 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(42,45,36,.10)] ${typeStyle.border} ${isCompleted ? "border-[#BBD7C5] bg-[#F2F8F4]" : "border-[#e3dfd2] bg-[#FFFDF6]"} ${isSelected ? "ring-2 ring-[#3c4f3a]/40 shadow-[0_14px_30px_rgba(60,79,58,.14)] md:col-span-2" : ""}`}>
                 <button type="button" aria-expanded={isSelected}
                   onClick={() => { setSelectedSessionId(isSelected ? null : session.id); setRescheduleDate(session.sessionDate.slice(0, 10)); }}
                   className="w-full text-left">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-white shadow-[inset_0_0_0_1px_#E6E5DE]">
-                      <span className="text-base font-bold leading-none text-[#252B29]">{sessionDate.getDate()}</span>
-                      <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wide text-[#747C76]">{sessionDate.toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { month: "short" })}</span>
+                    <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-white shadow-[inset_0_0_0_1px_#e3dfd2]">
+                      <span className="text-base font-bold leading-none text-[#2a2d24]">{sessionDate.getDate()}</span>
+                      <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wide text-[#65685c]">{sessionDate.toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { month: "short" })}</span>
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${typeStyle.badge}`}>{session.sessionType.replaceAll("_", " ")}</span>
-                        <span className="text-xs font-semibold text-[#747C76]">{formatDate(session.sessionDate, lang)}</span>
+                        <span className="text-xs font-semibold text-[#65685c]">{formatDate(session.sessionDate, lang)}</span>
                       </div>
-                      <h3 className={`mt-1.5 font-semibold leading-snug ${isCompleted ? "text-[#56625C] line-through decoration-[#7FB069]" : ""}`}>{session.title}</h3>
-                      <p className="mt-1 text-sm text-[#747C76]">{session.topic} · {session.durationMinutes} {t("plan.minutes")}</p>
+                      <h3 className={`mt-1.5 font-semibold leading-snug ${isCompleted ? "text-[#565a4c] line-through decoration-[#7FB069]" : ""}`}>{session.title}</h3>
+                      <p className="mt-1 text-sm text-[#65685c]">{session.topic} · {session.durationMinutes} {t("plan.minutes")}</p>
                     </div>
-                    {isCompleted ? <CheckCircle2 className="h-5 w-5 shrink-0 text-[#315B4C]" /> : <Clock3 className="h-5 w-5 shrink-0 text-[#C28A28]" />}
+                    {isCompleted ? <CheckCircle2 className="h-5 w-5 shrink-0 text-[#3c4f3a]" /> : <Clock3 className="h-5 w-5 shrink-0 text-[#C28A28]" />}
                   </div>
                 </button>
                 {isSelected && (
-                  <div className="mt-4 grid items-start gap-5 border-t border-[#E6E5DE] pt-4 text-sm text-[#56625C] xl:grid-cols-[minmax(0,2fr)_minmax(280px,340px)]">
+                  <div className="mt-4 grid items-start gap-5 border-t border-[#e3dfd2] pt-4 text-sm text-[#565a4c] xl:grid-cols-[minmax(0,2fr)_minmax(280px,340px)]">
                     <div className="min-w-0 space-y-4">
-                    <div><h4 className="font-semibold text-[#252B29]">{t("plan.sessionOverview")}</h4><p className="mt-1">{session.topic} · {formatDate(session.sessionDate, lang)} · {session.durationMinutes} {t("plan.minutes")} · {t(`plan.status.${session.status.toLowerCase()}`)}</p></div>
-                    <div><h4 className="font-semibold text-[#252B29]">{t("plan.learningObjectives")}</h4>{parseStudyPlanList(session.objectives).length ? <ul className="mt-1 list-disc space-y-1 pl-5">{parseStudyPlanList(session.objectives).map((item) => <li key={item}>{item}</li>)}</ul> : <p className="mt-1">{t("plan.noDetails")}</p>}</div>
-                    <div><h4 className="font-semibold text-[#252B29]">{t("plan.activities")}</h4>{parseStudyPlanList(session.activities).length ? <ul className="mt-1 list-disc space-y-1 pl-5">{parseStudyPlanList(session.activities).map((item) => <li key={item}>{item}</li>)}</ul> : <p className="mt-1">{t("plan.noDetails")}</p>}</div>
-                    <div><h4 className="font-semibold text-[#252B29]">{t("plan.studyInstructions")}</h4><p className="mt-1 whitespace-pre-wrap">{session.instructions || t("plan.noDetails")}</p></div>
-                    <div><h4 className="font-semibold text-[#252B29]">{t("plan.preparationNotes")}</h4><p className="mt-1">{activePlan.notes || t("plan.noNotes")}</p></div>
+                    <div><h4 className="font-semibold text-[#2a2d24]">{t("plan.sessionOverview")}</h4><p className="mt-1">{session.topic} · {formatDate(session.sessionDate, lang)} · {session.durationMinutes} {t("plan.minutes")} · {t(`plan.status.${session.status.toLowerCase()}`)}</p></div>
+                    <div><h4 className="font-semibold text-[#2a2d24]">{t("plan.learningObjectives")}</h4>{parseStudyPlanList(session.objectives).length ? <ul className="mt-1 list-disc space-y-1 pl-5">{parseStudyPlanList(session.objectives).map((item) => <li key={item}>{item}</li>)}</ul> : <p className="mt-1">{t("plan.noDetails")}</p>}</div>
+                    <div><h4 className="font-semibold text-[#2a2d24]">{t("plan.activities")}</h4>{parseStudyPlanList(session.activities).length ? <ul className="mt-1 list-disc space-y-1 pl-5">{parseStudyPlanList(session.activities).map((item) => <li key={item}>{item}</li>)}</ul> : <p className="mt-1">{t("plan.noDetails")}</p>}</div>
+                    <div><h4 className="font-semibold text-[#2a2d24]">{t("plan.studyInstructions")}</h4><p className="mt-1 whitespace-pre-wrap">{session.instructions || t("plan.noDetails")}</p></div>
+                    <div><h4 className="font-semibold text-[#2a2d24]">{t("plan.preparationNotes")}</h4><p className="mt-1">{activePlan.notes || t("plan.noNotes")}</p></div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button type="button" disabled={updating} onClick={() => void updateSession(activePlan, session.id, { status: isCompleted ? "PENDING" : "COMPLETED" })} className="btn-secondary min-h-9 px-3 text-xs">{isCompleted ? t("plan.reopen") : t("plan.complete")}</button>
                       <input type="date" value={rescheduleDate} onChange={(event) => setRescheduleDate(event.target.value)} className="input-field min-h-9 px-2 text-xs" aria-label={t("plan.reschedule")} />
@@ -204,9 +204,9 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
             );
           })}
           {visibleSessions.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-[#D9E4DD] bg-[#F7F8F3] px-4 py-10 text-center md:col-span-2">
+            <div className="rounded-2xl border border-dashed border-[#dde0cd] bg-[#F7F8F3] px-4 py-10 text-center md:col-span-2">
               <CalendarDays className="mx-auto h-8 w-8 text-[#9DB8AA]" />
-              <p className="mt-2 text-sm font-medium text-[#747C76]">{t("plan.noSessions")}</p>
+              <p className="mt-2 text-sm font-medium text-[#65685c]">{t("plan.noSessions")}</p>
             </div>
           )}
         </div>

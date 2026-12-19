@@ -39,16 +39,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((toast) => {
           const Icon = toast.tone === "success" ? CheckCircle2 : toast.tone === "info" ? Info : AlertCircle;
           const toneClass = toast.tone === "success"
-            ? "border-[#C9DED4] bg-[#EEF6F1] text-[#264B3E]"
+            ? "border-[#ccd2b8] bg-[#eef0e4] text-[#2e4034]"
             : toast.tone === "warning"
               ? "border-[#EAD9AD] bg-[#FFF8E6] text-[#7A5A1C]"
               : toast.tone === "error"
                 ? "border-[#E7C4C4] bg-[#FBEEEE] text-[#8F1C13]"
-                : "border-[#D9DED9] bg-[#FFFDF6] text-[#252B29]";
+                : "border-[#D9DED9] bg-[#FFFDF6] text-[#2a2d24]";
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex max-w-[min(92vw,440px)] items-start gap-2 rounded-2xl border px-4 py-3 text-sm font-medium shadow-[0_16px_40px_rgba(37,43,41,.12)] ${toneClass}`}
+              className={`pointer-events-auto flex max-w-[min(92vw,440px)] items-start gap-2 rounded-2xl border px-4 py-3 text-sm font-medium shadow-[0_16px_40px_rgba(42,45,36,.12)] ${toneClass}`}
             >
               <Icon className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.9} />
               <span>{toast.text}</span>

@@ -39,8 +39,8 @@ export function TopicQuickAdd({ subjectId, onCreated }: { subjectId: string; onC
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="rounded-2xl border border-[#D9E4DD] bg-[#F5F8F4] p-4">
-      <label className="block text-sm font-medium text-[#252B29]">
+    <form onSubmit={(event) => void submit(event)} className="rounded-2xl border border-[#dde0cd] bg-[#F5F8F4] p-4">
+      <label className="block text-sm font-medium text-[#2a2d24]">
         {t("subjects.detail.topicName")}
         <input
           autoFocus

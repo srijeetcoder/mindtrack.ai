@@ -40,14 +40,14 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
   const loop = [1, 2, 3, 4] as const;
 
   return (
-    <div ref={ref} className="landing relative min-h-[100dvh] overflow-x-clip text-[#252B29]">
+    <div ref={ref} className="landing relative min-h-[100dvh] overflow-x-clip text-[#2a2d24]">
       <div className="dashboard-atmosphere" aria-hidden="true">
         <span className="dashboard-orb" /><span className="dashboard-orb" /><span className="dashboard-orb" />
       </div>
 
       <header className="landing-header-in relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-8">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#315B4C] text-white">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3c4f3a] text-white">
             <BrainCircuit className="h-5 w-5" strokeWidth={1.8} />
           </span>
           <span className="font-semibold tracking-tight">{t("appTitle")}</span>
@@ -58,7 +58,7 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
             <Languages className="h-4 w-4" strokeWidth={1.8} />{t("langToggle")}
           </button>
           {!isAuthenticated && (
-            <button type="button" onClick={onSignIn} className="min-h-11 px-2 text-sm font-medium text-[#315B4C] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] rounded-lg">
+            <button type="button" onClick={onSignIn} className="min-h-11 px-2 text-sm font-medium text-[#3c4f3a] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] rounded-lg">
               {t("landing.ctaSignIn")}
             </button>
           )}
@@ -74,20 +74,20 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
           <div>
             <h1 className="landing-serif mt-6 text-[clamp(2.6rem,6vw,4.4rem)] leading-[1.04] tracking-[-0.01em]">
               <span className="landing-rise block" style={{ "--rise-delay": ".08s" } as React.CSSProperties}>{t("landing.heroTitleA")}</span>
-              <em className="landing-rise block text-[#315B4C]" style={{ "--rise-delay": ".2s" } as React.CSSProperties}>{t("landing.heroTitleB")}</em>
+              <em className="landing-rise block text-[#3c4f3a]" style={{ "--rise-delay": ".2s" } as React.CSSProperties}>{t("landing.heroTitleB")}</em>
             </h1>
-            <p className="landing-rise mt-7 max-w-[52ch] text-[17px] leading-[1.75] text-[#4E5B55]" style={{ "--rise-delay": ".34s" } as React.CSSProperties}>{t("landing.heroSub")}</p>
+            <p className="landing-rise mt-7 max-w-[52ch] text-[17px] leading-[1.75] text-[#4c5044]" style={{ "--rise-delay": ".34s" } as React.CSSProperties}>{t("landing.heroSub")}</p>
             <div className="landing-rise mt-10 flex flex-wrap items-center gap-4" style={{ "--rise-delay": ".46s" } as React.CSSProperties}>
               <button type="button" onClick={isAuthenticated ? onOpenDashboard : onStart} className="btn-primary btn-pill min-h-12 px-6 text-[15px]">
                 {isAuthenticated ? t("landing.openDashboard") : t("landing.ctaStart")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
               </button>
               {!isAuthenticated && (
-                <button type="button" onClick={onSignIn} className="min-h-12 px-2 text-[15px] font-medium text-[#315B4C] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] rounded-lg">
+                <button type="button" onClick={onSignIn} className="min-h-12 px-2 text-[15px] font-medium text-[#3c4f3a] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] rounded-lg">
                   {t("landing.ctaSignIn")}
                 </button>
               )}
             </div>
-            <p className="landing-rise mt-6 text-sm text-[#747C76]" style={{ "--rise-delay": ".56s" } as React.CSSProperties}>{t("landing.heroNote")}</p>
+            <p className="landing-rise mt-6 text-sm text-[#65685c]" style={{ "--rise-delay": ".56s" } as React.CSSProperties}>{t("landing.heroNote")}</p>
           </div>
 
           {/* Crafted product moment — the misconception loop, in pure HTML/CSS */}
@@ -96,13 +96,13 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
             <span className="corner-chip corner-chip--tl">
               <span className="flex gap-1">
                 <span className="h-2 w-2 rounded-full bg-[#C28A28]" />
-                <span className="h-2 w-2 rounded-full bg-[#E6E5DE]" />
-                <span className="h-2 w-2 rounded-full bg-[#E6E5DE]" />
+                <span className="h-2 w-2 rounded-full bg-[#e3dfd2]" />
+                <span className="h-2 w-2 rounded-full bg-[#e3dfd2]" />
               </span>
               {t("landing.masteryActive")}
             </span>
             <span className="corner-chip corner-chip--tr">
-              <Check className="h-3.5 w-3.5 shrink-0 text-[#315B4C]" strokeWidth={2.2} />
+              <Check className="h-3.5 w-3.5 shrink-0 text-[#3c4f3a]" strokeWidth={2.2} />
               {t("landing.cardMemory")}
             </span>
             <span className="corner-chip corner-chip--bl">
@@ -110,27 +110,27 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
               {t("landing.planItem3")} · {t("landing.planWhen3")}
             </span>
             <span className="corner-chip corner-chip--br">
-              <Timer className="h-3.5 w-3.5 shrink-0 text-[#315B4C]" strokeWidth={1.8} />
+              <Timer className="h-3.5 w-3.5 shrink-0 text-[#3c4f3a]" strokeWidth={1.8} />
               {t("landing.mockMeta")}
             </span>
             <div className="absolute -inset-6 rotate-[-2deg] rounded-[32px] bg-[#E9EFE4]/80" />
-            <article className="relative rotate-[.5deg] rounded-[28px] border border-[#E6E5DE] bg-white/95 p-7 shadow-[0_30px_70px_rgba(49,91,76,.14)]">
+            <article className="relative rotate-[.5deg] rounded-[28px] border border-[#e3dfd2] bg-white/95 p-7 shadow-[0_30px_70px_rgba(60,79,58,.14)]">
               <p className="text-[11px] font-semibold uppercase tracking-[.2em] text-[#7A6A45]">{t("landing.cardTopic")}</p>
               <p className="landing-serif mt-4 text-[26px] leading-snug">{t("landing.cardQuestion")}</p>
               <div className="mt-6 rounded-2xl bg-[#FBF3E4] px-4 py-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#A07C2C]">{t("landing.cardAnswerLabel")}</p>
                 <p className="mt-1 text-[15px] leading-relaxed">{t("landing.cardAnswer")}</p>
               </div>
-              <div className="mt-4 border-l-2 border-[#315B4C] pl-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#315B4C]">{t("landing.cardNoteLabel")}</p>
-                <p className="mt-1 text-[15px] leading-relaxed text-[#4E5B55]">{t("landing.cardNote")}</p>
+              <div className="mt-4 border-l-2 border-[#3c4f3a] pl-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#3c4f3a]">{t("landing.cardNoteLabel")}</p>
+                <p className="mt-1 text-[15px] leading-relaxed text-[#4c5044]">{t("landing.cardNote")}</p>
               </div>
-              <div className="mt-6 flex items-center justify-between border-t border-[#E6E5DE] pt-4 text-[13px] text-[#747C76]">
+              <div className="mt-6 flex items-center justify-between border-t border-[#e3dfd2] pt-4 text-[13px] text-[#65685c]">
                 <span>{t("landing.cardMemory")}</span>
                 <span className="flex items-center gap-1.5" title={t("landing.cardMastery")}>
                   <span className="h-2 w-2 rounded-full bg-[#C28A28]" />
-                  <span className="h-2 w-2 rounded-full bg-[#E6E5DE]" />
-                  <span className="h-2 w-2 rounded-full bg-[#E6E5DE]" />
+                  <span className="h-2 w-2 rounded-full bg-[#e3dfd2]" />
+                  <span className="h-2 w-2 rounded-full bg-[#e3dfd2]" />
                 </span>
               </div>
             </article>
@@ -140,7 +140,7 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
         {/* Quiet line */}
         <section className="landing-checkpoint landing-defer landing-reveal mx-auto max-w-3xl px-5 py-16 text-center sm:px-8">
           <p className="landing-serif text-[clamp(1.7rem,3.6vw,2.5rem)] leading-[1.3]">
-            {t("landing.quietLine")}<br /><em className="text-[#315B4C]">{t("landing.quietLineB")}</em>
+            {t("landing.quietLine")}<br /><em className="text-[#3c4f3a]">{t("landing.quietLineB")}</em>
           </p>
         </section>
 
@@ -148,14 +148,14 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
         <section className="landing-checkpoint landing-defer mx-auto max-w-6xl px-5 py-20 sm:px-8" aria-labelledby="loop-title">
           <div className="landing-reveal max-w-2xl">
             <h2 id="loop-title" className="landing-serif text-[clamp(1.9rem,4vw,2.8rem)] leading-tight">{t("landing.loopTitle")}</h2>
-            <p className="mt-3 text-[16px] text-[#747C76]">{t("landing.loopSub")}</p>
+            <p className="mt-3 text-[16px] text-[#65685c]">{t("landing.loopSub")}</p>
           </div>
           <ol className="mt-12">
             {loop.map((n) => (
               <li key={n} className="landing-reveal grid gap-2 border-t border-[#DCD8C9] py-8 sm:grid-cols-[90px_220px_1fr] sm:gap-8">
                 <span className="landing-serif text-lg text-[#A07C2C]">0{n}</span>
                 <h3 className="landing-serif text-2xl">{t(`landing.loop${n}Title`)}</h3>
-                <p className="max-w-[56ch] leading-[1.75] text-[#4E5B55]">{t(`landing.loop${n}`)}</p>
+                <p className="max-w-[56ch] leading-[1.75] text-[#4c5044]">{t(`landing.loop${n}`)}</p>
               </li>
             ))}
           </ol>
@@ -166,16 +166,16 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
           <div className="landing-reveal grid items-center gap-10 lg:grid-cols-2">
             <div>
               <h2 className="landing-serif text-[clamp(1.9rem,4vw,2.7rem)] leading-tight">{t("landing.tutorTitle")}</h2>
-              <p className="mt-5 max-w-[54ch] leading-[1.8] text-[#4E5B55]">{t("landing.tutorBody")}</p>
+              <p className="mt-5 max-w-[54ch] leading-[1.8] text-[#4c5044]">{t("landing.tutorBody")}</p>
             </div>
-            <div aria-hidden="true" className="rounded-[28px] border border-[#E6E5DE] bg-white/80 p-7 shadow-[0_20px_50px_rgba(49,91,76,.08)]">
+            <div aria-hidden="true" className="rounded-[28px] border border-[#e3dfd2] bg-white/80 p-7 shadow-[0_20px_50px_rgba(60,79,58,.08)]">
               <p className="landing-serif text-xl leading-relaxed">“{t("landing.cardNote")}”</p>
-              <p className="mt-4 text-sm text-[#747C76]">fractions_add_denominators</p>
+              <p className="mt-4 text-sm text-[#65685c]">fractions_add_denominators</p>
             </div>
           </div>
 
           <div className="landing-reveal grid items-center gap-10 lg:grid-cols-2">
-            <div aria-hidden="true" className="order-2 rounded-[28px] border border-[#E6E5DE] bg-white/80 p-7 shadow-[0_20px_50px_rgba(49,91,76,.08)] lg:order-1">
+            <div aria-hidden="true" className="order-2 rounded-[28px] border border-[#e3dfd2] bg-white/80 p-7 shadow-[0_20px_50px_rgba(60,79,58,.08)] lg:order-1">
               {([1, 2, 3] as const).map((n) => (
                 <div key={n} className="flex items-baseline justify-between gap-4 border-b border-[#EFEAD9] py-3.5 last:border-0">
                   <span className="text-[15px]">{t(`landing.planItem${n}`)}</span>
@@ -185,35 +185,35 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
             </div>
             <div className="order-1 lg:order-2">
               <h2 className="landing-serif text-[clamp(1.9rem,4vw,2.7rem)] leading-tight">{t("landing.planTitle")}</h2>
-              <p className="mt-5 max-w-[54ch] leading-[1.8] text-[#4E5B55]">{t("landing.planBody")}</p>
+              <p className="mt-5 max-w-[54ch] leading-[1.8] text-[#4c5044]">{t("landing.planBody")}</p>
             </div>
           </div>
 
           <div className="landing-reveal grid items-center gap-10 lg:grid-cols-2">
             <div>
               <h2 className="landing-serif text-[clamp(1.9rem,4vw,2.7rem)] leading-tight">{t("landing.mockTitle")}</h2>
-              <p className="mt-5 max-w-[54ch] leading-[1.8] text-[#4E5B55]">{t("landing.mockBody")}</p>
+              <p className="mt-5 max-w-[54ch] leading-[1.8] text-[#4c5044]">{t("landing.mockBody")}</p>
             </div>
-            <div aria-hidden="true" className="flex items-center gap-6 rounded-[28px] border border-[#E6E5DE] bg-white/80 p-7 shadow-[0_20px_50px_rgba(49,91,76,.08)]">
+            <div aria-hidden="true" className="flex items-center gap-6 rounded-[28px] border border-[#e3dfd2] bg-white/80 p-7 shadow-[0_20px_50px_rgba(60,79,58,.08)]">
               <svg viewBox="0 0 80 80" className="h-20 w-20 shrink-0 -rotate-90">
                 <circle cx="40" cy="40" r="34" fill="none" stroke="#EFEAD9" strokeWidth="7" />
-                <circle cx="40" cy="40" r="34" fill="none" stroke="#315B4C" strokeWidth="7" strokeLinecap="round" strokeDasharray="213.6" strokeDashoffset="64" />
+                <circle cx="40" cy="40" r="34" fill="none" stroke="#3c4f3a" strokeWidth="7" strokeLinecap="round" strokeDasharray="213.6" strokeDashoffset="64" />
               </svg>
               <div>
                 <p className="landing-serif text-xl">{t("landing.mockMeta")}</p>
-                <p className="mt-1.5 text-sm text-[#747C76]">{t("landing.mockRemembered")}</p>
+                <p className="mt-1.5 text-sm text-[#65685c]">{t("landing.mockRemembered")}</p>
               </div>
             </div>
           </div>
 
           <div className="landing-reveal grid items-center gap-10 lg:grid-cols-2">
-            <div aria-hidden="true" className="order-2 rounded-[28px] border border-[#E6E5DE] bg-white/80 p-7 shadow-[0_20px_50px_rgba(49,91,76,.08)] lg:order-1">
+            <div aria-hidden="true" className="order-2 rounded-[28px] border border-[#e3dfd2] bg-white/80 p-7 shadow-[0_20px_50px_rgba(60,79,58,.08)] lg:order-1">
               <p className="landing-serif text-xl leading-snug">“Fractions need equal-sized pieces — so I find a common denominator first.”</p>
-              <p className="mt-3 text-sm text-[#747C76]">1/2 + 1/3 = 3/6 + 2/6 = 5/6</p>
+              <p className="mt-3 text-sm text-[#65685c]">1/2 + 1/3 = 3/6 + 2/6 = 5/6</p>
             </div>
             <div className="order-1 lg:order-2">
               <h2 className="landing-serif text-[clamp(1.9rem,4vw,2.7rem)] leading-tight">{t("teachBack.landingTitle")}</h2>
-              <p className="mt-5 max-w-[54ch] leading-[1.8] text-[#4E5B55]">{t("teachBack.landingBody")}</p>
+              <p className="mt-5 max-w-[54ch] leading-[1.8] text-[#4c5044]">{t("teachBack.landingBody")}</p>
             </div>
           </div>
         </section>
@@ -243,13 +243,13 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
         {/* Memory */}
         <section className="landing-checkpoint landing-defer landing-reveal mx-auto max-w-3xl px-5 py-24 text-center sm:px-8">
           <h2 className="landing-serif text-[clamp(1.9rem,4vw,2.7rem)] leading-tight">{t("landing.memoryTitle")}</h2>
-          <p className="mx-auto mt-5 max-w-[56ch] leading-[1.8] text-[#4E5B55]">{t("landing.memoryBody")}</p>
+          <p className="mx-auto mt-5 max-w-[56ch] leading-[1.8] text-[#4c5044]">{t("landing.memoryBody")}</p>
         </section>
 
         {/* Final CTA */}
         <section className="landing-checkpoint landing-defer landing-reveal mx-auto max-w-3xl px-5 pb-28 pt-4 text-center sm:px-8">
           <h2 className="landing-serif text-[clamp(2rem,4.6vw,3.2rem)] leading-[1.15]">{t("landing.finalTitle")}</h2>
-          <p className="mx-auto mt-5 max-w-[50ch] leading-[1.8] text-[#4E5B55]">{t("landing.finalSub")}</p>
+          <p className="mx-auto mt-5 max-w-[50ch] leading-[1.8] text-[#4c5044]">{t("landing.finalSub")}</p>
           <button type="button" onClick={isAuthenticated ? onOpenDashboard : onStart} className="btn-primary btn-pill mt-10 min-h-12 px-7 text-[15px]">
             {isAuthenticated ? t("landing.openDashboard") : t("landing.ctaStart")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
           </button>
@@ -257,12 +257,12 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
       </main>
 
       <footer className="relative z-10 border-t border-[#DCD8C9]">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-10 text-sm text-[#747C76] sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p><span className="font-medium text-[#252B29]">{t("appTitle")}</span> · {t("landing.footerTeam")}</p>
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-10 text-sm text-[#65685c] sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <p><span className="font-medium text-[#2a2d24]">{t("appTitle")}</span> · {t("landing.footerTeam")}</p>
           <p className="max-w-md">{t("landing.footerNote")}</p>
-          <p>{t("landing.poweredBy")} <span className="font-semibold text-[#315B4C]">Geniffy</span></p>
+          <p>{t("landing.poweredBy")} <span className="font-semibold text-[#3c4f3a]">Geniffy</span></p>
           <a href="https://github.com/srijeetcoder/mindtrack.ai" target="_blank" rel="noreferrer"
-            className="font-medium text-[#315B4C] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] rounded">
+            className="font-medium text-[#3c4f3a] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] rounded">
             {t("landing.footerCode")}
           </a>
         </div>
