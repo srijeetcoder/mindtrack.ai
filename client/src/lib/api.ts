@@ -351,7 +351,7 @@ export type MockExamConfig = {
   difficulty: "EASY" | "MEDIUM" | "HARD";
 };
 export type MockExamQuestion = { id: string; position: number; topic: string; questionText: string; options: string[]; difficulty: string };
-export type MockExamSummary = { id: string; subject: { name: string }; status: "IN_PROGRESS" | "SUBMITTED"; score: number | null; percentage?: number | null; timeTakenSeconds?: number | null; topicPerformance?: Record<string, { total: number; correct: number }>; recommendations?: Array<{ topic: string; questionText: string; reason: string }>; correctCount: number | null; incorrectCount: number | null; createdAt: string };
+export type MockExamSummary = { id: string; subject: { name: string }; status: "IN_PROGRESS" | "SUBMITTED"; score: number | null; percentage?: number | null; timeTakenSeconds?: number | null; geniffySyncStatus?: string; topicPerformance?: Record<string, { total: number; correct: number }>; recommendations?: Array<{ topic: string; questionText: string; reason: string }>; correctCount: number | null; incorrectCount: number | null; createdAt: string };
 export type MockExamActive = { id: string; subject: string; status: "IN_PROGRESS"; questionCount: number; durationMinutes: number; startedAt: string; questions: MockExamQuestion[]; responses: Array<{ questionId: string; selectedAnswer: string | null; markedForReview: boolean }> };
 export type MockExamResult = {
   id: string;
