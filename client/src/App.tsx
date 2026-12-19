@@ -386,28 +386,30 @@ export default function App() {
             </button>
           </div>
 
-          <nav className="flex-1 space-y-1.5 overflow-y-auto pr-0.5" aria-label={t("common.menu")}>
-            {navItems.map(({ id, label, icon: Icon }) => {
-              const active = screen === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => navigate(id)}
-                  aria-current={active ? "page" : undefined}
-                  className={`sidebar-link group flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFDF6] ${
-                    active
-                      ? "bg-[#315B4C] text-white shadow-[0_10px_22px_rgba(49,91,76,.2)]"
-                      : "text-[#56625C] hover:bg-[#F1F0EA] hover:text-[#252B29] active:bg-[#E9E7DE]"
-                  }`}
-                >
-                  <Icon className={`h-5 w-5 shrink-0 ${active ? "text-white" : "text-[#6C7872] group-hover:text-[#315B4C]"}`} strokeWidth={1.8} />
-                  <span className="min-w-0 flex-1 break-words leading-snug">{t(label)}</span>
-                  {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFF4D8]" aria-hidden="true" />}
-                </button>
-              );
-            })}
-          </nav>
+          <div className="rounded-[20px] border border-white/65 bg-[#FFFDF6]/[.68] p-2 shadow-[0_8px_28px_rgba(37,43,41,.045)] backdrop-blur-[14px]">
+            <nav className="space-y-1.5 overflow-y-auto pr-0.5" aria-label={t("common.menu")}>
+              {navItems.map(({ id, label, icon: Icon }) => {
+                const active = screen === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => navigate(id)}
+                    aria-current={active ? "page" : undefined}
+                    className={`sidebar-link group flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFDF6] ${
+                      active
+                        ? "bg-[#315B4C] text-white shadow-[0_10px_22px_rgba(49,91,76,.2)]"
+                        : "text-[#56625C] hover:bg-[#F1F0EA] hover:text-[#252B29] active:bg-[#E9E7DE]"
+                    }`}
+                  >
+                    <Icon className={`h-5 w-5 shrink-0 ${active ? "text-white" : "text-[#6C7872] group-hover:text-[#315B4C]"}`} strokeWidth={1.8} />
+                    <span className="min-w-0 flex-1 break-words leading-snug">{t(label)}</span>
+                    {active && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFF4D8]" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
 
           <div className="mt-5 shrink-0 rounded-2xl border border-[#E6E5DE] bg-white p-4 shadow-[0_8px_20px_rgba(37,43,41,.04)]">
             <div className="flex items-center gap-2 text-[#315B4C]">
