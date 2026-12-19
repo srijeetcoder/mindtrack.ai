@@ -122,7 +122,7 @@ export async function generateStudyPlan(input: {
     const interaction = await client.interactions.create({
       model: process.env.STUDY_PLAN_LLM_MODEL ?? process.env.LLM_MODEL ?? "gemini-4-hydrogen",
       input: prompt,
-      response_format: { type: "json_schema", json_schema: responseSchema },
+      response_format: { type: "text", mime_type: "application/json", schema: responseSchema },
     } as never);
     const raw = (interaction as { output_text?: string }).output_text ?? "";
     const output = parseOutput(raw);
