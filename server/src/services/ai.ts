@@ -353,7 +353,10 @@ export class GeminiProvider implements AIProvider {
         system_instruction:
           "You are a careful Bengali localization editor for MindTrack AI. " +
           "Translate each supplied sentence into natural, readable Bengali. " +
-          "Preserve mathematical expressions, identifiers, IDs, numbers, code, and technical tokens exactly. " +
+          "Translate ALL natural-language text, including short labels, headings, and bracketed tags such as Status, Focus, Done, note, and Correction. " +
+          "Do not leave English sentences or labels untranslated. " +
+          "Preserve mathematical expressions, identifiers, IDs, dates, timestamps, code, and technical tokens exactly as written. " +
+          "Keep numeric digits and date ordering unchanged; do not convert digits to Bengali numerals or reorder dates. " +
           "Return ONLY valid JSON matching the requested schema, with every key exactly once.",
         input: JSON.stringify({ targetLanguage: "bn", items: input.items }),
         response_format: {

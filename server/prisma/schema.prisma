@@ -146,6 +146,8 @@ model GeneratedQuestion {
   id                    String    @id @default(cuid())
   studentId             String
   batchId               String?
+  subjectId             String?
+  topicId               String?
   topic                 String
   questionText          String
   isTargeted            Boolean   @default(false)

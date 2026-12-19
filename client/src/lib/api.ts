@@ -30,6 +30,8 @@ export interface NextQuestionResponse {
   targetMisconceptionId: string | null;
   targetMisconceptionKey: string | null;
   briefingUsed: string;
+  originalBriefingUsed: string;
+  briefingTranslationFailed: boolean;
 }
 
 export interface SubmitAttemptResponse {
@@ -74,6 +76,7 @@ export interface DashboardResponse {
     questionText: string;
     originalQuestionText: string;
     studentAnswer: string;
+    originalStudentAnswer: string;
     studentReasoning: string;
     originalStudentReasoning: string;
     isCorrect: boolean;
@@ -99,6 +102,10 @@ export interface DashboardResponse {
     misconceptionKey: string | null;
     status: string | null;
   }>;
+  translation?: {
+    status: "not_needed" | "complete" | "partial" | "unavailable";
+    failedKeys: string[];
+  };
 }
 
 export interface MemoryInspectResponse {
@@ -123,6 +130,18 @@ export interface MemoryInspectResponse {
   }>;
   currentLearningStatus: DashboardResponse["misconceptions"];
   learningTimeline: DashboardResponse["timeline"];
+  translation?: {
+    status: "not_needed" | "complete" | "partial" | "unavailable";
+    failedKeys: string[];
+  };
+}
+
+export interface SubjectProgress {
+  attempts: number;
+  correctAttempts: number;
+  percent: number | null;
+  lastStudiedAt: string | null;
+  studiedTopics: number;
 }
 
 export interface Subject {
@@ -135,6 +154,7 @@ export interface Subject {
   archivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
+  progress?: SubjectProgress;
   _count?: { topics: number };
   topics?: Topic[];
 }
@@ -149,6 +169,7 @@ export interface Topic {
   difficulty?: string | null;
   learningOrder: number;
   estimatedMinutes?: number | null;
+  progress?: Array<{ status?: string; masteryLevel?: number; lastStudiedAt?: string | null }>;
   children?: Topic[];
 }
 
@@ -262,5 +283,11 @@ export const api = {
   },
   archiveSubject(id: string) {
     return apiFetch<Subject>(`/api/subjects/${id}/archive`, { method: "POST" });
+  },
+  deleteSubject(id: string) {
+    return apiFetch<{ success: boolean }>(`/api/subjects/${id}`, { method: "DELETE" });
+  },
+  deleteTopic(subjectId: string, topicId: string) {
+    return apiFetch<{ success: boolean }>(`/api/subjects/${subjectId}/topics/${topicId}`, { method: "DELETE" });
   },
 };

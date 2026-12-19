@@ -126,8 +126,67 @@ prisma: npx prisma validate         PASS
 prisma: npx prisma migrate status   PASS - up to date
 ```
 
-### Not run
+### Not run (2026-12-18 pass)
 
-- [ ] Mobile-width (≤640px) browser viewport acceptance; responsive rules are CSS-verified only because the browser tooling exposes no viewport emulation.
-- [ ] Emulated `prefers-reduced-motion` browser run; the media query rule is present and verified in the compiled stylesheet.
+- [ ] Mobile-width (≤640px) browser viewport acceptance was CSS-only in this pass; superseded by the headless Chrome CDP run on 2026-12-19 below.
+- [ ] Emulated `prefers-reduced-motion` browser run was CSS-only in this pass; superseded by the headless Chrome CDP run on 2026-12-19 below.
 - [ ] PostgreSQL/Neon and deployment gates remain external.
+
+## Subject library, Bengali localization polish, and responsive verification (2026-12-19)
+
+### Data and real progress
+
+- [x] Added migration `20261219090000_question_subject_topic_link` (`GeneratedQuestion.subjectId` / `topicId`); `prisma migrate status` reports 11 migrations applied and database schema up to date.
+- [x] Submitted attempts update real `TopicProgress` rows from linked persisted attempts; subject list/detail return real `progress` (`attempts`, `correctAttempts`, `percent`, `lastStudiedAt`, `studiedTopics`) without inventing values.
+- [x] Saved subjects with legacy unlinked attempts honestly display “not started / not studied yet” until linked real attempts exist.
+- [x] Memory/briefing prompt-only English header is stripped before translation (`stripBriefingPromptHeader`), fixing the mixed English/Bengali briefing leak; original English remains available behind “View Original”.
+
+### Translation safety
+
+- [x] Translation outcomes now expose `not_needed | complete | partial | unavailable` with `failedKeys`; failed or unchanged-English results are not cached, and cache policy versioning isolates changed prompts (`display-v2`).
+- [x] Bengali UI shows Bengali loading states, then an explicit Bengali unavailable notice with original-text access for failed keys instead of silently mixing untranslated English sentences into the page.
+- [x] Client locale resources are split into `client/src/locales/en.json` / `bn.json` with `fallbackLng: false`; `npm run test:translations` validates 393 keys in parity, 306 used keys, and no English fallback leaks.
+- [x] Language choice persists in `localStorage` (`mindtrack_lang`) and takes precedence on refresh; server preference sync is best-effort in the background so a failed preference PATCH cannot reset the selected language. Language changes also localize `document.title`.
+- [x] Dates use `en-IN` for English and `bn-BD` for Bengali consistently across history, memory, timeline, and last-studied displays.
+
+### My Subjects UX and semantic controls
+
+- [x] My Subjects is saved-first with search, empty state, prominent Add Subject, real progress/last-studied metadata, Open Subject, Start Learning (opens AI Tutor with the correct subject), and explicit delete confirmations.
+- [x] Recommended Subjects are a separate discovery section below the saved library: 10 school subjects and 11 college/university subjects in grouped catalog with search, saved badges, custom subject creation, existing-subject warning, and explicit duplicate acknowledgement before creating another copy.
+- [x] Subject wheel desktop layout keeps 10 featured full-name bubbles (no truncation), balanced orbital radii, layered central learning-path focal element with connector lines/orbit accents, green selected ring, hover/selection motion, and accessible labeled controls; mobile replaces the orbit with a responsive bubble grid.
+- [x] Semantic controls: primary green hover/pressed/focus, secondary neutral ivory, warning amber, destructive neutral-red default that turns solid red with white text on hover/focus-visible/pressed (verified on Sign Out: default `rgb(255, 248, 247)` → hover `rgb(163, 57, 47)` with white text).
+- [x] Scroll checkpoints added for My Subjects, Progress & History, and Memory with sticky compact navigator, smooth scroll, visible-section highlight, mobile horizontal scrolling, Back to Top after sufficient scroll, and reduced-motion support.
+- [x] Sidebar/drawer: 240px sticky desktop sidebar (top stays 72px after scrolling 900px), 280px mobile drawer with backdrop, body scroll lock, Escape close, page-selection close, and 48px touch-friendly nav rows. Adaptive learning-loop card sits below navigation.
+
+### Real browser acceptance (905×886 in-app browser) and headless Chrome CDP (1440×900, 390×844)
+
+- [x] Real browser (Bengali): saved-first My Subjects cards, checkpoint navigation highlighting, catalog search (`কম্পিউটার` → 2 results; `zzzz` → localized empty state + clear button), custom subject modal, duplicate `Science` blocked until acknowledgement checkbox, cancel, and Start Learning → AI Tutor with the selected subject.
+- [x] Real browser (Bengali): loaded a real Gemini question/hints for Maths/Integration; opened the Geniffy briefing and confirmed there is no `[HISTORICAL CONTEXT ...]` header and no untranslated English sentence, only identifiers/math tokens; original-text disclosure present.
+- [x] Real browser (Bengali): Progress & History and Memory checkpoints scroll smoothly and highlight the visible section; translation-loading state shows Bengali copy; dates render with `bn-BD`; misconception, timeline, memory, and synthesized-context content render in Bengali with explicit original-text controls.
+- [x] Real browser: memory delete and Forget Me confirmations open localized dialogs, lock body scroll, cancel/close with Escape and restore overflow; no destructive action was confirmed against real student data.
+- [x] Real browser: created a temporary custom subject (`QA Temp Subject 2026`), confirmed toast and card rendering, then deleted it via the confirmation dialog and confirmed localized toast/card removal; Science/Maths data untouched.
+- [x] Real browser: language toggle switches entire UI without full page reload, shows Bengali loading state during dynamic translation, and reload keeps the chosen language (`bn` persisted; English toggle restores English).
+- [x] Headless Chrome CDP at 1440×900: sidebar width 240px, `position: sticky`, top 72px before/after scrolling; saved section top 310px precedes recommended section top 836px; orbit visible with 10 bubbles 108–114px, zero clipped labels (including Computer Science), orbital radii 246–250px, selected border `rgb(49, 91, 76)`; no horizontal overflow.
+- [x] Headless Chrome CDP at 390×844: sidebar hidden off-canvas, orbit hidden, mobile bubble grid shown, saved card width 358px with no horizontal overflow; drawer opens at left 0 width 280px, body overflow hidden, nav rows 237×48px; selecting Progress & History closes drawer, restores overflow, and retains Bengali.
+- [x] Headless Chrome CDP with `prefers-reduced-motion: reduce`: bubble, orbit, and halo animations `none`, transitions ~0.01ms, scroll behavior `auto`.
+- [x] No application console errors in the in-app browser fresh-load logs or the headless Chrome CDP runs (only transient Vite HMR errors during active file editing, gone after reload).
+
+### Checks
+
+```text
+client: npm run typecheck           PASS
+client: npm run test:translations   PASS - 393 keys in parity, 306 used keys verified, no English fallback leaks
+client: npm run build               PASS - 1625 modules, vite build succeeded
+server: npm run typecheck           PASS
+server: npm test                    PASS - 42 tests across 6 files
+server: npx prisma validate         PASS
+server: npx prisma migrate status   PASS - 11 migrations, database schema up to date
+browser: in-app 905x886 workflows   PASS (see above)
+browser: headless Chrome CDP        PASS at 1440x900, 390x844, reduced-motion
+```
+
+### Limitations
+
+- The in-app browser tool has a fixed ~905px viewport; desktop (1440×900), mobile (390×844), and reduced-motion acceptance were executed with headless Google Chrome over the DevTools Protocol against the live Vite/API dev servers, not by resizing the in-app browser window.
+- Dynamic Bengali translation uses live Gemini and took roughly 10–15 seconds in browser runs; loading states were visible and no fallback to untranslated English sentences was observed after the fixes above.
+- PostgreSQL/Neon and deployment gates remain external and were not run.

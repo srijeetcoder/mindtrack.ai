@@ -1,7 +1,7 @@
 import { prisma } from "../db.js";
 import { getAIProvider, type AttemptEvaluation } from "./ai.js";
-import { recall, recall_batch_context, remember, recallBriefingAsContext } from "./memory.js";
-import { translateText, translateTexts } from "./translation.js";
+import { recall, recall_batch_context, remember, recallBriefingAsContext, stripBriefingPromptHeader } from "./memory.js";
+import { translateTextsWithStatus } from "./translation.js";
 import { randomUUID } from "crypto";
 
 const MAX_REGENERATION_ATTEMPTS = 3;
@@ -630,6 +630,7 @@ export interface StudentDashboardResult {
     questionText: string;
     originalQuestionText: string;
     studentAnswer: string;
+    originalStudentAnswer: string;
     studentReasoning: string;
     originalStudentReasoning: string;
     isCorrect: boolean;
@@ -655,6 +656,10 @@ export interface StudentDashboardResult {
     misconceptionKey: string | null;
     status: string | null;
   }>;
+  translation: {
+    status: "not_needed" | "complete" | "partial" | "unavailable";
+    failedKeys: string[];
+  };
 }
 
 export async function getStudentDashboard(
@@ -682,11 +687,13 @@ export async function getStudentDashboard(
     ...misconceptions.map((m) => ({ key: `misconception:${m.id}`, text: m.description })),
     ...attempts.flatMap((a) => [
       { key: `attempt:${a.id}:question`, text: a.questionText },
+      { key: `attempt:${a.id}:answer`, text: a.studentAnswer },
       { key: `attempt:${a.id}:reasoning`, text: a.studentReasoning },
       { key: `attempt:${a.id}:feedback`, text: a.aiFeedback },
     ]),
   ];
-  const translations = await translateTexts(translationItems, language);
+  const translationOutcome = await translateTextsWithStatus(translationItems, language);
+  const translations = translationOutcome.texts;
   const display = (key: string, original: string) => translations.get(key) ?? original;
   const latestAttemptByMisconception = new Map<string, string>();
   for (const attempt of attempts) {
@@ -759,7 +766,8 @@ export async function getStudentDashboard(
       topic: a.topic,
       questionText: display(`attempt:${a.id}:question`, a.questionText),
       originalQuestionText: a.questionText,
-      studentAnswer: a.studentAnswer,
+      studentAnswer: display(`attempt:${a.id}:answer`, a.studentAnswer),
+      originalStudentAnswer: a.studentAnswer,
       studentReasoning: display(`attempt:${a.id}:reasoning`, a.studentReasoning),
       originalStudentReasoning: a.studentReasoning,
       isCorrect: a.isCorrect,
@@ -776,6 +784,10 @@ export async function getStudentDashboard(
       createdAt: a.createdAt.toISOString(),
     })),
     timeline,
+    translation: {
+      status: translationOutcome.status,
+      failedKeys: [...translationOutcome.failedKeys],
+    },
   };
 }
 
@@ -788,6 +800,8 @@ export interface NextQuestionResult {
   targetMisconceptionId: string | null;
   targetMisconceptionKey: string | null;
   briefingUsed: string;
+  originalBriefingUsed: string;
+  briefingTranslationFailed: boolean;
 }
 
 export interface NextQuestionInput {
@@ -800,7 +814,7 @@ export interface NextQuestionInput {
 async function resolveTutoringContext(
   studentId: string,
   input: NextQuestionInput
-): Promise<{ topic: string; batchId: string | null }> {
+): Promise<{ topic: string; batchId: string | null; subjectId: string | null; topicId: string | null }> {
   if (input.topicId) {
     const topic = await prisma.topic.findFirst({
       where: {
@@ -808,10 +822,15 @@ async function resolveTutoringContext(
         ...(input.subjectId ? { subjectId: input.subjectId } : {}),
         subject: { studentId, archivedAt: null },
       },
-      select: { title: true, subject: { select: { batchId: true } } },
+      select: { id: true, title: true, subjectId: true, subject: { select: { batchId: true } } },
     });
     if (!topic) throw new TutorError(404, "Topic not found");
-    return { topic: topic.title, batchId: topic.subject.batchId ?? null };
+    return {
+      topic: topic.title,
+      batchId: topic.subject.batchId ?? null,
+      subjectId: topic.subjectId,
+      topicId: topic.id,
+    };
   }
 
   if (input.subjectId) {
@@ -823,10 +842,15 @@ async function resolveTutoringContext(
     if (!input.topic) throw new TutorError(400, "A topic is required");
     const topic = await prisma.topic.findFirst({
       where: { subjectId: input.subjectId, title: input.topic },
-      select: { title: true },
+      select: { id: true, title: true },
     });
     if (!topic) throw new TutorError(404, "Topic not found");
-    return { topic: topic.title, batchId: subject.batchId ?? null };
+    return {
+      topic: topic.title,
+      batchId: subject.batchId ?? null,
+      subjectId: input.subjectId,
+      topicId: topic.id,
+    };
   }
 
   const enrollment = await prisma.enrollment.findFirst({
@@ -835,7 +859,12 @@ async function resolveTutoringContext(
   });
   if (!enrollment) throw new TutorError(400, "Student has no tutoring context");
   if (!input.topic) throw new TutorError(400, "A topic is required");
-  return { topic: input.topic, batchId: enrollment.batchId };
+  return {
+    topic: input.topic,
+    batchId: enrollment.batchId,
+    subjectId: null,
+    topicId: null,
+  };
 }
 
 export async function getNextQuestion(
@@ -942,12 +971,28 @@ export async function getNextQuestion(
     data: {
       studentId,
       batchId,
+      subjectId: context.subjectId,
+      topicId: context.topicId,
       topic: generated.topic,
       questionText: generated.questionText,
       isTargeted,
       targetMisconceptionId,
     },
   });
+
+  const briefingKey = "briefingUsed";
+  // The leading English system note is prompt context for the LLM, not display
+  // content. Strip it before translating so Bengali screens never show an
+  // untranslated English instruction block alongside translated briefing text.
+  const translatableBriefing = stripBriefingPromptHeader(studentBriefing);
+  const briefingOutcome = await translateTextsWithStatus(
+    [{
+      key: briefingKey,
+      recordKey: `briefing:${studentId}:${topic}`,
+      text: translatableBriefing,
+    }],
+    language
+  );
 
   return {
     questionId: savedQuestion.id,
@@ -957,7 +1002,9 @@ export async function getNextQuestion(
     isTargeted,
     targetMisconceptionId,
     targetMisconceptionKey: targetRecord?.misconceptionKey ?? generated.targetedMisconceptionKey,
-    briefingUsed: await translateText(studentBriefing, language),
+    briefingUsed: briefingOutcome.texts.get(briefingKey) ?? studentBriefing,
+    originalBriefingUsed: translatableBriefing,
+    briefingTranslationFailed: briefingOutcome.failedKeys.has(briefingKey),
   };
 }
 
@@ -1040,6 +1087,68 @@ export async function retryAttemptMemory(
       status: updated.geniffySyncStatus,
     };
   }
+}
+
+/**
+ * Recomputes real topic progress from persisted attempts linked to this topic.
+ * No progress value or last-studied date is fabricated: when there are no
+ * linked attempts the previous progress row is left untouched.
+ */
+async function updateTopicProgressFromAttempt(
+  studentId: string,
+  topicId: string,
+  studiedAt: Date
+): Promise<void> {
+  const topic = await prisma.topic.findFirst({
+    where: { id: topicId, subject: { studentId } },
+    select: { id: true },
+  });
+  if (!topic) return;
+
+  const attempts = await prisma.attempt.findMany({
+    where: {
+      studentId,
+      generatedQuestion: { is: { topicId } },
+    },
+    orderBy: { createdAt: "asc" },
+    select: { isCorrect: true, reasoningValid: true },
+  });
+  if (attempts.length === 0) return;
+
+  const isSuccess = (attempt: { isCorrect: boolean; reasoningValid: boolean }) =>
+    attempt.isCorrect && attempt.reasoningValid;
+  const correct = attempts.filter(isSuccess).length;
+  const successRate = correct / attempts.length;
+  let trailingStreak = 0;
+  for (let index = attempts.length - 1; index >= 0 && isSuccess(attempts[index]); index -= 1) {
+    trailingStreak += 1;
+  }
+
+  const status: "MASTERED" | "IN_PROGRESS" | "NEEDS_REVISION" =
+    trailingStreak >= 2 ? "MASTERED" : successRate >= 0.5 ? "IN_PROGRESS" : "NEEDS_REVISION";
+  const masteryLevel = Math.round(successRate * 100);
+  const existing = await prisma.topicProgress.findUnique({
+    where: { studentId_topicId: { studentId, topicId } },
+    select: { masteredAt: true },
+  });
+
+  await prisma.topicProgress.upsert({
+    where: { studentId_topicId: { studentId, topicId } },
+    create: {
+      studentId,
+      topicId,
+      status,
+      masteryLevel,
+      lastStudiedAt: studiedAt,
+      masteredAt: status === "MASTERED" ? studiedAt : null,
+    },
+    update: {
+      status,
+      masteryLevel,
+      lastStudiedAt: studiedAt,
+      masteredAt: status === "MASTERED" ? (existing?.masteredAt ?? studiedAt) : null,
+    },
+  });
 }
 
 export async function submitAttempt(
@@ -1330,6 +1439,14 @@ export async function submitAttempt(
       ...(memorySyncFailed ? {} : { geniffySyncError: null }),
     },
   });
+
+  if (storedQuestion.topicId) {
+    try {
+      await updateTopicProgressFromAttempt(studentId, storedQuestion.topicId, attemptDate);
+    } catch {
+      // Progress refresh must not fail an already saved attempt.
+    }
+  }
 
   return {
     attemptId: attempt.id,

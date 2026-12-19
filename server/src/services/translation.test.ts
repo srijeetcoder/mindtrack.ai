@@ -19,6 +19,8 @@ describe("translation cache and fallback", () => {
 
     const text = `Provider fallback source ${suffix}`;
     await expect(translateText(text, "bn")).resolves.toBe(text);
+    const failedCached = await prisma.contentTranslation.findMany({ where: { sourceText: text } });
+    expect(failedCached).toHaveLength(0);
   });
 
   it("returns the original text when the provider throws", async () => {
@@ -33,9 +35,9 @@ describe("translation cache and fallback", () => {
     await expect(translateText(text, "bn")).resolves.toBe(text);
   });
 
-  it("caches Gemini translations so repeated history reads do not re-translate", async () => {
-    const translateContent = vi.fn().mockImplementation(async ({ items }) => (
-      items.map((item: { key: string; text: string }) => ({ key: item.key, text: `অনুবাদ: ${item.text}` }))
+  it("caches Gemini translations by record identity, language, and content version", async () => {
+    const translateContent = vi.fn().mockImplementation(async ({ items }: { items: Array<{ key: string; text: string }> }) => (
+      items.map((item) => ({ key: item.key, text: `অনুবাদ: ${item.text}` }))
     ));
     _setAIProviderForTest({
       generateQuestion: vi.fn(),
@@ -46,12 +48,39 @@ describe("translation cache and fallback", () => {
     const text = `Cached historical feedback ${suffix}`;
     const first = await translateTexts([{ key: "feedback", text }], "bn");
     const second = await translateTexts([{ key: "feedback", text }], "bn");
+    const otherRecord = await translateTexts([{ key: "feedback", recordKey: "attempt:other:feedback", text }], "bn");
 
     expect(first.get("feedback")).toBe(`অনুবাদ: ${text}`);
     expect(second.get("feedback")).toBe(`অনুবাদ: ${text}`);
-    expect(translateContent).toHaveBeenCalledTimes(1);
+    expect(otherRecord.get("feedback")).toBe(`অনুবাদ: ${text}`);
+    expect(translateContent).toHaveBeenCalledTimes(2);
 
-    await prisma.contentTranslation.deleteMany({ where: { sourceText: text } });
+    const changedVersion = `Cached historical feedback changed ${suffix}`;
+    await translateTexts([{ key: "feedback", text: changedVersion }], "bn");
+    expect(translateContent).toHaveBeenCalledTimes(3);
+
+    await prisma.contentTranslation.deleteMany({ where: { sourceText: { contains: String(suffix) } } });
+  });
+
+  it("does not cache an unchanged English result as a Bengali translation", async () => {
+    const translateContent = vi.fn().mockImplementation(async ({ items }: { items: Array<{ key: string; text: string }> }) => (
+      items.map((item) => ({ key: item.key, text: item.text }))
+    ));
+    _setAIProviderForTest({
+      generateQuestion: vi.fn(),
+      evaluateAttempt: vi.fn(),
+      translateContent,
+    } as unknown as AIProvider);
+
+    const text = `Untranslated sentence ${suffix}`;
+    const first = await translateTexts([{ key: "feedback", text }], "bn");
+    expect(first.get("feedback")).toBe(text);
+    const cached = await prisma.contentTranslation.findMany({ where: { sourceText: text } });
+    expect(cached).toHaveLength(0);
+
+    // A second call retries instead of reusing a poisoned cache row.
+    await translateTexts([{ key: "feedback", text }], "bn");
+    expect(translateContent).toHaveBeenCalledTimes(2);
   });
 
   it("leaves English content untouched and never calls the provider", async () => {

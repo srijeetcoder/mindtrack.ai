@@ -71,6 +71,103 @@ async function ownedSubject(id: string, studentId: string, includeArchived = fal
   });
 }
 
+interface SubjectProgress {
+  attempts: number;
+  correctAttempts: number;
+  percent: number | null;
+  lastStudiedAt: string | null;
+  studiedTopics: number;
+}
+
+/**
+ * Computes real subject progress from persisted attempts and topic progress.
+ * `percent` is null when the student has no attempts yet so the client never
+ * has to display a fabricated 0% or invented last-studied date.
+ */
+async function attachSubjectProgress<T extends { id: string }>(
+  subjects: T[],
+  studentId: string
+): Promise<Array<T & { progress: SubjectProgress }>> {
+  const subjectIds = subjects.map((subject) => subject.id);
+  if (subjectIds.length === 0) return [];
+
+  const topics = await prisma.topic.findMany({
+    where: { subjectId: { in: subjectIds } },
+    select: { id: true, subjectId: true },
+  });
+  const topicToSubject = new Map(topics.map((topic) => [topic.id, topic.subjectId]));
+  const stats = new Map<string, {
+    attempts: number;
+    correctAttempts: number;
+    lastStudiedAt: Date | null;
+    studiedTopics: Set<string>;
+  }>();
+  for (const subjectId of subjectIds) {
+    stats.set(subjectId, { attempts: 0, correctAttempts: 0, lastStudiedAt: null, studiedTopics: new Set() });
+  }
+
+  const topicIds = topics.map((topic) => topic.id);
+  if (topicIds.length > 0) {
+    const [attempts, progressRows] = await Promise.all([
+      prisma.attempt.findMany({
+        where: {
+          studentId,
+          generatedQuestion: { is: { topicId: { in: topicIds } } },
+        },
+        select: {
+          isCorrect: true,
+          reasoningValid: true,
+          createdAt: true,
+          generatedQuestion: { select: { topicId: true } },
+        },
+      }),
+      prisma.topicProgress.findMany({
+        where: { studentId, topicId: { in: topicIds } },
+        select: { topicId: true, lastStudiedAt: true, updatedAt: true },
+      }),
+    ]);
+
+    for (const attempt of attempts) {
+      const topicId = attempt.generatedQuestion?.topicId;
+      if (!topicId) continue;
+      const subjectId = topicToSubject.get(topicId);
+      if (!subjectId) continue;
+      const entry = stats.get(subjectId)!;
+      entry.attempts += 1;
+      if (attempt.isCorrect && attempt.reasoningValid) entry.correctAttempts += 1;
+      if (!entry.lastStudiedAt || attempt.createdAt > entry.lastStudiedAt) {
+        entry.lastStudiedAt = attempt.createdAt;
+      }
+      entry.studiedTopics.add(topicId);
+    }
+
+    for (const row of progressRows) {
+      const subjectId = topicToSubject.get(row.topicId);
+      if (!subjectId) continue;
+      const entry = stats.get(subjectId)!;
+      const studiedAt = row.lastStudiedAt ?? row.updatedAt;
+      if (!entry.lastStudiedAt || studiedAt > entry.lastStudiedAt) {
+        entry.lastStudiedAt = studiedAt;
+      }
+      if (row.lastStudiedAt) entry.studiedTopics.add(row.topicId);
+    }
+  }
+
+  return subjects.map((subject) => {
+    const entry = stats.get(subject.id)!;
+    return {
+      ...subject,
+      progress: {
+        attempts: entry.attempts,
+        correctAttempts: entry.correctAttempts,
+        percent: entry.attempts > 0 ? Math.round((entry.correctAttempts / entry.attempts) * 100) : null,
+        lastStudiedAt: entry.lastStudiedAt ? entry.lastStudiedAt.toISOString() : null,
+        studiedTopics: entry.studiedTopics.size,
+      },
+    };
+  });
+}
+
 router.post("/analyze", async (req, res) => {
   const parsed = analyzeSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid syllabus input", details: parsed.error.flatten() });
@@ -127,7 +224,7 @@ router.get("/", async (req, res) => {
     include: { _count: { select: { topics: true } } },
     orderBy: { updatedAt: "desc" },
   });
-  return res.json(subjects);
+  return res.json(await attachSubjectProgress(subjects, req.user!.id));
 });
 
 router.get("/:id", async (req, res) => {
@@ -140,7 +237,8 @@ router.get("/:id", async (req, res) => {
     },
   });
   if (!subject) return res.status(404).json({ error: "Subject not found" });
-  return res.json(subject);
+  const [withProgress] = await attachSubjectProgress([subject], req.user!.id);
+  return res.json(withProgress);
 });
 
 router.patch("/:id", async (req, res) => {

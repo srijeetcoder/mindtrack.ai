@@ -240,6 +240,23 @@ describe("Tutor, Server-Side Question Tracking, Mastery & Isolation APIs (Mocked
     expect(rememberedText).toContain(`AttemptId: ${attempt!.id}`);
     expect(rememberedText).toContain(`GeneratedQuestionId: ${question.body.questionId}`);
     expect(rememberedText).not.toContain("GeneratedQuestionId: unknown");
+
+    const subjectList = await request(app)
+      .get("/api/subjects")
+      .set("Authorization", `Bearer ${token}`);
+    expect(subjectList.status).toBe(200);
+    expect(subjectList.body[0].progress).toMatchObject({
+      attempts: 1,
+      correctAttempts: 0,
+      percent: 0,
+      studiedTopics: 1,
+    });
+    expect(typeof subjectList.body[0].progress.lastStudiedAt).toBe("string");
+    const topicProgress = await prisma.topicProgress.findUnique({
+      where: { studentId_topicId: { studentId: standaloneStudentId, topicId: topicResponse.body.id } },
+    });
+    expect(topicProgress?.status).toBe("NEEDS_REVISION");
+    expect(topicProgress?.lastStudiedAt).toBeInstanceOf(Date);
   });
 
   it("runs full Fractions workflow with server-tracked questionIds: diagnose -> briefing -> 1/2 REINFORCING -> unrelated fail does not reset -> 2/2 MASTERED + memories.correct", async () => {

@@ -2,66 +2,110 @@ import { createHash } from "node:crypto";
 import { prisma } from "../db.js";
 import { getAIProvider } from "./ai.js";
 
-function sourceHash(sourceText: string): string {
-  return createHash("sha256").update(sourceText).digest("hex");
+/**
+ * Cache/version hash. The cache key is derived from:
+ *  - the record identity (recordKey, falling back to the caller key),
+ *  - the original content version (sha256 of the source text),
+ * while the `language` column isolates target languages.
+ * This guarantees a changed source text never reuses an old translation and
+ * identical historical records do not trigger repeated Gemini calls.
+ */
+const CACHE_POLICY_VERSION = "display-v2";
+
+function sourceHash(recordIdentity: string, sourceText: string): string {
+  const version = createHash("sha256").update(sourceText).digest("hex");
+  return createHash("sha256").update(`${CACHE_POLICY_VERSION}\u0000${recordIdentity}\u0000${version}`).digest("hex");
 }
 
 export interface TranslationItem {
   key: string;
   text: string;
+  /** Stable record identity; defaults to key. Content version is hashed from text. */
+  recordKey?: string;
+}
+
+export type TranslationStatus = "not_needed" | "complete" | "partial" | "unavailable";
+
+export interface TranslationOutcome {
+  texts: Map<string, string>;
+  translatedKeys: Set<string>;
+  failedKeys: Set<string>;
+  status: TranslationStatus;
+}
+
+function looksUntranslated(original: string, translated: string): boolean {
+  const target = translated.trim();
+  if (!target) return true;
+  const source = original.trim();
+  if (target === source && /[A-Za-z]{2,}/.test(source)) return true;
+  return false;
 }
 
 /**
  * Translates display content without changing the authoritative stored text.
- * Cached values are keyed by the exact source text and target language.
- * If Gemini is unavailable, the original text is returned so history remains
- * visible and traceable rather than being hidden or corrupted.
+ * Only successful, non-English translations are cached. If Gemini is
+ * unavailable for some or all items, the original text is returned and the
+ * affected keys are reported in `failedKeys` so the UI can show a localized
+ * "translation unavailable" state with explicit original-text access instead
+ * of silently mixing untranslated English into Bengali screens.
  */
-export async function translateTexts(
+export async function translateTextsWithStatus(
   items: TranslationItem[],
   language: "en" | "bn"
-): Promise<Map<string, string>> {
-  const result = new Map<string, string>();
-  const unique = new Map<string, TranslationItem>();
+): Promise<TranslationOutcome> {
+  const texts = new Map<string, string>();
+  const translatedKeys = new Set<string>();
+  const failedKeys = new Set<string>();
 
+  if (language === "en") {
+    for (const item of items) texts.set(item.key, item.text);
+    return { texts, translatedKeys, failedKeys, status: "not_needed" };
+  }
+
+  const pending: Array<{ item: TranslationItem; hash: string }> = [];
   for (const item of items) {
     if (!item.text.trim()) {
-      result.set(item.key, item.text);
-    } else if (language === "en") {
-      result.set(item.key, item.text);
-    } else {
-      unique.set(item.text, item);
+      texts.set(item.key, item.text);
+      continue;
+    }
+    pending.push({
+      item,
+      hash: sourceHash(item.recordKey ?? item.key, item.text),
+    });
+  }
+
+  if (pending.length === 0) {
+    return { texts, translatedKeys, failedKeys, status: "complete" };
+  }
+
+  const hashes = [...new Set(pending.map((entry) => entry.hash))];
+  const cached = await prisma.contentTranslation.findMany({
+    where: { language, sourceHash: { in: hashes } },
+  });
+  const cachedByHash = new Map(cached.map((entry) => [entry.sourceHash, entry]));
+
+  const missingByHash = new Map<string, TranslationItem>();
+  for (const { item, hash } of pending) {
+    const entry = cachedByHash.get(hash);
+    if (entry) {
+      texts.set(item.key, entry.translatedText);
+      translatedKeys.add(item.key);
+    } else if (!missingByHash.has(hash)) {
+      missingByHash.set(hash, item);
     }
   }
 
-  if (unique.size === 0) return result;
-
-  const sourceTexts = [...unique.keys()];
-  const hashes = sourceTexts.map(sourceHash);
-  const cached = await prisma.contentTranslation.findMany({
-    where: {
-      language,
-      sourceHash: { in: hashes },
-    },
-  });
-  const cachedByHash = new Map(cached.map((entry) => [entry.sourceHash, entry]));
-  const missing = sourceTexts.filter((text) => !cachedByHash.has(sourceHash(text)));
-
-  for (const text of sourceTexts) {
-    const entry = cachedByHash.get(sourceHash(text));
-    if (entry) result.set(unique.get(text)!.key, entry.translatedText);
-  }
-
+  const missing = [...missingByHash.entries()];
   if (missing.length > 0) {
     let translated: Array<{ key: string; text: string }> = [];
     try {
       const provider = getAIProvider();
-      translated = provider.translateContent
-        ? await provider.translateContent({
-            language: "bn",
-            items: missing.map((text) => ({ key: sourceHash(text), text })),
-          })
-        : [];
+      if (provider.translateContent) {
+        translated = await provider.translateContent({
+          language: "bn",
+          items: missing.map(([hash, item]) => ({ key: hash, text: item.text })),
+        });
+      }
     } catch {
       translated = [];
     }
@@ -72,28 +116,53 @@ export async function translateTexts(
         .map((item) => [item.key, item.text])
     );
 
-    for (const text of missing) {
-      const hash = sourceHash(text);
-      const translatedText = byKey.get(hash)?.trim() || text;
-      try {
-        await prisma.contentTranslation.upsert({
-          where: { sourceHash_language: { sourceHash: hash, language } },
-          create: {
-            sourceHash: hash,
-            sourceText: text,
-            language,
-            translatedText,
-          },
-          update: { translatedText, sourceText: text },
-        });
-      } catch {
-        // A failed cache write must not make the learning history disappear.
+    for (const [hash, representative] of missing) {
+      const translatedText = byKey.get(hash)?.trim() ?? "";
+      const ok = translatedText.length > 0 && !looksUntranslated(representative.text, translatedText);
+      if (ok) {
+        try {
+          await prisma.contentTranslation.upsert({
+            where: { sourceHash_language: { sourceHash: hash, language } },
+            create: {
+              sourceHash: hash,
+              sourceText: representative.text,
+              language,
+              translatedText,
+            },
+            update: { translatedText, sourceText: representative.text },
+          });
+        } catch {
+          // A failed cache write must not make the learning history disappear.
+        }
       }
-      result.set(unique.get(text)!.key, translatedText);
+
+      for (const { item, hash: itemHash } of pending) {
+        if (itemHash !== hash) continue;
+        if (ok) {
+          texts.set(item.key, translatedText);
+          translatedKeys.add(item.key);
+        } else {
+          texts.set(item.key, item.text);
+          failedKeys.add(item.key);
+        }
+      }
     }
   }
 
-  return result;
+  const status: TranslationStatus = failedKeys.size === 0
+    ? "complete"
+    : translatedKeys.size === 0
+      ? "unavailable"
+      : "partial";
+
+  return { texts, translatedKeys, failedKeys, status };
+}
+
+export async function translateTexts(
+  items: TranslationItem[],
+  language: "en" | "bn"
+): Promise<Map<string, string>> {
+  return (await translateTextsWithStatus(items, language)).texts;
 }
 
 export async function translateText(

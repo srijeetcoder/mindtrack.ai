@@ -5,7 +5,7 @@ import { requireAuth, requireRole } from "../middleware/auth.js";
 import { executeForgetMe } from "../services/erasure.js";
 import { forget, parseMemoryProvenance, recall } from "../services/memory.js";
 import { getStudentDashboard, retryAttemptMemory, TutorError } from "../services/tutor.js";
-import { translateTexts } from "../services/translation.js";
+import { translateTextsWithStatus } from "../services/translation.js";
 
 const router = Router();
 
@@ -31,21 +31,37 @@ router.get("/", async (req, res) => {
       recall(req.user!.id, parsed.data.q, "inspect"),
       getStudentDashboard(req.user!.id, language),
     ]);
-    const translations = await translateTexts([
-      { key: "context", text: result.context },
-      ...result.memories.map((memory) => ({ key: `memory:${memory.id}`, text: memory.text ?? "" })),
+    const outcome = await translateTextsWithStatus([
+      { key: "context", recordKey: `memory-context:${req.user!.id}`, text: result.context },
+      ...result.memories.map((memory) => ({
+        key: `memory:${memory.id}`,
+        recordKey: `memory:${memory.id}`,
+        text: memory.text ?? "",
+      })),
     ], language);
+    const failedKeys = [...new Set([...dashboard.translation.failedKeys, ...outcome.failedKeys])];
+    const translationStatus = language !== "bn"
+      ? "not_needed"
+      : failedKeys.length === 0
+        ? "complete"
+        : outcome.status === "unavailable" && dashboard.translation.status === "unavailable"
+          ? "unavailable"
+          : "partial";
     res.json({
-      context: translations.get("context") ?? result.context,
+      context: outcome.texts.get("context") ?? result.context,
       originalContext: result.context,
       memories: result.memories.map((memory) => ({
         ...memory,
-        text: translations.get(`memory:${memory.id}`) ?? memory.text,
+        text: outcome.texts.get(`memory:${memory.id}`) ?? memory.text,
         originalText: memory.text,
         provenance: parseMemoryProvenance(memory.text ?? ""),
       })),
       currentLearningStatus: dashboard.misconceptions,
       learningTimeline: dashboard.timeline,
+      translation: {
+        status: translationStatus,
+        failedKeys,
+      },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to retrieve memories";

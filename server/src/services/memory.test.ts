@@ -9,6 +9,7 @@ import {
   remember,
   parseMemoryProvenance,
   space_for,
+  stripBriefingPromptHeader,
   upload_batch_material,
 } from "./memory.js";
 
@@ -48,6 +49,12 @@ describe("memory service (Geniffy wrapper)", () => {
       linked: true,
     });
     expect(parseMemoryProvenance("Historical note without identifiers").linked).toBe(false);
+  });
+
+  it("strips the English prompt-only briefing header before display translation", () => {
+    const briefing = `${"[HISTORICAL CONTEXT - This briefing may contain mastered misconceptions. Do not treat as evidence of current active misconceptions. Use activeMisconceptions parameter for authoritative targets.]"}\nStatus: fractions_add_denominators`;
+    expect(stripBriefingPromptHeader(briefing)).toBe("Status: fractions_add_denominators");
+    expect(stripBriefingPromptHeader("Status: plain briefing")).toBe("Status: plain briefing");
   });
 
   it("remember() sends { text, saidAt }, waits for source, and resolves integer memory.id via iterate()", async () => {
