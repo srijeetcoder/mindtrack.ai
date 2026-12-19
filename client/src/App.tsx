@@ -365,7 +365,7 @@ export default function App() {
           id="app-navigation"
           aria-label={t("common.menu")}
           className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#E6E5DE] bg-[#FFFDF6] p-5 shadow-2xl transition-[transform,visibility] duration-300 ease-out lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-transparent lg:bg-transparent lg:p-4 lg:shadow-none lg:backdrop-blur-none ${
-            mobileNav ? "visible translate-x-0" : "invisible -translate-x-full"
+            mobileNav ? "visible translate-x-0" : "invisible -translate-x-full lg:visible lg:translate-x-0"
           }`}
         >
           <div className="mb-4 flex items-center justify-between gap-2 lg:hidden">
