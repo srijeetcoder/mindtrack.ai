@@ -109,7 +109,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.title = `${t("appTitle")} â€” ${t("brandTagline")}`;
+    document.title = "MindTrack AI";
   }, [i18n.language, t]);
 
   useEffect(() => {
