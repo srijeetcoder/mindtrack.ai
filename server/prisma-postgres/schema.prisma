@@ -459,7 +459,12 @@ model MockExam {
  score Int?
  correctCount Int?
  incorrectCount Int?
- createdAt DateTime @default(now())
+  geniffySyncStatus String @default("PENDING")
+  geniffySourceId String?
+  geniffyMemoryId String?
+  geniffySyncError String?
+  geniffySyncedAt DateTime?
+  createdAt DateTime @default(now())
  student User @relation(fields:[studentId], references:[id], onDelete:Cascade)
  subject Subject @relation(fields:[subjectId], references:[id], onDelete:Cascade)
  questions MockExamQuestion[]
@@ -492,3 +497,4 @@ model MockExamResponse {
  question MockExamQuestion @relation(fields:[questionId], references:[id], onDelete:Cascade)
  @@unique([mockExamId, questionId])
 }
+
