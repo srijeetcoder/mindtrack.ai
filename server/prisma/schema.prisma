@@ -461,6 +461,7 @@ model MockExam {
   geniffyMemoryId String?
   geniffySyncError String?
   geniffySyncedAt DateTime?
+  geniffySyncStartedAt DateTime?
   createdAt DateTime @default(now())
  student User @relation(fields:[studentId], references:[id], onDelete:Cascade)
  subject Subject @relation(fields:[subjectId], references:[id], onDelete:Cascade)
