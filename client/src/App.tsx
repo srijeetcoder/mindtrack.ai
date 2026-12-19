@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
   GraduationCap, History, Languages, LayoutDashboard, LogOut, Menu, Plus, Search,
@@ -109,7 +109,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.title = `${t("appTitle")} — ${t("brandTagline")}`;
+    document.title = `${t("appTitle")} â€” ${t("brandTagline")}`;
   }, [i18n.language, t]);
 
   useEffect(() => {
@@ -365,7 +365,7 @@ export default function App() {
           id="app-navigation"
           aria-label={t("common.menu")}
           className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#E6E5DE] bg-[#FFFDF6] p-5 shadow-2xl transition-[transform,visibility] duration-300 ease-out lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-transparent lg:bg-transparent lg:p-4 lg:shadow-none lg:backdrop-blur-none ${
-            mobileNav ? "visible translate-x-0" : "invisible -translate-x-full lg:visible lg:translate-x-0"
+            mobileNav ? "visible translate-x-0" : "invisible -translate-x-full"
           }`}
         >
           <div className="mb-4 flex items-center justify-between gap-2 lg:hidden">
@@ -549,13 +549,13 @@ function HomeView({
             <p className="text-xs font-bold uppercase tracking-[.18em] text-[#FFF4D8]">{t("home.continue")}</p>
             <h2 className="mt-4 text-3xl font-semibold tracking-tight">{latest ? latest.topic : next ? next.name : t("home.firstSubject")}</h2>
             <p className="mt-3 text-sm leading-relaxed text-white/80">{latest ? latest.questionText : next?.learningGoal || next?.description || t("home.createPath")}</p>
-            {latest ? <div className="mt-3 space-y-1 text-xs text-white/80"><p>{formatDate(latest.createdAt, lang)} · {latest.isCorrect ? t("home.correct") : t("home.needsRevision")}</p><p className="line-clamp-2">{latest.aiFeedback || latest.studentAnswer}</p></div> : (
+            {latest ? <div className="mt-3 space-y-1 text-xs text-white/80"><p>{formatDate(latest.createdAt, lang)} Â· {latest.isCorrect ? t("home.correct") : t("home.needsRevision")}</p><p className="line-clamp-2">{latest.aiFeedback || latest.studentAnswer}</p></div> : (
               <p className="mt-3 text-sm text-white/80">{t("home.noActivity")}</p>
             )}
             {next && next.progress && next.progress.attempts > 0 && (
               <p className="mt-3 inline-flex flex-wrap items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90">
                 <span>{t("subjects.library.progressMastery", { percent: next.progress.percent ?? 0 })}</span>
-                {nextDate && <span>· {t("subjects.library.lastStudied")}: {nextDate}</span>}
+                {nextDate && <span>Â· {t("subjects.library.lastStudied")}: {nextDate}</span>}
               </p>
             )}
             <button
@@ -912,7 +912,7 @@ function SubjectsView({
                             <p className="text-sm font-semibold leading-snug text-[#252B29]">{topic.title}</p>
                             <p className="mt-0.5 text-xs text-[#747C76]">
                               {t(`subjects.topicStatus.${effectiveStatus}`)}
-                              {typeof masteryLevel === "number" ? ` · ${t("subjects.library.progressMastery", { percent: masteryLevel })}` : ""}
+                              {typeof masteryLevel === "number" ? ` Â· ${t("subjects.library.progressMastery", { percent: masteryLevel })}` : ""}
                             </p>
                           </div>
                           <button
@@ -1160,3 +1160,4 @@ function SettingsView({ user, onLanguage }: { user: AuthUser; onLanguage: () => 
     </div>
   );
 }
+

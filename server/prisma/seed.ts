@@ -57,6 +57,10 @@ async function main() {
     },
   });
 
+  // Demo-only owned subject for Aarav; idempotent and contains no fabricated attempts.
+  const demoPhysics = await prisma.subject.upsert({ where: { id: "demo-physics-aarav" }, update: {}, create: { id: "demo-physics-aarav", studentId: aarav.id, name: "Physics (Demo)", description: "Demo-only subject for exploring Study Planner and Mock Exams.", preferredLang: "en", visibility: "PRIVATE" } });
+  for (const title of ["Force", "Motion", "Newton's Laws"]) { (await prisma.topic.findFirst({ where: { subjectId: demoPhysics.id, title } })) ?? await prisma.topic.create({ data: { subjectId: demoPhysics.id, title, description: "Demo-only physics topic." } }); }
+
   // 4. Enroll both students in PS-03 Demo Batch
   for (const student of [aarav, riya]) {
     await prisma.enrollment.upsert({

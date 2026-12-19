@@ -94,3 +94,13 @@ Then verify registration, login, subject creation, topic creation, tutor questio
 Rollback the Render service to the previous release. For schema changes, use a forward-compatible migration or restore a tested database backup; do not reset production or delete the Neon database. Rotate any credential that may have been exposed.
 
 Free tiers may sleep, limit database connections, rate-limit AI calls, and make first requests slow. Configure a pooled Neon URL and keep AI calls bounded.
+
+## Integrated Study Planner and Mock Exams
+
+Render uses root `server`, build `npm ci && npm run prisma:generate:postgres && npm run build`, start `node dist/index.js`, and health check `/readyz`. Configure server-only `NODE_ENV`, `DATABASE_URL` (pooled Neon), `DIRECT_URL` (direct Neon migrations), `JWT_SECRET`, `FRONTEND_ORIGIN`, `GEMINI_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, and `GENIFFY_API_KEY`.
+
+Vercel uses root `client`, build `npm ci && npm run build`, output `dist`, and only exposes `VITE_API_BASE_URL`.
+
+Release: validate and generate PostgreSQL Prisma client, then explicitly run `npm run prisma:migrate:postgres` against the direct Neon URL. Test a disposable student through subject creation, Study Planner, Mock Exams, AI Tutor, and Geniffy historical-memory sync. Keep backups and roll back the deployment before reversing migrations.
+
+Mock Exam Geniffy memories are historical evidence marked with `MockExamId`; sync failures preserve exam results and are retryable. They never create tutoring Attempts, misconceptions, or mastery updates.
