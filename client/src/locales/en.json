@@ -398,7 +398,7 @@
   },
   "quiz": {
     "selectTopic": "Select Topic",
-    "getQuestion": "Load Next Question",
+    "getQuestion": "Load question",
     "targetedBadge": "Targeted Revision",
     "foundationalBadge": "Diagnostic Question",
     "showHints": "Show Hints",
@@ -418,7 +418,7 @@
     "masteryProgress": "Mastery Progress",
     "briefingLabel": "Geniffy Memory Briefing Used",
     "emptyStateTitle": "Ready to start learning?",
-    "emptyStateDesc": "Select a topic above and click \"Load Next Question\" to begin your adaptive learning session.",
+    "emptyStateDesc": "Select a topic above and click \"Load question\" to begin your adaptive learning session.",
     "emptyStateStep1": "Choose your topic",
     "emptyStateStep2": "Load a question",
     "emptyStateStep3": "Submit your answer & reasoning",
@@ -647,5 +647,11 @@
     "tooShort": "Write at least a sentence or two (20+ characters).",
     "landingTitle": "Teach it back, to make it yours",
     "landingBody": "After a mistake, MindTrack asks you to explain the idea in your own words — the Feynman way. A clear teach-back counts toward mastery, and Geniffy remembers how you explained it."
+  },
+  "video": {
+    "title": "Watch a short lesson",
+    "copy": "Find a clear video explanation of",
+    "youtube": "Search on YouTube",
+    "khan": "Search Khan Academy"
   }
 }

@@ -12,15 +12,17 @@ import {
 import { api, type NextQuestionResponse, type SubmitAttemptResponse } from "../lib/api";
 import { asLanguage } from "../lib/format";
 import { TeachBackCard } from "./TeachBackCard";
+import { VideoSuggestions } from "./VideoSuggestions";
 
 interface QuizPanelProps {
   onAttemptCompleted: () => void;
   subjectId?: string;
+  subjectName?: string;
   topics?: Array<{ id: string; title: string }>;
   onAddTopics?: () => void;
 }
 
-export function QuizPanel({ subjectId, onAttemptCompleted, topics = [], onAddTopics }: QuizPanelProps) {
+export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics = [], onAddTopics }: QuizPanelProps) {
   const { t, i18n } = useTranslation();
   const lang = asLanguage(i18n.language);
 
@@ -372,6 +374,16 @@ export function QuizPanel({ subjectId, onAttemptCompleted, topics = [], onAddTop
 
               {result.misconception && result.misconception.status !== "MASTERED" && (
                 <TeachBackCard misconceptionId={result.misconception.id} onDone={onAttemptCompleted} />
+              )}
+
+              {result.misconception && result.misconception.status !== "MASTERED" && (
+                <VideoSuggestions
+                  queryParts={[
+                    subjectName,
+                    topics.find((item) => item.id === topicId)?.title,
+                    result.misconception.misconceptionKey,
+                  ]}
+                />
               )}
 
               <button

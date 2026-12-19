@@ -54,6 +54,11 @@ export default function App() {
   const toast = useToast();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [screen, setScreen] = useState<Screen>("home");
+  // AI Tutor stays mounted (hidden) after first visit so an ongoing
+  // question, typed reasoning and feedback survive tab switches.
+  const [tutorVisited, setTutorVisited] = useState(false);
+  const tutorScrollRef = useRef(0);
+  useEffect(() => { if (screen === "tutor") setTutorVisited(true); }, [screen]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
@@ -188,6 +193,8 @@ export default function App() {
     setShowLanding(false);
     setAuthMode("landing");
     setScreen("home");
+    setTutorVisited(false);
+    tutorScrollRef.current = 0;
   }
 
   async function selectSubject(subject: Subject) {
@@ -203,11 +210,14 @@ export default function App() {
 
   function navigate(next: Screen, options?: { toTop?: boolean }) {
     setMobileNav(false);
+    if (screen === "tutor" && next !== "tutor") tutorScrollRef.current = window.scrollY;
+    if (next === "tutor") setTutorVisited(true);
     if (next === "tutor" && !selectedSubject && subjects[0]) void selectSubject(subjects[0]);
     setScreen(next);
     if (options?.toTop === false) return;
+    const target = next === "tutor" ? tutorScrollRef.current : 0;
     window.requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      window.scrollTo({ top: target, behavior: next === "tutor" || prefersReducedMotion() ? "auto" : "smooth" });
     });
   }
 
@@ -543,18 +553,6 @@ export default function App() {
             />
           )}
 
-          {screen === "tutor" && (
-            <TutorView
-              subjects={subjects}
-              selected={selectedSubject}
-              onSelect={(subject) => void selectSubject(subject)}
-              onAddTopics={() => navigate("subjects")}
-              onAddSubject={() => openSubjectSetup(undefined, "tutor")}
-              onCreate={(preset) => openSubjectSetup(preset, "tutor")}
-              onChanged={() => void handleSubjectChanged()}
-            />
-          )}
-
           {screen === "progress" && <Suspense fallback={<ViewFallback />}><HistoryPanel dashboard={dashboard} loading={dashboardLoading} onRefresh={() => void refresh()} /></Suspense>}
           {screen === "memory" && <Suspense fallback={<ViewFallback />}><MemoryPanel onForgotten={logout} /></Suspense>}
           {screen === "plan" && <Suspense fallback={<ViewFallback />}><StudyPlanView subjects={subjects} /></Suspense>}
@@ -562,6 +560,24 @@ export default function App() {
 
           {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} />}
           </div>
+          {tutorVisited && (
+            <div
+              key="tutor-keepalive"
+              hidden={screen !== "tutor"}
+              aria-hidden={screen !== "tutor"}
+              className={screen === "tutor" ? "view-enter" : "hidden"}
+            >
+              <TutorView
+                subjects={subjects}
+                selected={selectedSubject}
+                onSelect={(subject) => void selectSubject(subject)}
+                onAddTopics={() => navigate("subjects")}
+                onAddSubject={() => openSubjectSetup(undefined, "tutor")}
+                onCreate={(preset) => openSubjectSetup(preset, "tutor")}
+                onChanged={() => void handleSubjectChanged()}
+              />
+            </div>
+          )}
           </Suspense>
         </main>
       </div>
@@ -1140,6 +1156,7 @@ function TutorView({
       <QuizPanel
         key={selected?.id ?? "none"}
         subjectId={selected?.id}
+        subjectName={selected?.name}
         topics={selected?.topics?.map((topic) => ({ id: topic.id, title: topic.title }))}
         onAddTopics={onAddTopics}
         onAttemptCompleted={onChanged}

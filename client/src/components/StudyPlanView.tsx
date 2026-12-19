@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, type StudyPlan, type StudySession, type Subject } from "../lib/api";
 import { asLanguage, formatDate } from "../lib/format";
 import { parseStudyPlanList } from "../lib/studyPlanView";
+import { VideoSuggestions } from "./VideoSuggestions";
 
 const SESSION_TYPE_STYLES: Record<StudySession["sessionType"], { badge: string; border: string }> = {
   LEARNING: { badge: "bg-[#EEF5F1] text-[#315B4C]", border: "border-l-[#315B4C]" },
@@ -186,6 +187,7 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
                     <div><h4 className="font-semibold text-[#252B29]">{t("plan.learningObjectives")}</h4>{parseStudyPlanList(session.objectives).length ? <ul className="mt-1 list-disc space-y-1 pl-5">{parseStudyPlanList(session.objectives).map((item) => <li key={item}>{item}</li>)}</ul> : <p className="mt-1">{t("plan.noDetails")}</p>}</div>
                     <div><h4 className="font-semibold text-[#252B29]">{t("plan.activities")}</h4>{parseStudyPlanList(session.activities).length ? <ul className="mt-1 list-disc space-y-1 pl-5">{parseStudyPlanList(session.activities).map((item) => <li key={item}>{item}</li>)}</ul> : <p className="mt-1">{t("plan.noDetails")}</p>}</div>
                     <div><h4 className="font-semibold text-[#252B29]">{t("plan.studyInstructions")}</h4><p className="mt-1 whitespace-pre-wrap">{session.instructions || t("plan.noDetails")}</p></div>
+                    <VideoSuggestions queryParts={[activePlan.subject.name, session.topic, session.title]} />
                     <div><h4 className="font-semibold text-[#252B29]">{t("plan.preparationNotes")}</h4><p className="mt-1">{activePlan.notes || t("plan.noNotes")}</p></div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button type="button" disabled={updating} onClick={() => void updateSession(activePlan, session.id, { status: isCompleted ? "PENDING" : "COMPLETED" })} className="btn-secondary min-h-9 px-3 text-xs">{isCompleted ? t("plan.reopen") : t("plan.complete")}</button>
