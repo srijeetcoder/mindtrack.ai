@@ -1,65 +1,222 @@
+![Studio1 Buildathon 2026](https://www.buildathon.studio1hq.com/brand-kit/readme-banner.jpg)
+
 # MindTrack AI
 
-MindTrack AI is an adaptive tutor that helps a student **save a mistake, return to it later, retrieve the context, and continue with targeted practice**. It turns incorrect answers and reasoning into a persistent learning loop instead of treating every question as an isolated chat.
+**A tutor that remembers why each student got something wrong — and plans the next lesson around it.**
 
-## What it does
+![Studio1 Buildathon 2026](https://img.shields.io/badge/Studio1_Buildathon_2026-PS--03-blue)
+![Geniffy](https://img.shields.io/badge/memory-Geniffy_0.8.0-purple)
+![React](https://img.shields.io/badge/client-React_19_%2B_Vite-61dafb)
+![Express](https://img.shields.io/badge/server-Express_%2B_TypeScript-black)
+![Prisma](https://img.shields.io/badge/data-Prisma_SQLite_PostgreSQL-2d3748)
+![Gemini](https://img.shields.io/badge/AI-Google_Gemini-orange)
 
-- Private subjects and topics with progress and study history
-- Gemini-powered question generation, hints, and reasoning-based evaluation
-- Misconception detection and targeted revision
-- Two consecutive correct targeted answers move a misconception through `ACTIVE → REINFORCING → MASTERED`
-- Geniffy long-term memory for prior mistakes, context, and mastery corrections
-- English and Bengali UI with localized dates and dynamic historical translation
-- Progress, provenance, synchronization status, and original-text disclosure
-- AI Exam Preparation Center with saved-subject planning, persisted study sessions, and completion tracking
-- Recoverable memory synchronization and idempotent correction jobs
+MindTrack AI is an adaptive tutor built for **Studio1 Buildathon 2026, PS-03 — Education: Adaptive Tutoring from Past Mistakes**. It helps a student **save a mistake, return later, retrieve why it happened, and continue with targeted practice**, instead of treating every question as an isolated chat.
+
+> **Golden rule compliance, stated honestly:** MindTrack AI is **built on Geniffy** — Geniffy is the long-term memory layer in the core tutoring flow (see [How Geniffy is used](#how-geniffy-is-used)). We do **not** claim a verified "built with Geniffy" coding-agent MCP connection: that proof (screenshot/clip of a coding agent connected to Geniffy over MCP) has **not** been captured yet and is listed as outstanding in the [submission checklist](#buildathon-submission-checklist).
+
+## Demo
+
+Screenshots below are from the real running app with a synthetic demo student (no real student data). There is no public live URL yet. A small silent demo video (68 seconds, captioned screen recording of the real app showing the Geniffy save → retrieve → continue loop) is embedded in slide 5 of the presentation (`artifacts/MindTrack_AI_Buildathon_Final.pptx`) and saved alongside it as `artifacts/MindTrack_AI_Geniffy_Demo.mp4`; the full 3-minute submission video is still outstanding.
+
+| Dashboard | AI Tutor — question |
+| --- | --- |
+| ![MindTrack AI dashboard](docs/screenshots/dashboard-home.png) | ![AI Tutor diagnostic question](docs/screenshots/ai-tutor-question.png) |
+
+| AI Tutor — misconception detected | What MindTrack Remembers |
+| --- | --- |
+| ![Misconception detected with feedback](docs/screenshots/ai-tutor-feedback.png) | ![Geniffy memory inspection](docs/screenshots/memory-inspection.png) |
+
+| Progress & History | Study Planner |
+| --- | --- |
+| ![Progress and misconception history](docs/screenshots/progress-history.png) | ![Generated study plan sessions](docs/screenshots/study-planner.png) |
+
+| Mock Exams — setup | Mock Exam — runner |
+| --- | --- |
+| ![Mock exam setup](docs/screenshots/mock-exams-setup.png) | ![Timed mock exam question](docs/screenshots/mock-exam-runner.png) |
+
+Demo flow (see [Demo workflow](#demo-workflow)): register a student → answer a question incorrectly with reasoning → inspect the saved misconception and Geniffy memory → return in a new session → retrieve the earlier context → answer targeted revision questions → watch the misconception move `ACTIVE → REINFORCING → MASTERED`.
+
+## The problem — PS-03
+
+> "Students across Bengal repeat the same mistakes for months, because no app or tutor remembers why they got them wrong."
+> — PS-03, Studio1 Buildathon 2026
+
+Most quiz and chatbot tools remember a score, if anything. A score does not say *why* a student answered the way they did — for example, whether they added fractions by adding denominators, or guessed. Without the reasoning behind a mistake, the next lesson cannot be planned around the actual misconception, so the same error recurs.
+
+MindTrack AI targets that gap: it stores the student's answer **and reasoning**, identifies the misconception, remembers it across sessions with Geniffy, and uses it to choose what to practise next.
+
+## What we built
+
+- **Adaptive AI tutor** — Gemini-powered question generation, hints, and reasoning-based evaluation (a correct answer with invalid reasoning is not treated as understanding).
+- **Misconception tracking** — incorrect attempts create/update a misconception record; two consecutive correct targeted answers move it through `ACTIVE → REINFORCING → MASTERED`. A later relapse reopens it without erasing history.
+- **Geniffy long-term memory** — prior mistakes, reasoning, mock-exam evidence, and mastery corrections persist per student and are recalled before tutoring (details below).
+- **Memory inspection and control** — students can see what is remembered about them, with provenance back to the original attempt, delete an individual memory, or use **Forget Me** to erase their Geniffy space.
+- **Mock Exams** — timed MCQ exams with scoring, review, and reliable synchronisation of exam evidence into the student's Geniffy space.
+- **AI Exam Preparation / Study Planner** — saved-subject planning, persisted study sessions, and completion tracking.
+- **Subjects, topics, and progress** — private per-student subjects/topics with study history and progress.
+- **English and Bengali UI** — localized interface and dates, with dynamic translation of historical memory text and disclosure of the original text.
+- **Recoverable synchronisation** — if a Geniffy call fails, the attempt/exam stays persisted in Prisma and is marked for retry; nothing the student did is lost.
+
+## How Geniffy is used
+
+Geniffy is not a side feature: remove it and the tutor loses cross-session memory of *why* a student went wrong, which is the core of PS-03. All Geniffy access happens **server-side only**; the API key never reaches the client.
+
+### Where the code lives
+
+| File | Role |
+| --- | --- |
+| [server/src/services/memory.ts](server/src/services/memory.ts) | Geniffy client, per-student spaces, briefing/context recall, `memories.add`, `memories.correct`, `sources.wait`, provenance parsing, forget/erase |
+| [server/src/services/tutor.ts](server/src/services/tutor.ts) | Attempt persistence, misconception lifecycle, briefing recall before tutoring, mastery events and correction jobs |
+| [server/src/services/worker.ts](server/src/services/worker.ts) | Background worker that executes mastery corrections in Geniffy with leases and retries |
+| [server/src/services/mockExamMemory.ts](server/src/services/mockExamMemory.ts) | Reliable Mock Exam → Geniffy synchronisation (dedup, lease, heartbeat, learned check) |
+| [server/src/routes/memory.ts](server/src/routes/memory.ts) | Authenticated memory inspection, per-memory delete, Forget Me, and attempt-sync retry endpoints |
+| [server/src/routes/mockExam.ts](server/src/routes/mockExam.ts) | Mock Exam endpoints, including submit/expiry sync triggers and `POST /:id/memory/retry` |
+
+### One space per student
+
+Every student gets their own Geniffy space, bound server-side from the authenticated student ID — never from client input:
+
+```ts
+// server/src/services/memory.ts
+export function space_for(studentId: string): Geniffy {
+  if (!studentId.trim()) {
+    throw new Error("studentId is required to bind a Geniffy student space");
+  }
+  return getClient().space(`student_${studentId}`);
+}
+```
+
+Students' memories are never mixed into a shared space. (A separate `batch_<id>` space exists for teacher-uploaded batch material; it is not used for student memory.)
+
+### Save: attempt + reasoning persistence
+
+When an evaluated attempt is incorrect (or the reasoning is invalid), the attempt is **persisted in Prisma first**, then written to the student's Geniffy space with `memories.add`. The memory text carries explicit provenance — `AttemptId`, `GeneratedQuestionId`, misconception key/description, the student's answer and reasoning, and feedback — and `saidAt` is set from the attempt date. After saving, the code calls `sources.wait()` and stores the resulting Geniffy source ID and memory ID back on the Prisma records. Retries deduplicate by searching for the existing `AttemptId` marker before writing again, so a retry does not create a second memory for the same attempt.
+
+### Retrieve: briefing recall before tutoring
+
+Before generating a tutoring question, the server recalls the student's Geniffy briefing for the topic (`mem.briefing({ cue: topic })` via `recallBriefingAsContext` in [memory.ts](server/src/services/memory.ts), called from [tutor.ts](server/src/services/tutor.ts)). The briefing is labelled as **historical context** in the prompt: it may contain already-mastered misconceptions, so it informs targeting but never overrides the authoritative current status from Prisma. Only `ACTIVE`/`REINFORCING` misconceptions from Prisma are candidates for targeted revision; `MASTERED` ones are excluded.
+
+### Correct: mastery corrections with `memories.correct`
+
+When a misconception reaches mastery, the app creates an immutable `MasteryEvent`, a deterministic correction ID (`corr_<misconceptionRecordId>_<masteryEventId>`), and a `CorrectionJob`. The background [worker](server/src/services/worker.ts) then calls Geniffy `memories.correct()` on the original memory and waits with `sources.wait()`, so future briefings reflect that the misconception was mastered rather than repeating stale context. Correction IDs are embedded in the correction text and checked before execution, making retries idempotent. Worker leases with renewal, retry delays, and exhausted-job states make failed corrections recoverable; a worker that loses its lease cannot overwrite a newer worker's result. A relapse clears the current mastery pointer but preserves the old event and creates a fresh mastery event/correction identity for the next cycle.
+
+### Mock Exam memory: dedup, lease, at-least-once
+
+Submitted Mock Exams are synchronised into the same per-student Geniffy space by [mockExamMemory.ts](server/src/services/mockExamMemory.ts):
+
+- Every sync attempt for an exam uses the same deterministic Geniffy `externalId` (`mock_exam_<examId>`) and the same stable `[MockExamId: <examId>]` marker in the memory text. A retry after a crash between Geniffy's save and Prisma's update **recovers** the existing source/memory (by `externalId` first, then by marker) instead of creating a duplicate.
+- A conditional database claim plus a lease token (the claim timestamp, renewed by heartbeat) ensures only one worker writes the final status; an expired worker cannot overwrite a newer worker's result.
+- The exam is marked `SYNCED` only after `sources.wait()` reports the source as **learned** and the identifiers are persisted. Failures leave the exam `SUBMITTED` with its score intact and the sync marked `FAILED`/`PENDING` for retry via `POST /api/mock-exams/:id/memory/retry` (authenticated, student-role, ownership-checked).
+- The guarantee is **at-least-once attempts with idempotent recovery — not exactly-once**. We state this explicitly rather than over-claiming.
+
+Sync is triggered on manual submit, on client-timeout submit (same endpoint), on server-side expiry finalisation, and again on resubmit if the previous sync is `PENDING`/`FAILED`.
+
+### Inspect and forget
+
+[routes/memory.ts](server/src/routes/memory.ts) exposes, for the authenticated student only:
+
+- `GET /api/memory` — memory inspection: Geniffy `context()` answer plus the individual memories, each with parsed provenance (`AttemptId`, `GeneratedQuestionId`, `MisconceptionRecordId`, `MasteryEventId`, `CorrectionId`), original-text disclosure, and the current authoritative learning status from Prisma.
+- `DELETE /api/memory/:id` — delete one Geniffy memory.
+- `DELETE /api/memory/forget-me` — **Forget Me**: erase the student's whole Geniffy space (`forgetSpace("student_<id>")`) as part of the erasure flow.
+- `POST /api/memory/sync/:attemptId` — retry synchronising a persisted attempt into Geniffy.
+
+### Honest limits of the memory evidence
+
+- **MCQ evidence does not prove a misconception or mastery.** A selected option shows *what* a student chose, not *why*. Mock Exam memories are therefore written explicitly as "historical examination evidence only; it does not prove a misconception or mastery," and they never create or master a misconception record by themselves. Misconception/mastery decisions come from reasoning-based tutor evaluation.
+- **Prisma vs Geniffy responsibilities:** Prisma (SQLite locally, PostgreSQL in the deployment target) is authoritative for structured current state — attempts, misconception status, mastery events, topic progress, correction-job and sync state. Geniffy holds durable historical/semantic memory — what happened, why, and how it was later corrected — which is recalled as context. If the two ever disagree about *current* status, Prisma wins; Geniffy supplies the history.
+
+## Save → Return → Retrieve → Continue
+
+1. **Save** — A student answers a fractions question incorrectly and explains their (incorrect) reasoning. The attempt and reasoning are persisted, a misconception is recorded as `ACTIVE`, and the mistake is written to their Geniffy space (`student_<id>`) with provenance, then confirmed learned via `sources.wait()`.
+2. **Return** — The student closes the app and comes back in a later session. Nothing depends on the previous browser session: the misconception is in Prisma and the mistake's context is in Geniffy.
+3. **Retrieve** — On starting the tutor for that topic, the server recalls the Geniffy briefing for the student before generating anything, and combines that historical context with the authoritative `ACTIVE`/`REINFORCING` misconceptions from Prisma.
+4. **Continue** — The next question targets the remembered misconception. Correct targeted answers move it `ACTIVE → REINFORCING → MASTERED`; on mastery, a correction job updates the Geniffy memory via `memories.correct()`, so the *next* return retrieves corrected history instead of stale context.
+
+The same loop applies to Mock Exams: submit → exam evidence saved to Geniffy → return later → revision areas are visible in memory inspection and briefing context.
+
+## Impact
+
+We have **no user metrics to report yet** — no sign-up counts, retention numbers, or testimonials — and we will not invent any. The intended impact, stated as a hypothesis to validate with real students, is:
+
+- A student who repeats the same conceptual mistake gets practice aimed at that specific misconception, with the original reasoning visible, instead of generic re-teaching.
+- A returning student does not start from zero: the tutor already knows what they struggled with and what they have since mastered.
+- Students can see and control what the tutor remembers about them (inspection, per-memory delete, Forget Me), which matters for trust in an education product.
+- Bengali-language support lowers the barrier for the students PS-03 describes.
 
 ## Architecture
 
-```text
-Student
-  → React/Vite client
-  → Express API
-  → Gemini question generation and evaluation
-  → Prisma persistence (SQLite locally, PostgreSQL in deployment)
-  → Geniffy student-isolated memory
-  → later context retrieval
-  → targeted revision
+```mermaid
+flowchart TD
+    Student["Student (browser)"]
+    Client["React 19 + Vite client<br/>English / Bengali UI"]
+    API["Express + TypeScript API<br/>auth, role + ownership checks"]
+    Gemini["Google Gemini<br/>question generation + reasoning evaluation"]
+    Prisma["Prisma<br/>SQLite locally / PostgreSQL target<br/>AUTHORITATIVE structured state"]
+    Geniffy["Geniffy<br/>one space per student: student_&lt;id&gt;<br/>historical semantic memory"]
+    Worker["Correction worker<br/>leases, retries, idempotent correction IDs"]
+
+    Student --> Client
+    Client -->|"HTTPS, JWT"| API
+    API -->|"generate / evaluate"| Gemini
+    API -->|"attempts, misconceptions,<br/>mastery events, sync state"| Prisma
+    API -->|"memories.add + sources.wait<br/>briefing recall before tutoring"| Geniffy
+    API -->|"enqueue CorrectionJob on mastery"| Prisma
+    Worker -->|"claim job (lease)"| Prisma
+    Worker -->|"memories.correct + sources.wait"| Geniffy
+    Geniffy -.->|"briefing / context / inspection"| API
 ```
 
-Prisma is authoritative for the current learning state: attempts, misconception status, mastery events, topic progress, and correction-job state. Geniffy supplies durable semantic memory and historical context. A failed Geniffy call never removes the persisted attempt; the attempt remains marked for synchronization retry.
+Request flow for the core loop: the client calls the API → the API recalls the student's Geniffy briefing and reads authoritative misconception state from Prisma → Gemini generates/evaluates with that context → the attempt is persisted in Prisma → mistakes are saved to Geniffy and confirmed with `sources.wait()` → mastery enqueues a correction job that the worker applies to Geniffy.
 
-## Geniffy integration
+**Stack:** React 19, Vite, TypeScript, Tailwind CSS · Node.js, Express, Prisma · SQLite for local development/testing, PostgreSQL (Neon) as the deployment target with an independent Prisma schema/migration history · Google Gemini via `@google/genai` · Geniffy TypeScript SDK `0.8.0` (server-side only).
 
-The implementation is in:
+## Project structure
 
-- `server/src/services/memory.ts`
-- `server/src/services/tutor.ts`
-- `server/src/services/worker.ts`
-- `server/src/services/studyPlan.ts`
+```text
+.
+├── README.md                  # this file
+├── .env.example               # every variable the app needs, names/placeholders only
+├── client/
+│   ├── src/App.tsx            # application shell and navigation
+│   ├── src/components/        # tutor (QuizPanel), MemoryPanel, MockExamsView,
+│   │                          # StudyPlanView, HistoryPanel, subject UI, auth
+│   ├── src/lib/               # API client and formatting helpers
+│   ├── src/locales/           # English (en.json) and Bengali (bn.json) resources
+│   └── scripts/check-translations.mjs
+├── server/
+│   ├── src/routes/            # authenticated API routes: auth, subject, tutor,
+│   │                          # memory, mockExam, studyPlan, teacher
+│   ├── src/services/
+│   │   ├── memory.ts          # Geniffy spaces, recall, remember, correct, forget
+│   │   ├── tutor.ts           # attempts, misconception lifecycle, correction jobs
+│   │   ├── worker.ts          # mastery-correction retry worker (leases)
+│   │   ├── mockExamMemory.ts  # Mock Exam → Geniffy sync (dedup + lease)
+│   │   ├── mockExam.ts        # Mock Exam generation/scoring
+│   │   ├── studyPlan.ts       # AI Exam Preparation / study planner
+│   │   ├── ai.ts              # Gemini question/evaluation integration
+│   │   ├── erasure.ts         # Forget Me erasure flow
+│   │   └── translation.ts     # historical-text translation with originals kept
+│   ├── prisma/                # SQLite schema, migrations, seed (local/testing)
+│   └── prisma-postgres/       # PostgreSQL schema + independent migration history
+└── docs/
+    ├── DEPLOYMENT.md          # Render / Vercel / Neon deployment guide (target)
+    ├── PROJECT_EXECUTION_PLAN.md
+    └── RELEASE_AUDIT.md
+```
 
-Each student is bound to a separate Geniffy space with `space_for(studentId)`. An incorrect evaluated attempt is persisted first, then written to that space with explicit `AttemptId`, `GeneratedQuestionId`, misconception, and answer/reasoning provenance. The memory payload includes `saidAt` from the attempt date. The resulting Geniffy source ID and memory ID are stored on the Prisma attempt and misconception records.
+## Run it locally
 
-Tutor startup retrieves the student's Geniffy briefing/context and combines it with the authoritative Prisma misconception state. Historical context can influence which misconception is targeted, but it cannot override the current SQLite/PostgreSQL status. The Bengali display layer translates retrieved historical text without changing the original stored content and exposes the original when needed.
+Prerequisites: Node.js 18+ and npm. You will need your own Geniffy and Gemini API keys for the live memory/AI features (see [Environment variables](#environment-variables)); never commit them.
 
-When a misconception reaches mastery, the application creates an immutable `MasteryEvent`, a deterministic correction ID, and a `CorrectionJob`. The worker uses Geniffy `memories.correct()` to update the related memory. Correction IDs are embedded and checked before execution, so retries are idempotent. Worker leases, retry delays, and exhausted-job states make failed synchronization recoverable. A relapse clears the current mastery pointer but preserves the old event and creates a fresh mastery event and correction identity for the next cycle.
-
-## Technology
-
-- React 19, Vite, TypeScript, Tailwind CSS
-- Node.js, Express, Prisma
-- SQLite for local development/testing; PostgreSQL/Neon deployment target with an independent Prisma schema and migration history
-- Google Gemini via `@google/genai`
-- Geniffy `0.8.0`
-
-## Local development
-
-```powershell
+```bash
 git clone https://github.com/srijeetcoder/mindtrack.ai.git
 cd mindtrack.ai
 
-Copy-Item .env.example server/.env
+# Server environment (placeholders only in .env.example — fill in your own values)
+cp .env.example server/.env
 
+# Terminal 1 — API on http://localhost:3001
 cd server
 npm ci
 npm run prisma:generate:sqlite
@@ -67,108 +224,135 @@ npm run prisma:migrate:sqlite
 npm run dev
 ```
 
-In another terminal:
-
-```powershell
-cd mindtrack.ai\client
+```bash
+# Terminal 2 — client on http://localhost:5173
+cd mindtrack.ai/client
 npm ci
 npm run dev
 ```
 
-The API defaults to `http://localhost:3001` and the Vite client to `http://localhost:5173`.
+Optional: seed a disposable local database with `npx prisma db seed` from `server/` (seed configured in `server/package.json`). Do **not** run `prisma migrate reset` against a database containing student data.
 
-For a disposable seeded database, use the Prisma seed configured in `server/package.json`:
+For the PostgreSQL target, `server/prisma-postgres/schema.prisma` has its own migration history. With `DATABASE_URL` and `DIRECT_URL` pointing at a **disposable** PostgreSQL database first:
 
-```powershell
+```bash
 cd server
-npx prisma db seed
-```
-
-Do not use `prisma migrate reset` against a database containing student data.
-
-Production uses `server/prisma-postgres/schema.prisma` and its independent
-`server/prisma-postgres/migrations/` directory. With Neon `DATABASE_URL` and
-`DIRECT_URL` set, validate, generate, and deploy that history:
-
-```powershell
 npm run prisma:validate:postgres
 npm run prisma:generate:postgres
 npm run prisma:migrate:postgres
 npm run build
 ```
 
-Run this migration command against a disposable PostgreSQL database before
-the first production deployment, and again only when a new PostgreSQL
-migration is committed. Never point the SQLite migration directory at Neon.
+Never point the SQLite migration directory at PostgreSQL/Neon, and never run production migrations without verifying them against a disposable database first.
 
 ## Environment variables
 
-Copy `.env.example` to `server/.env`. It contains placeholders only.
+Copy [.env.example](.env.example) to `server/.env` and fill in your own values. Names only are listed here; no values or secrets belong in this README or in git.
 
 | Variable | Purpose |
 | --- | --- |
-| `PORT` | Express port, normally `3001` locally |
-| `DATABASE_URL` | Prisma database URL, `file:./dev.db` locally |
+| `PORT` | Express port (normally `3001` locally) |
+| `DATABASE_URL` | Prisma database URL (local SQLite file, or PostgreSQL in deployment) |
 | `DIRECT_URL` | Direct PostgreSQL URL for migrations when required |
 | `JWT_SECRET` | Strong server-only signing secret |
-| `FRONTEND_ORIGIN` | Allowed client origin |
+| `FRONTEND_ORIGIN` | Allowed client origin (CORS) |
+| `GENIFFY_API_KEY` | Server-only Geniffy credential — never expose to the client |
+| `LLM_PROVIDER` | LLM provider selection |
+| `LLM_MODEL` | LLM model selection |
 | `GEMINI_API_KEY` | Server-only Google Gemini credential |
-| `LLM_PROVIDER` / `LLM_MODEL` | Provider and model selection |
-| `GENIFFY_API_KEY` | Server-only Geniffy credential |
-| `VITE_API_BASE_URL` | Public client API URL; contains no secret |
-
-Never commit `.env`, database files, backups, or API keys.
+| `STUDY_PLAN_GEMINI_API_KEY` | Server-only Gemini credential for the study planner |
+| `STUDY_PLAN_LLM_MODEL` | Study-planner model selection |
+| `VITE_API_BASE_URL` | Public client API URL (Vite variable; contains no secret) |
 
 ## Demo workflow
 
-1. Register a disposable student.
-2. Create **Mathematics** and add **Fractions**.
-3. Open AI Tutor and generate a question.
-4. Submit an incorrect answer with incorrect reasoning.
-5. Inspect the saved misconception and Geniffy memory.
-6. Return to the tutor and retrieve the earlier context.
-7. Answer targeted revision questions correctly twice.
-8. Show the `ACTIVE → REINFORCING → MASTERED` progression and correction record.
+1. Register a disposable student account.
+2. Create a subject (e.g. **Mathematics**) and add a topic (e.g. **Fractions**).
+3. Open the AI Tutor and generate a question.
+4. Submit an incorrect answer **with incorrect reasoning** — this is the Save step.
+5. Open memory inspection: show the saved misconception, the Geniffy memory, and its provenance back to the attempt.
+6. Log out / restart the app, then return and reopen the tutor — the Retrieve step: the earlier context is recalled before the next question.
+7. Answer targeted revision questions correctly twice — the Continue step.
+8. Show the `ACTIVE → REINFORCING → MASTERED` progression and the resulting Geniffy correction record.
+9. Optionally: submit a Mock Exam, show its sync status reach `SYNCED`, and point out the exam evidence in memory inspection — noting it is evidence, not proof of a misconception.
+10. Optionally: demonstrate **Forget Me** on the disposable account.
 
-## Project structure
+Note: Geniffy learning is asynchronous; the app waits with `sources.wait()` before treating a save as learned, so the demo does not depend on guessing when memory is ready.
 
-```text
-client/
-  src/App.tsx                 application shell and navigation
-  src/components/             tutor, history, memory, and subject UI
-  src/locales/                English and Bengali resources
-  scripts/check-translations.mjs
-server/
-  src/routes/                 authenticated API routes
-  src/services/ai.ts          Gemini question/evaluation integration
-  src/services/tutor.ts       attempts, mastery, and correction orchestration
-  src/services/memory.ts      Geniffy spaces, recall, remember, and provenance
-  src/services/worker.ts      correction retry worker
-  prisma/schema.prisma        authoritative data model
-  prisma/migrations/          schema history
-docs/
-  PROJECT_EXECUTION_PLAN.md   implementation and verification record
-  DEPLOYMENT.md               Vercel, Render, and Neon deployment notes
+## Testing
+
+Commands (from `server/` unless stated):
+
+```bash
+npm run typecheck        # server TypeScript check
+npm run build            # server production build
+npm test                 # Vitest suite, excluding live tests (generates Prisma client first)
+npm run test:live        # live Geniffy integration test (needs real credentials; disposable space)
+npm run prisma:validate:sqlite
+npm run prisma:validate:postgres
+cd ../client && npm run typecheck && npm run test:translations && npm run build
 ```
 
-## Verification
+Results summary from the final QA pass on **2026-12-19** (see the QA report in the repo artifacts for the incremental record):
 
-Latest release audit results:
+| Check | Result |
+| --- | --- |
+| Focused Geniffy tests (`memory` + `mockExamMemory`, mocked Geniffy) | **PASS** — 19/19 on rerun (one flaky timeout under parallel load on first run) |
+| Focused Mock Exam tests (3 files) | **PASS** — 19/19 |
+| Study Planner tests | **PASS** — 6/6 |
+| New `mockExamMemory` tests | 11 tests: success + `sources.wait`, processing-failure + `externalId` recovery, marker dedup after persistence failure, abandoned/active lease, concurrency, heartbeat renewal, old-worker protection, retry status/ownership/role, retry `FAILED`, manual-submit and expiry triggers, no Attempt/Misconception/Mastery side effects |
+| Server typecheck | **PASS** |
+| Server production build | **PASS** |
+| Live Geniffy + Gemini verification (2026-12-19) | **PASS** — disposable student space; save/retrieve/correct/erase verified against the live services |
+| Full backend suite after the Geniffy reliability patch | **PASS** — 67/67, twice consecutively (earlier parallel runs flaked on 5s test timeouts under SQLite load; test timeouts were raised and timing tests hardened) |
+| Client typecheck + production build | **PASS** |
+| Translation parity (English/Bengali) | **PASS** — 464 keys in parity |
+| Prisma schema validation (SQLite + PostgreSQL) | **PASS** |
+| Client typecheck/build/translations, Prisma validate (both schemas) | In the final QA pass; see QA report for the latest status rather than assuming |
 
-- Server typecheck: **PASS**
-- Server production build: **PASS**
-- Server Vitest suite: **PASS**, 42 tests across 6 files
-- Live Geniffy integration test: **PASS**, disposable student space, save/retrieve/correct/erase
-- Prisma validation: **PASS**
-- Prisma migration status: **PASS**, 11 migrations up to date
-- Client typecheck: **PASS**
-- Translation completeness: **PASS**, 393 keys in parity and 306 used keys verified
-- Client production build: **PASS**, 1,625 modules
-- `/healthz` and `/readyz`: **PASS** locally
-- Browser and responsive acceptance evidence: recorded in `docs/PROJECT_EXECUTION_PLAN.md`
+Mocked tests verify our sync/lease/dedup logic; they do not by themselves prove live Geniffy behaviour — that is what the live test is for, and it uses a disposable student space so no real student data is involved.
 
-PostgreSQL/Neon deployment verification and hosted Vercel/Render smoke tests remain external release gates. Live Gemini question-generation acceptance requires valid server credentials and a disposable student account.
+## Deployment guide
 
-## Deployment
+**Status: not deployed.** There is no public live URL yet. The intended target architecture is:
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the Render API, Vercel client, Neon PostgreSQL, migration, health-check, and rollback instructions. See [docs/PROJECT_EXECUTION_PLAN.md](docs/PROJECT_EXECUTION_PLAN.md) for the detailed audit history.
+- **Client:** Vercel (static Vite build, `VITE_API_BASE_URL` pointing at the API).
+- **API:** Render (Node/Express service, server-side secrets in Render environment variables only).
+- **Database:** Neon PostgreSQL, using `server/prisma-postgres/` and its independent migration history.
+
+Step-by-step instructions, health checks (`/healthz`, `/readyz`), migration order, and rollback notes are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Before any production deployment: run the PostgreSQL migrations against a disposable database, set all secrets only in the hosting providers' environment settings, restrict `FRONTEND_ORIGIN` to the deployed client origin, and smoke-test the full Save → Return → Retrieve → Continue loop with a disposable account. Hosted smoke tests remain an open release gate until this is done.
+
+## Team
+
+**Team ZenCoders**
+
+| Member | Role |
+| --- | --- |
+| Sudrashti Jain | UI/UX Designer |
+| Srijeet Chatterjee | Backend Developer |
+
+*(Team name and roles as recorded in the team's original presentation deck.)*
+
+## Buildathon submission checklist
+
+Honest status as of 2026-12-19 — unchecked items are **not done yet**:
+
+- [x] Working product with Geniffy in the core flow (per-student spaces, recall before tutoring, save from real interactions)
+- [x] Save → Return → Retrieve → Continue loop implemented across sessions
+- [x] README explains where/how Geniffy is used, with links to the files
+- [x] `.env.example` included with variable names only; no API keys committed; Geniffy key server-side only
+- [x] Bonus: memory inspection, per-memory delete, and Forget Me
+- [x] Test/consented data only; each student's memory in a separate space
+- [ ] **3-minute demo video** of the save-and-return experience — small 68-second captioned demo recorded and embedded in the deck (slide 5); full 3-minute version still outstanding
+- [ ] **Coding-agent MCP proof** (screenshot/clip of the agent connected to Geniffy over MCP, "built with Geniffy") — **not captured/verified yet**; we do not claim it
+- [ ] **Public live demo URL** — **not deployed yet** (Render/Neon/Vercel is the target, see [Deployment guide](#deployment-guide))
+- [x] Screenshots in this README — real app captures with a synthetic demo student (see [Demo](#demo))
+- [ ] Presentation deck finalised in the official template and added to the repo — in progress
+- [ ] Developer feedback form submitted — not yet confirmed
+
+## Pre-existing work disclosure
+
+- The repository's git history begins on **2026-12-17**, inside the Buildathon online build window (12–19 December 2026), and the project code was developed across 17–19 December 2026 as shown by the commit history. Judges should score the work in this repository's history.
+- The team's original presentation deck (team name/roles source) predates the final deck update; the deck is being revised into the official Buildathon template.
+- Third-party open-source libraries and frameworks are used under their respective licences, including React, Vite, Tailwind CSS, Express, Prisma, Zod, and the Geniffy and Google Gemini SDKs. No third-party project codebase was copied as the product.
+- AI coding assistance was used during development, as the Buildathon encourages. As noted above, a Geniffy MCP connection for the coding agent has **not** been verified, so we make no "built with Geniffy" claim until that proof exists.
