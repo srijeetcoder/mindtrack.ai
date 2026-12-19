@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
-import { generateStudyPlan, serializeStudyPlan, dailySessionMinutes, validateRescheduleDate, calendarDateToUtc } from "../services/studyPlan.js";
+import { generateStudyPlan, serializeStudyPlan, dailySessionMinutes, validateRescheduleDate, calendarDateToUtc, dateOnly } from "../services/studyPlan.js";
 
 const router = Router();
 router.use(requireAuth, requireRole("STUDENT"));
@@ -88,7 +88,8 @@ router.patch("/:id/sessions/:sessionId", async (req, res) => {
     const siblings = await prisma.studySession.findMany({ where: { studyPlanId: session.studyPlanId, id: { not: session.id }, sessionDate: { gte: new Date(`${body.data.sessionDate.toISOString().slice(0, 10)}T00:00:00.000Z`), lt: new Date(`${body.data.sessionDate.toISOString().slice(0, 10)}T23:59:59.999Z`) } }, select: { sessionDate: true, durationMinutes: true } });
     if (dailySessionMinutes([...siblings, { sessionDate: body.data.sessionDate, durationMinutes: session.durationMinutes }]).get(body.data.sessionDate.toISOString().slice(0, 10))! > (plan.dailyHours ?? 2) * 60) return res.status(400).json({ error: "Rescheduling exceeds the daily study-hours limit" });
   }
-  const updated = await prisma.studySession.update({ where: { id: session.id }, data: { ...body.data, completedAt: body.data.status === "COMPLETED" ? new Date() : body.data.status ? null : undefined, rescheduledFrom: body.data.sessionDate ? session.sessionDate : undefined } });
+  const normalizedSessionDate = body.data.sessionDate ? calendarDateToUtc(dateOnly(body.data.sessionDate)) : undefined;
+  const updated = await prisma.studySession.update({ where: { id: session.id }, data: { ...body.data, ...(normalizedSessionDate ? { sessionDate: normalizedSessionDate } : {}), completedAt: body.data.status === "COMPLETED" ? new Date() : body.data.status ? null : undefined, rescheduledFrom: body.data.sessionDate ? session.sessionDate : undefined } });
   res.json(updated);
 });
 

@@ -30,4 +30,11 @@ describe("study planner schedule constraints", () => {
     expect(dateOnly(simulatedUtc)).toBe("2027-01-15");
     expect(dateOnly(calendarDateToUtc(dateOnly(simulatedUtc)))).toBe("2027-01-15");
   });
+  it("normalizes a selected reschedule calendar date at noon UTC", () => {
+    const selected = new Date("2027-01-15T00:00:00Z");
+    const stored = calendarDateToUtc(dateOnly(selected));
+    expect(stored.toISOString()).toBe("2027-01-15T12:00:00.000Z");
+    expect(dateOnly(stored)).toBe("2027-01-15");
+    expect(() => validateRescheduleDate(stored, new Date("2027-01-14T00:00:00Z"), new Date("2027-01-20T00:00:00Z"))).not.toThrow();
+  });
 });
