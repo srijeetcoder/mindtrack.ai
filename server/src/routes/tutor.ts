@@ -7,6 +7,7 @@ import {
   getStudentDashboard,
   submitAttempt,
 } from "../services/tutor.js";
+import { submitTeachBack } from "../services/teachBack.js";
 
 const router = Router();
 
@@ -85,6 +86,31 @@ router.post("/submit", async (req, res) => {
       return;
     }
     const message = err instanceof Error ? err.message : "Failed to evaluate attempt";
+    res.status(400).json({ error: message });
+  }
+});
+
+const teachBackBodySchema = z.object({
+  misconceptionId: z.string().trim().min(1),
+  explanation: z.string().trim().min(20).max(3000),
+  language: z.enum(["en", "bn"]).optional().default("en"),
+});
+
+router.post("/teach-back", async (req, res) => {
+  const parsed = teachBackBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid teach-back payload", details: parsed.error.flatten() });
+    return;
+  }
+  try {
+    const result = await submitTeachBack(req.user!.id, parsed.data);
+    res.status(201).json(result);
+  } catch (err) {
+    if (err instanceof TutorError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    const message = err instanceof Error ? err.message : "Failed to evaluate teach-back";
     res.status(400).json({ error: message });
   }
 });

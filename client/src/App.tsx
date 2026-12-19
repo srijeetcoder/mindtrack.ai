@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { BootLoader } from "./components/BootLoader";
+import { SmoothFX } from "./components/SmoothFX";
 import { LandingPage } from "./components/LandingPage";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import type { RecommendedSubject } from "./components/RecommendedSubjects";
@@ -296,15 +297,15 @@ export default function App() {
 
   if (!user) {
     if (authMode === "landing") {
-      return <>{bootOverlay}<LandingPage onStart={() => setAuthMode("register")} onSignIn={() => setAuthMode("login")} /></>;
+      return <>{bootOverlay}<SmoothFX /><LandingPage onStart={() => setAuthMode("register")} onSignIn={() => setAuthMode("login")} /></>;
     }
-    return <>{bootOverlay}<Suspense fallback={<BootLoader />}><AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} /></Suspense></>;
+    return <>{bootOverlay}<SmoothFX /><Suspense fallback={<BootLoader />}><AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} /></Suspense></>;
   }
 
   if (showLanding) {
     return (
       <>
-        {bootOverlay}
+        {bootOverlay}<SmoothFX />
         <LandingPage
           isAuthenticated
           onOpenDashboard={() => setShowLanding(false)}
@@ -317,7 +318,7 @@ export default function App() {
 
   if (user.role === "TEACHER") {
     return (
-      <>{bootOverlay}{veilOverlay}
+      <>{bootOverlay}<SmoothFX />{veilOverlay}
       <div className="min-h-[100dvh] bg-[#F5F4EF] p-6 text-[#252B29]">
         <Surface className="mx-auto max-w-4xl p-8">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-[#315B4C]">{t("teacher.workspace")}</p>
@@ -342,7 +343,7 @@ export default function App() {
 
   return (
     <div className="relative min-h-[100dvh] bg-[#F5F4EF] text-[#252B29]">
-      {bootOverlay}
+      {bootOverlay}<SmoothFX />
       {veilOverlay}
       <div className="dashboard-atmosphere" aria-hidden="true">
         <span className="dashboard-orb" />
@@ -389,10 +390,10 @@ export default function App() {
               onClick={() => setShowLanding(true)}
               aria-label={t("landing.backToLanding")}
               title={t("landing.backToLanding")}
-              className="btn-secondary btn-pill min-h-11 px-3 py-2 text-xs"
+              className="btn-secondary btn-pill min-h-9 px-2.5 py-1 text-[11px] font-medium text-[#4E5B55] shadow-none"
             >
               <ArrowLeft className="h-4 w-4" strokeWidth={1.8} />
-              <span className="hidden md:inline">{t("landing.backToLanding")}</span>
+              <span className="hidden md:inline">{t("landing.backShort")}</span>
             </button>
             <span className="hidden max-w-[140px] truncate text-sm font-medium text-[#4E5B55] xl:block">{user.name}</span>
             <button

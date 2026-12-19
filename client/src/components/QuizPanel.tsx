@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { api, type NextQuestionResponse, type SubmitAttemptResponse } from "../lib/api";
 import { asLanguage } from "../lib/format";
+import { TeachBackCard } from "./TeachBackCard";
 
 interface QuizPanelProps {
   onAttemptCompleted: () => void;
@@ -367,6 +368,10 @@ export function QuizPanel({ subjectId, onAttemptCompleted, topics = [], onAddTop
                     {t(`status.${result.misconception.status}`)}
                   </span>
                 </div>
+              )}
+
+              {result.misconception && result.misconception.status !== "MASTERED" && (
+                <TeachBackCard misconceptionId={result.misconception.id} onDone={onAttemptCompleted} />
               )}
 
               <button

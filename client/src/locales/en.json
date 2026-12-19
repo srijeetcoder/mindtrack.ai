@@ -630,6 +630,22 @@
     "back": "Back",
     "backToLanding": "Back to landing page",
     "openDashboard": "Open dashboard",
-    "poweredBy": "Powered by"
+    "poweredBy": "Powered by",
+    "backShort": "Landing"
+  },
+  "teachBack": {
+    "title": "Teach it back",
+    "prompt": "Explain this idea in your own words, as if teaching a friend. A clear explanation counts toward mastery — trying never hurts.",
+    "placeholder": "In my own words…",
+    "submit": "Teach it back",
+    "submitting": "Listening…",
+    "verdictSTRONG": "You’ve got it",
+    "verdictALMOST": "Almost there",
+    "verdictSHAKY": "Still shaky — and that’s okay",
+    "missing": "One idea to add",
+    "remembered": "Remembered in your Geniffy memory",
+    "tooShort": "Write at least a sentence or two (20+ characters).",
+    "landingTitle": "Teach it back, to make it yours",
+    "landingBody": "After a mistake, MindTrack asks you to explain the idea in your own words — the Feynman way. A clear teach-back counts toward mastery, and Geniffy remembers how you explained it."
   }
 }

@@ -205,6 +205,17 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
               </div>
             </div>
           </div>
+
+          <div className="landing-reveal grid items-center gap-10 lg:grid-cols-2">
+            <div aria-hidden="true" className="order-2 rounded-[28px] border border-[#E6E5DE] bg-white/80 p-7 shadow-[0_20px_50px_rgba(49,91,76,.08)] lg:order-1">
+              <p className="landing-serif text-xl leading-snug">“Fractions need equal-sized pieces — so I find a common denominator first.”</p>
+              <p className="mt-3 text-sm text-[#747C76]">1/2 + 1/3 = 3/6 + 2/6 = 5/6</p>
+            </div>
+            <div className="order-1 lg:order-2">
+              <h2 className="landing-serif text-[clamp(1.9rem,4vw,2.7rem)] leading-tight">{t("teachBack.landingTitle")}</h2>
+              <p className="mt-5 max-w-[54ch] leading-[1.8] text-[#4E5B55]">{t("teachBack.landingBody")}</p>
+            </div>
+          </div>
         </section>
 
         {/* Mastery — the one saturated moment */}

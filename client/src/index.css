@@ -880,3 +880,27 @@ html.landing-scroll { scroll-snap-type: y proximity; }
 @media (prefers-reduced-motion: reduce) {
   html.landing-scroll { scroll-snap-type: none; }
 }
+
+/* Ice-scroll glide: snap pauses while gliding, settles after */
+html.ice-gliding { scroll-snap-type: none; }
+
+/* Cursor cloud: pre-softened gradient, transform-only, no live blur */
+.cursor-cloud {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity .6s ease;
+  background:
+    radial-gradient(circle at 42% 42%, rgb(168 199 178 / 20%) 0%, transparent 62%),
+    radial-gradient(circle at 62% 60%, rgb(240 214 150 / 18%) 0%, transparent 66%);
+  will-change: transform;
+}
+@media (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .cursor-cloud { display: none; }
+}

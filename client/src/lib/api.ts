@@ -51,6 +51,13 @@ export interface SubmitAttemptResponse {
   } | null;
 }
 
+export interface TeachBackResponse {
+  attemptId: string;
+  evaluation: { verdict: "STRONG" | "ALMOST" | "SHAKY"; feedback: string; missing: string | null };
+  misconception: { id: string; misconceptionKey: string; status: string; correctTargetedStreak: number };
+  memorySaved: boolean;
+}
+
 export interface DashboardResponse {
   stats: {
     totalAttempts: number;
@@ -255,6 +262,12 @@ export const api = {
     language: "en" | "bn";
   }) {
     return apiFetch<SubmitAttemptResponse>("/api/tutor/submit", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+  teachBack(payload: { misconceptionId: string; explanation: string; language: "en" | "bn" }) {
+    return apiFetch<TeachBackResponse>("/api/tutor/teach-back", {
       method: "POST",
       body: JSON.stringify(payload),
     });
