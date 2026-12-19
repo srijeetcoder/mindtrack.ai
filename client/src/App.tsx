@@ -297,7 +297,10 @@ export default function App() {
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={() => navigate("home")}
+              onClick={() => {
+                navigate("home");
+                if (window.innerWidth < 1024) setMobileNav(true);
+              }}
               className="flex min-w-0 items-center gap-2.5 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2"
               aria-label={t("appTitle")}
             >
@@ -314,16 +317,6 @@ export default function App() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setMobileNav((open) => !open)}
-              aria-label={mobileNav ? t("common.closeMenu") : t("common.openMenu")}
-              aria-expanded={mobileNav}
-              aria-controls="app-navigation"
-              className="btn-quiet min-h-11 px-2 text-xs font-semibold lg:hidden"
-            >
-              {mobileNav ? t("common.closeMenu") : t("common.menu")}
-            </button>
             <button
               type="button"
               onClick={() => void changeLanguage()}
