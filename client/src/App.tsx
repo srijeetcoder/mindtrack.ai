@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
-  GraduationCap, History, Languages, LayoutDashboard, LogOut, Menu, Plus, Search,
+  GraduationCap, History, Languages, LayoutDashboard, LogOut, Plus, Search,
   Settings, Sparkles, Target, Trash2, X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -301,9 +301,10 @@ export default function App() {
               aria-label={mobileNav ? t("common.closeMenu") : t("common.openMenu")}
               aria-expanded={mobileNav}
               aria-controls="app-navigation"
-              className="btn-secondary grid h-11 w-11 shrink-0 place-items-center rounded-xl lg:hidden"
+              className="btn-quiet min-h-11 shrink-0 px-2 text-xs font-semibold lg:hidden"
             >
-              {mobileNav ? <X className="h-5 w-5" strokeWidth={1.8} /> : <Menu className="h-5 w-5" strokeWidth={1.8} />}
+              {mobileNav && <X className="h-4 w-4" strokeWidth={1.8} />}
+              {mobileNav ? t("common.closeMenu") : t("common.menu")}
             </button>
             <button
               type="button"
@@ -361,7 +362,7 @@ export default function App() {
         <aside
           id="app-navigation"
           aria-label={t("common.menu")}
-          className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#E6E5DE] bg-[#FFFDF6] p-5 shadow-2xl transition-[transform,visibility] duration-300 ease-out lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-[24px] lg:border lg:border-[#E6E5DE]/75 lg:bg-[#FFFDF6]/[.82] lg:p-4 lg:shadow-[0_12px_36px_rgba(37,43,41,.06)] lg:backdrop-blur-[16px] ${
+          className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#E6E5DE] bg-[#FFFDF6] p-5 shadow-2xl transition-[transform,visibility] duration-300 ease-out lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-transparent lg:bg-transparent lg:p-4 lg:shadow-none lg:backdrop-blur-none ${
             mobileNav ? "visible translate-x-0" : "invisible -translate-x-full lg:visible lg:translate-x-0"
           }`}
         >
