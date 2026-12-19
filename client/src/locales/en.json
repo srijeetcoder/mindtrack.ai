@@ -58,7 +58,6 @@
     "batchCode": "Batch Code (optional)",
     "signInBtn": "Sign In",
     "registerBtn": "Create Student Account",
-    "demoBtn": "Use Demo Student (Aarav)",
     "teacherNote": "Teacher portal will be available in Milestone 4.",
     "error": "Sign-in failed. Check your details and try again.",
     "registerError": "Registration failed. Check your details and try again.",

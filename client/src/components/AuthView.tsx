@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BrainCircuit, Languages, Loader2, Sparkles } from "lucide-react";
+import { BrainCircuit, Languages, Loader2 } from "lucide-react";
 import { api, setStoredToken, type AuthUser } from "../lib/api";
 import { asLanguage } from "../lib/format";
 
@@ -14,7 +14,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [batchCode, setBatchCode] = useState("PS03-2026");
+  const [batchCode, setBatchCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -43,13 +43,6 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
     } finally {
       setLoading(false);
     }
-  }
-
-  function fillDemoStudent() {
-    setMode("login");
-    setEmail("aarav@mindtrack.test");
-    setPassword("DemoPass123!");
-    setError(null);
   }
 
   return (
@@ -189,17 +182,6 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
           </button>
         </form>
 
-        <div className="mt-5 border-t border-[#EFEEE8] pt-4">
-          <button
-            type="button"
-            onClick={fillDemoStudent}
-            disabled={loading}
-            className="btn-secondary min-h-11 w-full py-2.5 text-xs"
-          >
-            <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />
-            {t("auth.demoBtn")}
-          </button>
-        </div>
       </div>
     </div>
   );
