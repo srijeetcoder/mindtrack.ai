@@ -545,3 +545,18 @@ button {
     animation: none !important;
   }
 }
+
+/* Landing page — quiet editorial */
+.landing-serif {
+  font-family: "Source Serif 4", "Noto Serif Bengali", Georgia, "Times New Roman", serif;
+  font-weight: 450;
+}
+.landing-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity .9s ease, transform .9s cubic-bezier(.22,.61,.36,1);
+}
+.landing-reveal.is-visible { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .landing-reveal { opacity: 1; transform: none; transition: none; }
+}

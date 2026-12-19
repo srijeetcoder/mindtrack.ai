@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AuthView } from "./components/AuthView";
+import { LandingPage } from "./components/LandingPage";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { MemoryPanel } from "./components/MemoryPanel";
@@ -50,6 +51,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
+  const [authMode, setAuthMode] = useState<"landing" | "login" | "register">("landing");
   const [showSetup, setShowSetup] = useState(false);
   const [setupPreset, setSetupPreset] = useState<RecommendedSubject | undefined>();
   const [setupReturnScreen, setSetupReturnScreen] = useState<Screen>("subjects");
@@ -259,7 +261,10 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthView onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} />;
+    if (authMode === "landing") {
+      return <LandingPage onStart={() => setAuthMode("register")} onSignIn={() => setAuthMode("login")} />;
+    }
+    return <AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} />;
   }
 
   if (user.role === "TEACHER") {

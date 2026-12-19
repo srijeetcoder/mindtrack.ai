@@ -20,11 +20,13 @@ function passwordStrength(password: string): 0 | 1 | 2 | 3 | 4 {
 
 interface AuthViewProps {
   onAuthenticated: (user: AuthUser) => void;
+  initialMode?: "login" | "register";
+  onBack?: () => void;
 }
 
-export function AuthView({ onAuthenticated }: AuthViewProps) {
+export function AuthView({ onAuthenticated, initialMode = "login", onBack }: AuthViewProps) {
   const { t, i18n } = useTranslation();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -76,6 +78,11 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         <span className="login-wave" />
       </div>
 
+      {onBack && (
+        <button type="button" onClick={onBack} className="btn-secondary absolute left-4 top-4 z-20 min-h-11 px-3 text-xs">
+          ← {t("landing.back")}
+        </button>
+      )}
       <button
         type="button"
         onClick={() => void i18n.changeLanguage(i18n.language === "bn" ? "en" : "bn")}
