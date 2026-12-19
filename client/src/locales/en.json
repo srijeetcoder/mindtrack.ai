@@ -71,7 +71,11 @@
     "strengthFair": "Fair",
     "strengthGood": "Good",
     "strengthStrong": "Strong",
-    "passwordHint": "Use 8+ characters with upper/lowercase letters, a number, and a symbol."
+    "passwordHint": "Use 8+ characters with upper/lowercase letters, a number, and a symbol.",
+    "welcomeBack": "Welcome back.",
+    "welcomeRegister": "Begin gently.",
+    "loginSub": "Your mistakes were kept safe. Pick up where you left off.",
+    "registerSub": "One quiet account. Your learning, remembered kindly."
   },
   "subjects": {
     "library": {
@@ -623,6 +627,8 @@
     "footerTeam": "Team ZenCoders",
     "footerNote": "Built for Studio1 Buildathon 2026, PS-03 — Adaptive Tutoring from Past Mistakes.",
     "footerCode": "Source on GitHub",
-    "back": "Back"
+    "back": "Back",
+    "backToLanding": "Back to landing page",
+    "openDashboard": "Open dashboard"
   }
 }

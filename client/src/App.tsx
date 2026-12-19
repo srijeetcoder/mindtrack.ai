@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
-  GraduationCap, History, Languages, LayoutDashboard, LogOut, Menu, Plus, Search,
+  ArrowLeft, GraduationCap, History, Languages, LayoutDashboard, LogOut, Menu, Plus, Search,
   Settings, Sparkles, Target, Trash2, X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -52,6 +52,7 @@ export default function App() {
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [authMode, setAuthMode] = useState<"landing" | "login" | "register">("landing");
+  const [showLanding, setShowLanding] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const [setupPreset, setSetupPreset] = useState<RecommendedSubject | undefined>();
   const [setupReturnScreen, setSetupReturnScreen] = useState<Screen>("subjects");
@@ -150,6 +151,8 @@ export default function App() {
     setSelectedSubject(null);
     setMobileNav(false);
     setShowSetup(false);
+    setShowLanding(false);
+    setAuthMode("landing");
     setScreen("home");
   }
 
@@ -267,6 +270,17 @@ export default function App() {
     return <AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} />;
   }
 
+  if (showLanding) {
+    return (
+      <LandingPage
+        isAuthenticated
+        onOpenDashboard={() => setShowLanding(false)}
+        onStart={() => setShowLanding(false)}
+        onSignIn={() => setShowLanding(false)}
+      />
+    );
+  }
+
   if (user.role === "TEACHER") {
     return (
       <div className="min-h-[100dvh] bg-[#F5F4EF] p-6 text-[#252B29]">
@@ -315,9 +329,9 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => navigate("home")}
-              className="flex min-w-0 items-center gap-2.5 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2"
-              aria-label={t("appTitle")}
+              onClick={() => setShowLanding(true)}
+              className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-2xl text-left transition-transform duration-200 hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2"
+              aria-label={t("landing.backToLanding")}
             >
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#315B4C] text-white shadow-[0_8px_18px_rgba(49,91,76,.22)]">
                 <GraduationCap className="h-5 w-5" strokeWidth={1.8} />
@@ -334,12 +348,13 @@ export default function App() {
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() => void changeLanguage()}
-              aria-label={t("common.switchLanguage")}
-              className="btn-secondary min-h-11 rounded-full px-3 py-2 text-xs"
+              onClick={() => setShowLanding(true)}
+              aria-label={t("landing.backToLanding")}
+              title={t("landing.backToLanding")}
+              className="btn-secondary btn-pill min-h-11 px-3 py-2 text-xs"
             >
-              <Languages className="h-4 w-4" strokeWidth={1.8} />
-              <span>{t("langToggle")}</span>
+              <ArrowLeft className="h-4 w-4" strokeWidth={1.8} />
+              <span className="hidden md:inline">{t("landing.backToLanding")}</span>
             </button>
             <span className="hidden max-w-[140px] truncate text-sm font-medium text-[#4E5B55] xl:block">{user.name}</span>
             <button
@@ -374,15 +389,20 @@ export default function App() {
           }`}
         >
           <div className="mb-4 flex items-center justify-between gap-2 lg:hidden">
-            <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => { setMobileNav(false); setShowLanding(true); }}
+              aria-label={t("landing.backToLanding")}
+              className="flex min-h-11 items-center gap-2.5 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C]"
+            >
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#315B4C] text-white">
                 <GraduationCap className="h-4.5 w-4.5" strokeWidth={1.8} />
               </span>
-              <div>
-                <p className="text-sm font-semibold">{t("common.brand")} <span className="text-[#315B4C]">{t("common.aiLabel")}</span></p>
-                <p className="text-[10px] text-[#747C76]">{t("brandTagline")}</p>
-              </div>
-            </div>
+              <span>
+                <span className="block text-sm font-semibold">{t("common.brand")} <span className="text-[#315B4C]">{t("common.aiLabel")}</span></span>
+                <span className="block text-[10px] text-[#747C76]">{t("brandTagline")}</span>
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => setMobileNav(false)}

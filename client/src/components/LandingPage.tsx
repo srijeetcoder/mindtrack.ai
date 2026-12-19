@@ -5,6 +5,8 @@ import { ArrowRight, BrainCircuit, Languages } from "lucide-react";
 interface LandingPageProps {
   onStart: () => void;
   onSignIn: () => void;
+  isAuthenticated?: boolean;
+  onOpenDashboard?: () => void;
 }
 
 function useReveal() {
@@ -27,7 +29,7 @@ function useReveal() {
   return ref;
 }
 
-export function LandingPage({ onStart, onSignIn }: LandingPageProps) {
+export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpenDashboard }: LandingPageProps) {
   const { t, i18n } = useTranslation();
   const ref = useReveal();
   const loop = [1, 2, 3, 4] as const;
@@ -50,11 +52,13 @@ export function LandingPage({ onStart, onSignIn }: LandingPageProps) {
             aria-label={t("common.switchLanguage")} className="btn-secondary min-h-10 px-3 text-xs">
             <Languages className="h-4 w-4" strokeWidth={1.8} />{t("langToggle")}
           </button>
-          <button type="button" onClick={onSignIn} className="min-h-10 px-2 text-sm font-medium text-[#315B4C] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] rounded-lg">
-            {t("landing.ctaSignIn")}
-          </button>
-          <button type="button" onClick={onStart} className="btn-primary hidden min-h-10 px-4 text-sm sm:inline-flex">
-            {t("landing.ctaStart")}
+          {!isAuthenticated && (
+            <button type="button" onClick={onSignIn} className="min-h-11 px-2 text-sm font-medium text-[#315B4C] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] rounded-lg">
+              {t("landing.ctaSignIn")}
+            </button>
+          )}
+          <button type="button" onClick={isAuthenticated ? onOpenDashboard : onStart} className="btn-primary btn-pill hidden min-h-11 px-4 text-sm sm:inline-flex">
+            {isAuthenticated ? t("landing.openDashboard") : t("landing.ctaStart")}
           </button>
         </nav>
       </header>
@@ -70,12 +74,14 @@ export function LandingPage({ onStart, onSignIn }: LandingPageProps) {
             </h1>
             <p className="mt-7 max-w-[52ch] text-[17px] leading-[1.75] text-[#4E5B55]">{t("landing.heroSub")}</p>
             <div className="mt-10 flex flex-wrap items-center gap-4">
-              <button type="button" onClick={onStart} className="btn-primary min-h-12 px-6 text-[15px]">
-                {t("landing.ctaStart")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
+              <button type="button" onClick={isAuthenticated ? onOpenDashboard : onStart} className="btn-primary btn-pill min-h-12 px-6 text-[15px]">
+                {isAuthenticated ? t("landing.openDashboard") : t("landing.ctaStart")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
               </button>
-              <button type="button" onClick={onSignIn} className="min-h-12 px-2 text-[15px] font-medium text-[#315B4C] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] rounded-lg">
-                {t("landing.ctaSignIn")}
-              </button>
+              {!isAuthenticated && (
+                <button type="button" onClick={onSignIn} className="min-h-12 px-2 text-[15px] font-medium text-[#315B4C] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] rounded-lg">
+                  {t("landing.ctaSignIn")}
+                </button>
+              )}
             </div>
             <p className="mt-6 text-sm text-[#747C76]">{t("landing.heroNote")}</p>
           </div>
@@ -208,8 +214,8 @@ export function LandingPage({ onStart, onSignIn }: LandingPageProps) {
         <section className="landing-reveal mx-auto max-w-3xl px-5 pb-28 pt-4 text-center sm:px-8">
           <h2 className="landing-serif text-[clamp(2rem,4.6vw,3.2rem)] leading-[1.15]">{t("landing.finalTitle")}</h2>
           <p className="mx-auto mt-5 max-w-[50ch] leading-[1.8] text-[#4E5B55]">{t("landing.finalSub")}</p>
-          <button type="button" onClick={onStart} className="btn-primary mt-10 min-h-12 px-7 text-[15px]">
-            {t("landing.ctaStart")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
+          <button type="button" onClick={isAuthenticated ? onOpenDashboard : onStart} className="btn-primary btn-pill mt-10 min-h-12 px-7 text-[15px]">
+            {isAuthenticated ? t("landing.openDashboard") : t("landing.ctaStart")}<ArrowRight className="h-4 w-4" strokeWidth={1.8} />
           </button>
         </section>
       </main>

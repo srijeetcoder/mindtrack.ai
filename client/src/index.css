@@ -560,3 +560,106 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .landing-reveal { opacity: 1; transform: none; transition: none; }
 }
+
+/* Buttons — refined depth, lift and press (transform/opacity/shadow only) */
+.btn-primary,
+.btn-secondary,
+.btn-quiet,
+.btn-destructive,
+.btn-warning,
+.btn-icon {
+  border-radius: 0.875rem;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+}
+.btn-primary:not([class*="min-h-9"]):not([class*="min-h-10"]),
+.btn-secondary:not([class*="min-h-9"]):not([class*="min-h-10"]),
+.btn-destructive:not([class*="min-h-9"]):not([class*="min-h-10"]),
+.btn-warning:not([class*="min-h-9"]):not([class*="min-h-10"]) {
+  min-height: 2.75rem;
+}
+.btn-pill { border-radius: 999px; }
+.btn-primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 10px 22px -6px rgb(49 91 76 / 45%);
+}
+.btn-secondary {
+  border-color: #ddd8c8;
+  background-color: #fffdf8;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%), 0 2px 8px rgb(37 43 41 / 6%);
+}
+.btn-destructive,
+.btn-warning {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 70%), 0 2px 8px rgb(37 43 41 / 5%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:not(:disabled):hover,
+  .btn-secondary:not(:disabled):hover,
+  .btn-destructive:not(:disabled):hover,
+  .btn-warning:not(:disabled):hover,
+  .btn-icon:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+  .btn-primary:not(:disabled):hover {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 14px 28px -6px rgb(49 91 76 / 50%);
+  }
+  .btn-secondary:not(:disabled):hover {
+    border-color: #b9cdbd;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%), 0 6px 16px rgb(37 43 41 / 10%);
+  }
+}
+.btn-primary:not(:disabled):active,
+.btn-secondary:not(:disabled):active,
+.btn-destructive:not(:disabled):active,
+.btn-warning:not(:disabled):active,
+.btn-icon:not(:disabled):active,
+.btn-quiet:not(:disabled):active {
+  transform: translateY(0) scale(0.985);
+}
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-quiet:disabled,
+.btn-destructive:disabled,
+.btn-warning:disabled,
+.btn-icon:disabled {
+  opacity: 0.5;
+  transform: none;
+}
+
+/* Sidebar nav — gentle nudge on hover-capable devices */
+.sidebar-link {
+  transition: background-color 200ms ease, color 200ms ease, transform 200ms ease, box-shadow 200ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-link:hover { transform: translateX(2px); }
+}
+.sidebar-link:active { transform: scale(0.99); }
+
+/* Inputs — warm paper feel, clear focus */
+.input-field {
+  border-color: #ddd8c8;
+  border-radius: 0.875rem;
+  background-color: #fffdf8;
+}
+.input-field:hover:not(:disabled):not(:focus) { border-color: #c9c2ab; }
+.input-field:focus {
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgb(49 91 76 / 18%), 0 4px 14px rgb(49 91 76 / 8%);
+}
+.auth-input {
+  border-radius: 1rem;
+  background-color: #fbf8f0;
+}
+.auth-input::placeholder { color: #a39e8d; }
+.auth-card { animation: auth-card-in 0.6s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+@keyframes auth-card-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-card { animation: none; }
+  .btn-primary, .btn-secondary, .btn-quiet, .btn-destructive, .btn-warning, .btn-icon, .sidebar-link {
+    transition: none;
+  }
+  .btn-primary:hover, .btn-secondary:hover, .sidebar-link:hover { transform: none; }
+}

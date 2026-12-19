@@ -79,7 +79,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
       </div>
 
       {onBack && (
-        <button type="button" onClick={onBack} className="btn-secondary absolute left-4 top-4 z-20 min-h-11 px-3 text-xs">
+        <button type="button" onClick={onBack} className="btn-secondary btn-pill absolute left-4 top-4 z-20 min-h-11 px-4 text-xs">
           ← {t("landing.back")}
         </button>
       )}
@@ -87,31 +87,39 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
         type="button"
         onClick={() => void i18n.changeLanguage(i18n.language === "bn" ? "en" : "bn")}
         aria-label={t("common.switchLanguage")}
-        className="btn-secondary absolute right-4 top-4 z-20 min-h-11 px-3 text-xs"
+        className="btn-secondary btn-pill absolute right-4 top-4 z-20 min-h-11 px-4 text-xs"
       >
         <Languages className="h-4 w-4" strokeWidth={1.8} />
         {t("langToggle")}
       </button>
 
-      <div className="relative z-10 w-full max-w-md rounded-[26px] border border-white/70 bg-white/90 p-6 shadow-[0_24px_80px_rgba(49,91,76,.16)] backdrop-blur-xl sm:p-8">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#315B4C] text-white shadow-[0_10px_24px_rgba(49,91,76,.22)]">
+      <div className="auth-card relative z-10 w-full max-w-[440px] rounded-[28px] border border-[#E7E1D1] bg-[#FFFDF8]/95 px-6 py-8 shadow-[0_1px_2px_rgba(37,43,41,.05),0_24px_60px_-12px_rgba(49,91,76,.22)] backdrop-blur-xl sm:px-9 sm:py-10">
+        <div className="mb-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#315B4C] text-white shadow-[0_10px_24px_rgba(49,91,76,.25)]">
             <BrainCircuit className="h-6 w-6" strokeWidth={1.8} />
           </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-[#252B29]">{t("appTitle")}</h1>
-            <p className="text-xs text-[#747C76]">{t("appSubtitle")}</p>
-          </div>
+          <p className="mt-5 text-[11px] font-semibold uppercase tracking-[.22em] text-[#7A6A45]">{t("appTitle")}</p>
+          <h1 className="landing-serif mt-2 text-[32px] leading-tight text-[#252B29]">
+            {mode === "login" ? t("auth.welcomeBack") : t("auth.welcomeRegister")}
+          </h1>
+          <p className="mx-auto mt-2 max-w-[36ch] text-sm leading-relaxed text-[#747C76]">
+            {mode === "login" ? t("auth.loginSub") : t("auth.registerSub")}
+          </p>
         </div>
 
-        <div className="mb-6 grid grid-cols-2 rounded-xl bg-[#F5F4EF] p-1" role="tablist" aria-label={t("appTitle")}>
+        <div className="relative mb-7 grid grid-cols-2 rounded-full border border-[#E7E1D1] bg-[#F3EFE3] p-1" role="tablist" aria-label={t("appTitle")}>
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-white shadow-[0_2px_10px_rgba(37,43,41,.12)] transition-transform duration-300 ease-out"
+            style={{ transform: mode === "register" ? "translateX(100%)" : "translateX(0)" }}
+          />
           <button
             type="button"
             role="tab"
             aria-selected={mode === "login"}
             onClick={() => { setMode("login"); setError(null); }}
-            className={`min-h-11 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] ${
-              mode === "login" ? "bg-white text-[#315B4C] shadow-sm" : "text-[#747C76] hover:text-[#252B29]"
+            className={`relative z-10 min-h-11 rounded-full text-sm font-semibold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] ${
+              mode === "login" ? "text-[#315B4C]" : "text-[#747C76] hover:text-[#252B29]"
             }`}
           >
             {t("auth.loginTab")}
@@ -121,18 +129,18 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
             role="tab"
             aria-selected={mode === "register"}
             onClick={() => { setMode("register"); setError(null); }}
-            className={`min-h-11 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] ${
-              mode === "register" ? "bg-white text-[#315B4C] shadow-sm" : "text-[#747C76] hover:text-[#252B29]"
+            className={`relative z-10 min-h-11 rounded-full text-sm font-semibold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] ${
+              mode === "register" ? "text-[#315B4C]" : "text-[#747C76] hover:text-[#252B29]"
             }`}
           >
             {t("auth.registerTab")}
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
           {mode === "register" && (
             <div>
-              <label htmlFor="auth-name" className="mb-1 block text-xs font-medium text-[#252B29]">
+              <label htmlFor="auth-name" className="mb-1.5 block text-[13px] font-semibold tracking-wide text-[#3D4742]">
                 {t("auth.name")}
               </label>
               <input
@@ -142,13 +150,13 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
                 autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="input-field min-h-11 w-full px-3 py-2.5 text-sm"
+                className="input-field auth-input min-h-12 w-full px-4 py-3 text-[15px]"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-email" className="mb-1 block text-xs font-medium text-[#252B29]">
+            <label htmlFor="auth-email" className="mb-1.5 block text-[13px] font-semibold tracking-wide text-[#3D4742]">
               {t("auth.email")}
             </label>
             <input
@@ -161,7 +169,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
               onBlur={() => setEmailTouched(true)}
               aria-invalid={showEmailError}
               aria-describedby={showEmailError ? "auth-email-error" : undefined}
-              className={`input-field min-h-11 w-full px-3 py-2.5 text-sm ${showEmailError ? "border-[#D98A7E] focus:border-[#A3392F]" : ""}`}
+              className={`input-field auth-input min-h-12 w-full px-4 py-3 text-[15px] ${showEmailError ? "border-[#D98A7E] focus:border-[#A3392F]" : ""}`}
             />
             {showEmailError && (
               <p id="auth-email-error" role="alert" className="mt-1.5 text-xs font-medium text-[#A3392F]">
@@ -171,7 +179,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
           </div>
 
           <div>
-            <label htmlFor="auth-password" className="mb-1 block text-xs font-medium text-[#252B29]">
+            <label htmlFor="auth-password" className="mb-1.5 block text-[13px] font-semibold tracking-wide text-[#3D4742]">
               {t("auth.password")}
             </label>
             <div className="relative">
@@ -184,7 +192,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-describedby={mode === "register" ? "auth-password-hint" : undefined}
-                className="input-field min-h-11 w-full px-3 py-2.5 pr-11 text-sm"
+                className="input-field auth-input min-h-12 w-full px-4 py-3 pr-12 text-[15px]"
               />
               <button
                 type="button"
@@ -213,7 +221,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
 
           {mode === "register" && (
             <div>
-              <label htmlFor="auth-batch" className="mb-1 block text-xs font-medium text-[#252B29]">
+              <label htmlFor="auth-batch" className="mb-1.5 block text-[13px] font-semibold tracking-wide text-[#3D4742]">
                 {t("auth.batchCode")}
               </label>
               <input
@@ -221,7 +229,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
                 type="text"
                 value={batchCode}
                 onChange={(e) => setBatchCode(e.target.value)}
-                className="input-field min-h-11 w-full px-3 py-2.5 text-sm"
+                className="input-field auth-input min-h-12 w-full px-4 py-3 text-[15px]"
               />
             </div>
           )}
@@ -236,7 +244,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
             type="submit"
             disabled={loading}
             aria-busy={loading}
-            className="btn-primary min-h-11 w-full py-2.5 text-sm"
+            className="btn-primary btn-pill min-h-12 w-full py-3 text-[15px]"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {loading
