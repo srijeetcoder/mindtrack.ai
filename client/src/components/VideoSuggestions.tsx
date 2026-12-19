@@ -11,13 +11,16 @@ export function toSearchWords(value: string): string {
 interface VideoSuggestionsProps {
   queryParts: Array<string | undefined | null>;
   className?: string;
+  /** "rail" = compact rows for the right-hand up-next column on desktop. */
+  variant?: "inline" | "rail";
 }
 
 /**
  * Real video lessons with YouTube thumbnails, fetched via our server.
  * Falls back to honest search links if no results come back.
  */
-export function VideoSuggestions({ queryParts, className = "" }: VideoSuggestionsProps) {
+export function VideoSuggestions({ queryParts, className = "", variant = "inline" }: VideoSuggestionsProps) {
+  const rail = variant === "rail";
   const { t } = useTranslation();
   const query = toSearchWords(queryParts.filter(Boolean).join(" "));
   const [videos, setVideos] = useState<VideoSuggestion[] | null>(null);
@@ -50,7 +53,7 @@ export function VideoSuggestions({ queryParts, className = "" }: VideoSuggestion
             <div className="mt-3 space-y-2.5" role="status" aria-label={t("video.loading")}>
               {[0, 1, 2].map((i) => (
                 <div key={i} className="video-skeleton flex gap-3" style={{ animationDelay: `${i * 120}ms` }}>
-                  <div className="aspect-video w-28 shrink-0 rounded-lg bg-[#EFE3C2] sm:w-36" />
+                  <div className={`aspect-video shrink-0 rounded-lg bg-[#EFE3C2] ${rail ? "w-24" : "w-28 sm:w-36"}`} />
                   <div className="flex-1 space-y-2 py-1">
                     <div className="h-3 w-11/12 rounded bg-[#EFE3C2]" />
                     <div className="h-3 w-2/3 rounded bg-[#EFE3C2]" />
@@ -67,7 +70,7 @@ export function VideoSuggestions({ queryParts, className = "" }: VideoSuggestion
                 <li key={video.videoId} className="video-row" style={{ animationDelay: `${i * 90}ms` }}>
                   <a href={video.url} target="_blank" rel="noreferrer"
                     className="group flex gap-3 rounded-xl p-1.5 -m-1.5 transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C]">
-                    <span className="relative block aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-[#EFE3C2] sm:w-32">
+                    <span className={`relative block aspect-video shrink-0 overflow-hidden rounded-lg bg-[#EFE3C2] ${rail ? "w-24" : "w-24 sm:w-32"}`}>
                       <img src={video.thumbnailUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                       <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/25">
@@ -78,7 +81,7 @@ export function VideoSuggestions({ queryParts, className = "" }: VideoSuggestion
                       )}
                     </span>
                     <span className="min-w-0 py-0.5">
-                      <span className="line-clamp-2 text-sm font-medium leading-snug text-[#252B29] group-hover:text-[#315B4C]">{video.title}</span>
+                      <span className={`line-clamp-2 font-medium leading-snug text-[#252B29] group-hover:text-[#315B4C] ${rail ? "text-[13px]" : "text-sm"}`}>{video.title}</span>
                       {video.channel && <span className="mt-1 block truncate text-xs text-[#747C76]">{video.channel} · YouTube</span>}
                     </span>
                   </a>

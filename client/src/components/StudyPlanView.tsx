@@ -161,7 +161,7 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
             const sessionDate = new Date(session.sessionDate);
             return (
               <article key={session.id}
-                className={`rounded-2xl border border-l-4 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(37,43,41,.10)] ${typeStyle.border} ${isCompleted ? "border-[#BBD7C5] bg-[#F2F8F4]" : "border-[#E6E5DE] bg-[#FFFDF6]"} ${isSelected ? "ring-2 ring-[#315B4C]/40 shadow-[0_14px_30px_rgba(49,91,76,.14)]" : ""}`}>
+                className={`rounded-2xl border border-l-4 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(37,43,41,.10)] ${typeStyle.border} ${isCompleted ? "border-[#BBD7C5] bg-[#F2F8F4]" : "border-[#E6E5DE] bg-[#FFFDF6]"} ${isSelected ? "ring-2 ring-[#315B4C]/40 shadow-[0_14px_30px_rgba(49,91,76,.14)] md:col-span-2" : ""}`}>
                 <button type="button" aria-expanded={isSelected}
                   onClick={() => { setSelectedSessionId(isSelected ? null : session.id); setRescheduleDate(session.sessionDate.slice(0, 10)); }}
                   className="w-full text-left">
@@ -182,18 +182,22 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
                   </div>
                 </button>
                 {isSelected && (
-                  <div className="mt-4 space-y-4 border-t border-[#E6E5DE] pt-4 text-sm text-[#56625C]">
+                  <div className="mt-4 grid items-start gap-5 border-t border-[#E6E5DE] pt-4 text-sm text-[#56625C] xl:grid-cols-[minmax(0,2fr)_minmax(280px,340px)]">
+                    <div className="min-w-0 space-y-4">
                     <div><h4 className="font-semibold text-[#252B29]">{t("plan.sessionOverview")}</h4><p className="mt-1">{session.topic} · {formatDate(session.sessionDate, lang)} · {session.durationMinutes} {t("plan.minutes")} · {t(`plan.status.${session.status.toLowerCase()}`)}</p></div>
                     <div><h4 className="font-semibold text-[#252B29]">{t("plan.learningObjectives")}</h4>{parseStudyPlanList(session.objectives).length ? <ul className="mt-1 list-disc space-y-1 pl-5">{parseStudyPlanList(session.objectives).map((item) => <li key={item}>{item}</li>)}</ul> : <p className="mt-1">{t("plan.noDetails")}</p>}</div>
                     <div><h4 className="font-semibold text-[#252B29]">{t("plan.activities")}</h4>{parseStudyPlanList(session.activities).length ? <ul className="mt-1 list-disc space-y-1 pl-5">{parseStudyPlanList(session.activities).map((item) => <li key={item}>{item}</li>)}</ul> : <p className="mt-1">{t("plan.noDetails")}</p>}</div>
                     <div><h4 className="font-semibold text-[#252B29]">{t("plan.studyInstructions")}</h4><p className="mt-1 whitespace-pre-wrap">{session.instructions || t("plan.noDetails")}</p></div>
-                    <VideoSuggestions queryParts={[activePlan.subject.name, session.topic, session.title]} />
                     <div><h4 className="font-semibold text-[#252B29]">{t("plan.preparationNotes")}</h4><p className="mt-1">{activePlan.notes || t("plan.noNotes")}</p></div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button type="button" disabled={updating} onClick={() => void updateSession(activePlan, session.id, { status: isCompleted ? "PENDING" : "COMPLETED" })} className="btn-secondary min-h-9 px-3 text-xs">{isCompleted ? t("plan.reopen") : t("plan.complete")}</button>
                       <input type="date" value={rescheduleDate} onChange={(event) => setRescheduleDate(event.target.value)} className="input-field min-h-9 px-2 text-xs" aria-label={t("plan.reschedule")} />
                       <button type="button" disabled={updating} onClick={() => void updateSession(activePlan, session.id, { sessionDate: rescheduleDate })} className="btn-secondary min-h-9 px-3 text-xs">{t("plan.reschedule")}</button>
                     </div>
+                    </div>
+                    <aside aria-label={t("video.title")} className="min-w-0 xl:sticky xl:top-24">
+                      <VideoSuggestions variant="rail" queryParts={[activePlan.subject.name, session.topic, session.title]} />
+                    </aside>
                   </div>
                 )}
               </article>

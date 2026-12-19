@@ -124,6 +124,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
   }
 
   const briefingFailed = lang === "bn" && Boolean(question?.briefingTranslationFailed);
+  const showVideos = Boolean(result?.misconception && result.misconception.status !== "MASTERED");
 
   return (
     <div className="space-y-5">
@@ -188,7 +189,8 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
 
       {/* Active Question Card */}
       {question && (
-        <div className="space-y-5 rounded-[22px] border border-[#E6E5DE] bg-white p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)] sm:p-6">
+        <div className={showVideos ? "grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(280px,340px)]" : undefined}>
+        <div className="min-w-0 space-y-5 rounded-[22px] border border-[#E6E5DE] bg-white p-5 shadow-[0_10px_28px_rgba(37,43,41,.04)] sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
@@ -376,16 +378,6 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
                 <TeachBackCard misconceptionId={result.misconception.id} onDone={onAttemptCompleted} />
               )}
 
-              {result.misconception && result.misconception.status !== "MASTERED" && (
-                <VideoSuggestions
-                  queryParts={[
-                    subjectName,
-                    topics.find((item) => item.id === topicId)?.title,
-                    result.misconception.misconceptionKey,
-                  ]}
-                />
-              )}
-
               <button
                 type="button"
                 disabled={loadingQuestion}
@@ -399,6 +391,20 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
               </button>
             </div>
           )}
+        </div>
+
+        {showVideos && result?.misconception && (
+          <aside aria-label={t("video.title")} className="min-w-0 xl:sticky xl:top-24">
+            <VideoSuggestions
+              variant="rail"
+              queryParts={[
+                subjectName,
+                topics.find((item) => item.id === topicId)?.title,
+                result.misconception.misconceptionKey,
+              ]}
+            />
+          </aside>
+        )}
         </div>
       )}
     </div>
