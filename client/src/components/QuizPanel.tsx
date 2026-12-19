@@ -13,6 +13,7 @@ import { api, type NextQuestionResponse, type SubmitAttemptResponse } from "../l
 import { asLanguage } from "../lib/format";
 import { TeachBackCard } from "./TeachBackCard";
 import { VideoSuggestions } from "./VideoSuggestions";
+import { SmoothExpand } from "./SmoothExpand";
 
 interface QuizPanelProps {
   onAttemptCompleted: () => void;
@@ -222,12 +223,14 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
             {question.questionText}
           </h2>
 
-          {showHints && question.hints.length > 0 && (
-            <ul className="list-inside list-disc space-y-1 rounded-2xl border border-[#EAD9AD] bg-[#FFF8E6] px-4 py-3 text-xs leading-relaxed text-[#6B4A12]">
-              {question.hints.map((hint, idx) => (
-                <li key={idx}>{hint}</li>
-              ))}
-            </ul>
+          {question.hints.length > 0 && (
+            <SmoothExpand open={showHints}>
+              <ul className="list-inside list-disc space-y-1 rounded-2xl border border-[#EAD9AD] bg-[#FFF8E6] px-4 py-3 text-xs leading-relaxed text-[#6B4A12]">
+                {question.hints.map((hint, idx) => (
+                  <li key={idx}>{hint}</li>
+                ))}
+              </ul>
+            </SmoothExpand>
           )}
 
           {question.briefingUsed && (

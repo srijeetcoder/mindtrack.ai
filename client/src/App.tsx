@@ -13,6 +13,7 @@ import type { RecommendedSubject } from "./components/RecommendedSubjects";
 import { BackToTop, SectionNav } from "./components/SectionNav";
 import { useToast } from "./components/Toast";
 import { TopicQuickAdd } from "./components/TopicQuickAdd";
+import { SmoothExpand } from "./components/SmoothExpand";
 import { getStoredLanguage, setLanguage } from "./i18n";
 
 // Heavy views load on demand so the landing page ships a small bundle.
@@ -1133,7 +1134,7 @@ function TutorView({
           >
             {showRecommendations ? t("tutor.hideRecommendations") : t("tutor.browseRecommendations")}
           </button>
-          {showRecommendations && (
+          <SmoothExpand open={showRecommendations}>
             <div className="pt-2">
               <RecommendedSubjects
                 onCreate={onCreate}
@@ -1142,7 +1143,7 @@ function TutorView({
                 showCatalog={false}
               />
             </div>
-          )}
+          </SmoothExpand>
         </div>
       )}
 

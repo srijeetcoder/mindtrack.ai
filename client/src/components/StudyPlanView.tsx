@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Loader2, RefreshCw } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock3, Loader2, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { api, type StudyPlan, type StudySession, type Subject } from "../lib/api";
 import { asLanguage, formatDate } from "../lib/format";
 import { parseStudyPlanList } from "../lib/studyPlanView";
 import { VideoSuggestions } from "./VideoSuggestions";
+import { SmoothExpand } from "./SmoothExpand";
 
 const SESSION_TYPE_STYLES: Record<StudySession["sessionType"], { badge: string; border: string }> = {
   LEARNING: { badge: "bg-[#eef0e4] text-[#3c4f3a]", border: "border-l-[#3c4f3a]" },
@@ -153,15 +154,15 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
           </div>
         </div>
 
-        <div className="mt-6 grid items-start gap-3 md:grid-cols-2">
+        <div className="mt-6 flex flex-wrap items-start gap-3">
           {visibleSessions.map((session) => {
             const isSelected = selectedSessionId === session.id;
             const isCompleted = session.status === "COMPLETED";
             const typeStyle = SESSION_TYPE_STYLES[session.sessionType];
             const sessionDate = new Date(session.sessionDate);
             return (
-              <article key={session.id}
-                className={`rounded-2xl border border-l-4 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(42,45,36,.10)] ${typeStyle.border} ${isCompleted ? "border-[#BBD7C5] bg-[#F2F8F4]" : "border-[#e3dfd2] bg-[#FFFDF6]"} ${isSelected ? "ring-2 ring-[#3c4f3a]/40 shadow-[0_14px_30px_rgba(60,79,58,.14)] md:col-span-2" : ""}`}>
+              <article key={session.id} data-open={isSelected}
+                className={`session-card w-full rounded-2xl border border-l-4 p-4 ${isSelected ? "shadow-[0_18px_40px_rgba(60,79,58,.16)] ring-2 ring-[#3c4f3a]/40 md:w-full" : "hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(42,45,36,.10)] md:w-[calc(50%-6px)]"} ${typeStyle.border} ${isCompleted ? "border-[#BBD7C5] bg-[#F2F8F4]" : "border-[#e3dfd2] bg-[#FFFDF6]"}`}>
                 <button type="button" aria-expanded={isSelected}
                   onClick={() => { setSelectedSessionId(isSelected ? null : session.id); setRescheduleDate(session.sessionDate.slice(0, 10)); }}
                   className="w-full text-left">
@@ -179,9 +180,10 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
                       <p className="mt-1 text-sm text-[#65685c]">{session.topic} · {session.durationMinutes} {t("plan.minutes")}</p>
                     </div>
                     {isCompleted ? <CheckCircle2 className="h-5 w-5 shrink-0 text-[#3c4f3a]" /> : <Clock3 className="h-5 w-5 shrink-0 text-[#C28A28]" />}
+                    <ChevronDown className="session-chevron mt-0.5 h-5 w-5 shrink-0 text-[#65685c]" aria-hidden="true" />
                   </div>
                 </button>
-                {isSelected && (
+                <SmoothExpand open={isSelected}>
                   <div className="mt-4 grid items-start gap-5 border-t border-[#e3dfd2] pt-4 text-sm text-[#565a4c] xl:grid-cols-[minmax(0,2fr)_minmax(280px,340px)]">
                     <div className="min-w-0 space-y-4">
                     <div><h4 className="font-semibold text-[#2a2d24]">{t("plan.sessionOverview")}</h4><p className="mt-1">{session.topic} · {formatDate(session.sessionDate, lang)} · {session.durationMinutes} {t("plan.minutes")} · {t(`plan.status.${session.status.toLowerCase()}`)}</p></div>
@@ -199,12 +201,12 @@ export function StudyPlanView({ subjects }: { subjects: Subject[] }) {
                       <VideoSuggestions variant="rail" queryParts={[activePlan.subject.name, session.topic, session.title]} />
                     </aside>
                   </div>
-                )}
+                </SmoothExpand>
               </article>
             );
           })}
           {visibleSessions.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-[#dde0cd] bg-[#F7F8F3] px-4 py-10 text-center md:col-span-2">
+            <div className="w-full rounded-2xl border border-dashed border-[#dde0cd] bg-[#F7F8F3] px-4 py-10 text-center">
               <CalendarDays className="mx-auto h-8 w-8 text-[#9DB8AA]" />
               <p className="mt-2 text-sm font-medium text-[#65685c]">{t("plan.noSessions")}</p>
             </div>
