@@ -54,7 +54,11 @@ function parseOutput(raw: string): StudyPlanOutput {
   return parsed.data;
 }
 
-export function dateOnly(date: Date): string { return date.toISOString().slice(0, 10); }
+const STUDENT_TIME_ZONE = "Asia/Kolkata";
+export function dateOnly(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: STUDENT_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
+}
 function validCalendarDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
@@ -63,7 +67,7 @@ function validCalendarDate(value: string): boolean {
 }
 function normalizeTopic(value: string): string { return value.trim().toLocaleLowerCase().replace(/\s+/g, " "); }
 export function calendarDateKey(value: Date | string): string {
-  return typeof value === "string" ? value.slice(0, 10) : value.toISOString().slice(0, 10);
+  return typeof value === "string" ? value.slice(0, 10) : dateOnly(value);
 }
 export function dailySessionMinutes(sessions: Array<{ sessionDate: Date | string; durationMinutes: number }>): Map<string, number> {
   const totals = new Map<string, number>();

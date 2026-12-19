@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailySessionMinutes, validateRescheduleDate, validateStudyPlanSchedule, type StudyPlanOutput } from "./studyPlan.js";
+import { calendarDateKey, dailySessionMinutes, dateOnly, validateRescheduleDate, validateStudyPlanSchedule, type StudyPlanOutput } from "./studyPlan.js";
 
 const output = (sessions: StudyPlanOutput["sessions"]): StudyPlanOutput => ({
   title: "Plan", preparationStartDate: "2027-01-01", examDate: "2027-01-10", sessions,
@@ -20,5 +20,9 @@ describe("study planner schedule constraints", () => {
   it("rejects rescheduling before today or on/after the exam", () => {
     expect(() => validateRescheduleDate(new Date("2027-01-01T00:00:00Z"), new Date("2027-01-02T00:00:00Z"), new Date("2027-01-10T00:00:00Z"))).toThrow();
     expect(() => validateRescheduleDate(new Date("2027-01-10T00:00:00Z"), new Date("2027-01-02T00:00:00Z"), new Date("2027-01-10T00:00:00Z"))).toThrow();
+  });
+  it("keeps an Asia/Kolkata local midnight on the same calendar date", () => {
+    expect(dateOnly(new Date("2027-01-15T00:00:00+05:30"))).toBe("2027-01-15");
+    expect(calendarDateKey(new Date("2027-01-15T12:00:00Z"))).toBe("2027-01-15");
   });
 });

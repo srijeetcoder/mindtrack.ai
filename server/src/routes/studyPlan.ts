@@ -52,17 +52,19 @@ router.get("/:id", async (req, res) => {
 router.post("/:id/regenerate", async (req, res) => {
   const plan = await prisma.studyPlan.findFirst({ where: { id: req.params.id, studentId: req.user!.id }, include: { subject: true, sessions: true } });
   if (!plan || !plan.examDate) return res.status(404).json({ error: "Study plan not found" });
-  const completed = plan.sessions.filter((session) => session.status === "COMPLETED");
   const outstanding = (plan.topicsText ?? "").split(",").map((topic) => topic.trim()).filter(Boolean);
   try {
     const output = await generateStudyPlan({ subjectName: plan.subject.name, academicLevel: plan.subject.academicLevel, examDate: plan.examDate, topics: outstanding, dailyHours: plan.dailyHours ?? 2, notes: plan.notes ?? undefined });
-    const preservedDates = new Set(completed.map((session) => session.sessionDate.toISOString().slice(0, 10)));
     await prisma.$transaction(async (tx) => {
-      const existingKeys = new Set(plan.sessions.map((session) => `${session.sessionDate.toISOString().slice(0, 10)}|${session.topic.toLowerCase()}|${session.title.toLowerCase()}`));
+      const keyFor = (session: { sessionDate: Date | string; topic: string; title: string }) => `${session.sessionDate instanceof Date ? session.sessionDate.toISOString().slice(0, 10) : session.sessionDate.slice(0, 10)}|${session.topic.toLowerCase()}|${session.title.toLowerCase()}`;
+      const outputKeys = new Set(output.sessions.map((session) => `${session.date}|${session.topic.toLowerCase()}|${session.title.toLowerCase()}`));
+      const existingKeys = new Set(plan.sessions.map(keyFor));
       const additions = output.sessions.filter((session) => {
         const key = `${session.date}|${session.topic.toLowerCase()}|${session.title.toLowerCase()}`;
-        return !existingKeys.has(key) && !preservedDates.has(session.date);
+        return !existingKeys.has(key);
       });
+      const obsoletePending = plan.sessions.filter((session) => session.status !== "COMPLETED" && !outputKeys.has(keyFor(session)));
+      if (obsoletePending.length) await tx.studySession.deleteMany({ where: { id: { in: obsoletePending.map((session) => session.id) } } });
       const totals = dailySessionMinutes([...plan.sessions, ...additions.map((session) => ({ sessionDate: session.date, durationMinutes: session.durationMinutes }))]);
       for (const minutes of totals.values()) if (minutes > (plan.dailyHours ?? 2) * 60) throw new Error("Regenerated plan exceeds the daily study-hours limit");
       await tx.studySession.createMany({ data: additions.map((session) => ({ studyPlanId: plan.id, sessionDate: new Date(`${session.date}T12:00:00.000Z`), title: session.title, topic: session.topic, objectives: JSON.stringify(session.objectives), durationMinutes: session.durationMinutes, sessionType: session.sessionType, instructions: session.instructions, activities: JSON.stringify(session.activities) })) });
