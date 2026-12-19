@@ -348,7 +348,7 @@ export default function App() {
         </div>
       </header>
 
-      <div className="relative z-10 mx-auto flex max-w-[1440px] items-start">
+      <div className="relative z-10 mx-auto flex max-w-[1440px] items-start lg:gap-6 lg:px-6">
         {mobileNav && (
           <button
             type="button"
@@ -361,7 +361,7 @@ export default function App() {
         <aside
           id="app-navigation"
           aria-label={t("common.menu")}
-          className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#E6E5DE] bg-[#FFFDF6] p-5 shadow-2xl transition-[transform,visibility] duration-300 ease-out lg:sticky lg:top-[72px] lg:z-20 lg:h-[calc(100dvh-72px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:border-r lg:bg-[#FFFDF6]/85 lg:p-5 lg:shadow-none lg:backdrop-blur ${
+          className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#E6E5DE] bg-[#FFFDF6] p-5 shadow-2xl transition-[transform,visibility] duration-300 ease-out lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-[24px] lg:border lg:border-[#E6E5DE]/75 lg:bg-[#FFFDF6]/[.82] lg:p-4 lg:shadow-[0_12px_36px_rgba(37,43,41,.06)] lg:backdrop-blur-[16px] ${
             mobileNav ? "visible translate-x-0" : "invisible -translate-x-full lg:visible lg:translate-x-0"
           }`}
         >
