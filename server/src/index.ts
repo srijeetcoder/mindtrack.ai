@@ -10,6 +10,7 @@ import tutorRouter from "./routes/tutor.js";
 import memoryRouter from "./routes/memory.js";
 import teacherRouter from "./routes/teacher.js";
 import subjectRouter from "./routes/subject.js";
+import mockExamRouter from "./routes/mockExam.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 3001);
@@ -81,6 +82,7 @@ app.use("/api/tutor", tutorRouter);
 app.use("/api/memory", memoryRouter);
 app.use("/api/teacher", teacherRouter);
 app.use("/api/subjects", subjectRouter);
+app.use("/api/mock-exams", mockExamRouter);
 
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error("Unhandled request error:", error instanceof Error ? error.message : "unknown error");

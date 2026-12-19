@@ -49,6 +49,7 @@ model User {
   subjects           Subject[]
   topicProgress      TopicProgress[]
   studyPlans         StudyPlan[]
+  mockExams          MockExam[]
 }
 
 model Batch {
@@ -259,6 +260,7 @@ model Subject {
   topics     Topic[]
   resources  SubjectResource[]
   studyPlans StudyPlan[]
+  mockExams  MockExam[]
 
   @@index([studentId, archivedAt])
   @@index([batchId])
@@ -389,3 +391,61 @@ model TopicResource {
 }
 
 
+
+
+enum MockExamStatus {
+  IN_PROGRESS
+  SUBMITTED
+}
+enum MockExamDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+model MockExam {
+ id String @id @default(cuid())
+ studentId String
+ subjectId String
+ questionCount Int
+ durationMinutes Int
+ difficulty MockExamDifficulty
+ status MockExamStatus @default(IN_PROGRESS)
+ startedAt DateTime @default(now())
+ submittedAt DateTime?
+ timeTakenSeconds Int?
+ score Int?
+ correctCount Int?
+ incorrectCount Int?
+ createdAt DateTime @default(now())
+ student User @relation(fields:[studentId], references:[id], onDelete:Cascade)
+ subject Subject @relation(fields:[subjectId], references:[id], onDelete:Cascade)
+ questions MockExamQuestion[]
+ responses MockExamResponse[]
+ @@index([studentId, createdAt])
+}
+model MockExamQuestion {
+ id String @id @default(cuid())
+ mockExamId String
+ position Int
+ topic String
+ questionText String
+ options String
+ correctAnswer String
+ explanation String
+ difficulty MockExamDifficulty
+ exam MockExam @relation(fields:[mockExamId], references:[id], onDelete:Cascade)
+ responses MockExamResponse[]
+ @@unique([mockExamId, position])
+}
+model MockExamResponse {
+ id String @id @default(cuid())
+ mockExamId String
+ questionId String
+ selectedAnswer String?
+ markedForReview Boolean @default(false)
+ isCorrect Boolean?
+ answeredAt DateTime?
+ exam MockExam @relation(fields:[mockExamId], references:[id], onDelete:Cascade)
+ question MockExamQuestion @relation(fields:[questionId], references:[id], onDelete:Cascade)
+ @@unique([mockExamId, questionId])
+}
