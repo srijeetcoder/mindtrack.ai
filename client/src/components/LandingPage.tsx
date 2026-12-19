@@ -68,7 +68,6 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
         {/* Hero */}
         <section className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-24 pt-10 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:pt-20">
           <div>
-            <p className="landing-rise text-[11px] font-semibold uppercase tracking-[.22em] text-[#7A6A45]">{t("landing.eyebrow")}</p>
             <h1 className="landing-serif mt-6 text-[clamp(2.6rem,6vw,4.4rem)] leading-[1.04] tracking-[-0.01em]">
               <span className="landing-rise block" style={{ "--rise-delay": ".08s" } as React.CSSProperties}>{t("landing.heroTitleA")}</span>
               <em className="landing-rise block text-[#315B4C]" style={{ "--rise-delay": ".2s" } as React.CSSProperties}>{t("landing.heroTitleB")}</em>
@@ -246,6 +245,7 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-10 text-sm text-[#747C76] sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <p><span className="font-medium text-[#252B29]">{t("appTitle")}</span> · {t("landing.footerTeam")}</p>
           <p className="max-w-md">{t("landing.footerNote")}</p>
+          <p>{t("landing.poweredBy")} <span className="font-semibold text-[#315B4C]">Geniffy</span></p>
           <a href="https://github.com/srijeetcoder/mindtrack.ai" target="_blank" rel="noreferrer"
             className="font-medium text-[#315B4C] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] rounded">
             {t("landing.footerCode")}

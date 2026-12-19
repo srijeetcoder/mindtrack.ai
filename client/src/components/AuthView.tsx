@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { setLanguage } from "../i18n";
-import { BrainCircuit, Eye, EyeOff, Languages, Loader2 } from "lucide-react";
+import { BrainCircuit, Eye, EyeOff, Loader2 } from "lucide-react";
 import { api, setStoredToken, type AuthUser } from "../lib/api";
 import { asLanguage } from "../lib/format";
 
@@ -79,26 +78,12 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
         <span className="login-wave" />
       </div>
 
-      {onBack && (
-        <button type="button" onClick={onBack} className="btn-secondary btn-pill absolute left-4 top-4 z-20 min-h-11 px-4 text-xs">
-          ← {t("landing.back")}
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={() => void setLanguage(i18n.language === "bn" ? "en" : "bn")}
-        aria-label={t("common.switchLanguage")}
-        className="btn-secondary btn-pill absolute right-4 top-4 z-20 min-h-11 px-4 text-xs"
-      >
-        <Languages className="h-4 w-4" strokeWidth={1.8} />
-        {t("langToggle")}
-      </button>
 
       <div className="auth-card relative z-10 w-full max-w-[440px] rounded-[28px] border border-[#E7E1D1] bg-[#FFFDF8]/95 px-6 py-8 shadow-[0_1px_2px_rgba(37,43,41,.05),0_24px_60px_-12px_rgba(49,91,76,.22)] backdrop-blur-xl sm:px-9 sm:py-10">
         <div className="mb-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#315B4C] text-white shadow-[0_10px_24px_rgba(49,91,76,.25)]">
+          <button type="button" onClick={onBack} aria-label={t("landing.backToLanding")} className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#315B4C] text-white shadow-[0_10px_24px_rgba(49,91,76,.25)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315B4C] focus-visible:ring-offset-2">
             <BrainCircuit className="h-6 w-6" strokeWidth={1.8} />
-          </div>
+          </button>
           <p className="mt-5 text-[11px] font-semibold uppercase tracking-[.22em] text-[#7A6A45]">{t("appTitle")}</p>
           <h1 className="landing-serif mt-2 text-[32px] leading-tight text-[#252B29]">
             {mode === "login" ? t("auth.welcomeBack") : t("auth.welcomeRegister")}
@@ -253,6 +238,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
               : mode === "login" ? t("auth.signInBtn") : t("auth.registerBtn")}
           </button>
         </form>
+        <p className="mt-6 text-center text-xs text-[#8A918B]">{t("landing.poweredBy")} <span className="font-semibold text-[#315B4C]">Geniffy</span></p>
 
       </div>
     </div>

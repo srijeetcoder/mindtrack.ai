@@ -794,3 +794,5 @@ button {
   .dashboard-orb, .login-wave { animation: none; }
   .dashboard-atmosphere::after, .login-atmosphere::before { display: none; }
 }
+
+::selection { background: #CFE3D6; color: #1E3A2F; }
