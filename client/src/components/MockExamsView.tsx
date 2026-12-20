@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { MathText } from "./MathText";
 import {
   ArrowRight,
   BookOpen,
@@ -429,11 +430,11 @@ function ResultView({
                       {t("mock.questionN", { n: index + 1 })} · {item.topic}
                     </span>
                     <span className="mt-1 block font-medium leading-relaxed text-[#2a2d24]">
-                      {item.questionText}
+                      <MathText text={item.questionText}/>
                     </span>
                     {!expanded && (
                       <span className="mt-1.5 block truncate text-sm text-[#65685c]">
-                        {t("mock.yourAnswer")}: {item.response || t("mock.unanswered")}
+                        {t("mock.yourAnswer")}: {item.response ? <MathText text={item.response}/> : t("mock.unanswered")}
                       </span>
                     )}
                   </span>
@@ -457,7 +458,7 @@ function ResultView({
                         {t("mock.yourAnswer")}
                       </p>
                       <p className="mt-1 font-medium text-[#2a2d24]">
-                        {item.response || t("mock.unanswered")}
+                        {item.response ? <MathText text={item.response}/> : t("mock.unanswered")}
                       </p>
                     </div>
                     {!good && (
@@ -465,13 +466,13 @@ function ResultView({
                         <p className="text-xs font-bold uppercase tracking-wide text-[#65685c]">
                           {t("mock.correctAnswer")}
                         </p>
-                        <p className="mt-1 font-medium text-[#2a2d24]">{item.correctAnswer}</p>
+                        <p className="mt-1 font-medium text-[#2a2d24]"><MathText text={item.correctAnswer}/></p>
                       </div>
                     )}
                     {item.explanation && (
                       <p className="text-sm leading-relaxed text-[#565a4c]">
                         <span className="font-semibold text-[#3c4f3a]">{t("mock.why")}: </span>
-                        {item.explanation}
+                        <MathText text={item.explanation}/>
                       </p>
                     )}
                     {!good && onPracticeTopic && (
@@ -658,7 +659,7 @@ export function MockExamsView({
           <p className="text-xs font-bold uppercase text-[#65685c]">
             {current.topic} · {position + 1}/{exam.questions.length}
           </p>
-          <h3 className="mt-3 text-lg font-semibold">{current.questionText}</h3>
+          <h3 className="mt-3 text-lg font-semibold"><MathText text={current.questionText}/></h3>
           <div className="mt-5 grid gap-3">
             {current.options.map((option) => (
               <button
@@ -669,7 +670,7 @@ export function MockExamsView({
                 }`}
                 onClick={() => void answer(option)}
               >
-                {option}
+                <MathText text={option}/>
               </button>
             ))}
           </div>

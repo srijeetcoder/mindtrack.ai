@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MathText } from "./MathText";
 import { useTranslation } from "react-i18next";
 import { Award, CheckCircle2, Clock, Flame, Languages, Loader2, RefreshCw, XCircle } from "lucide-react";
 import { api, type DashboardResponse } from "../lib/api";
@@ -104,13 +105,13 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
               <span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-[#65685c]">
                 {t("history.originalTextLabel")}
               </span>
-              <span className="whitespace-pre-wrap">{original}</span>
+              <span className="whitespace-pre-wrap"><MathText text={original}/></span>
             </span>
           )}
         </span>
       );
     }
-    return <span className={options?.inline ? "" : "whitespace-pre-wrap"}>{translated}</span>;
+    return <span className={options?.inline ? "" : "whitespace-pre-wrap"}><MathText text={translated}/></span>;
   }
 
   return (
@@ -247,7 +248,7 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
                       renderTranslatable(`misconception:${m.id}`, m.description, m.originalDescription)
                     ) : (
                       <>
-                        <p>{m.description}</p>
+                        <p><MathText text={m.description}/></p>
                         {isBn && m.originalDescription !== m.description && (
                           <>
                             <button
@@ -259,7 +260,7 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
                             </button>
                             {showOriginal[`mc-orig-${m.id}`] && (
                               <p lang="en" className="mt-1 whitespace-pre-wrap rounded-lg border border-[#e3dfd2] bg-white p-2 text-[11px]">
-                                {m.originalDescription}
+                                <MathText text={m.originalDescription}/>
                               </p>
                             )}
                           </>
@@ -381,8 +382,8 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
                           <p className="text-[10px] font-bold uppercase tracking-wide text-[#65685c]">{t("history.originalTextLabel")}</p>
                           <p className="whitespace-pre-wrap">{a.originalQuestionText}</p>
                           <p><strong>{t("history.answerLabel")}:</strong> {a.originalStudentAnswer}</p>
-                          <p><strong>{t("history.reasoningLabel")}:</strong> {a.originalStudentReasoning}</p>
-                          <p><strong>{t("history.feedbackLabel")}:</strong> {a.originalAiFeedback}</p>
+                          <p><strong>{t("history.reasoningLabel")}:</strong> <MathText text={a.originalStudentReasoning}/></p>
+                          <p><strong>{t("history.feedbackLabel")}:</strong> <MathText text={a.originalAiFeedback}/></p>
                         </div>
                       )}
                     </div>

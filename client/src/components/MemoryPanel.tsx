@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MathText } from "./MathText";
 import { useTranslation } from "react-i18next";
 import { Brain, Languages, Loader2, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
 import { api, type MemoryInspectResponse } from "../lib/api";
@@ -119,7 +120,7 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
           {showOrig && (
             <div lang="en" className="rounded-xl border border-[#e3dfd2] bg-white p-3 text-xs text-[#4c5044]">
               <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#65685c]">{t("memory.originalTextLabel")}</p>
-              <p className="whitespace-pre-wrap">{original}</p>
+              <p className="whitespace-pre-wrap"><MathText text={original}/></p>
             </div>
           )}
         </div>
@@ -127,7 +128,7 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
     }
     return (
       <>
-        <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#2a2d24]">{translated}</p>
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#2a2d24]"><MathText text={translated}/></p>
         {isBn && original !== translated && (
           <div className="mt-2">
             <button type="button" onClick={() => toggleOriginal(key)} className="btn-quiet min-h-8 px-2 py-1 text-[11px]">
@@ -136,7 +137,7 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
             {showOrig && (
               <div lang="en" className="mt-1.5 rounded-xl border border-[#e3dfd2] bg-white p-3 text-xs text-[#4c5044]">
                 <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#65685c]">{t("memory.originalTextLabel")}</p>
-                <p className="whitespace-pre-wrap">{original}</p>
+                <p className="whitespace-pre-wrap"><MathText text={original}/></p>
               </div>
             )}
           </div>
@@ -349,7 +350,7 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
                           renderDynamic(memoryKey, memory.text, memory.originalText)
                         ) : (
                           <>
-                            <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#2a2d24]">{memory.text}</p>
+                            <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#2a2d24]"><MathText text={memory.text}/></p>
                             {isBn && memory.originalText !== memory.text && (
                               <>
                                 <button type="button" onClick={() => toggleOriginal(toggleKey)} className="btn-quiet min-h-8 px-2 py-1 text-[11px]">
@@ -358,7 +359,7 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
                                 {showOrig && (
                                   <div lang="en" className="rounded-xl border border-[#e3dfd2] bg-white p-3 text-xs text-[#4c5044]">
                                     <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#65685c]">{t("memory.originalTextLabel")}</p>
-                                    <p className="whitespace-pre-wrap">{memory.originalText}</p>
+                                    <p className="whitespace-pre-wrap"><MathText text={memory.originalText}/></p>
                                   </div>
                                 )}
                               </>

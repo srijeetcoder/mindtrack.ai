@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { MathText } from "./components/MathText";
 import {
   BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
   ArrowLeft, GraduationCap, History, Languages, LayoutDashboard, LogOut, Plus, RotateCcw, Search,
@@ -61,6 +62,25 @@ export default function App() {
   const tutorScrollRef = useRef(0);
   const [preferredTopic, setPreferredTopic] = useState<{ topicId: string; nonce: number } | null>(null);
   useEffect(() => { if (screen === "tutor") setTutorVisited(true); }, [screen]);
+  // Block copy/cut/context-menu site-wide and paste outside auth
+  // (answers/reasoning/teach-back must be typed, not pasted).
+  useEffect(() => {
+    const allowed = (e: Event) => (e.target as HTMLElement | null)?.closest?.("[data-allow-paste]");
+    const block = (e: Event) => { if (!allowed(e)) e.preventDefault(); };
+    const blockPaste = (e: Event) => { if (!allowed(e)) e.preventDefault(); };
+    document.addEventListener("copy", block);
+    document.addEventListener("cut", block);
+    document.addEventListener("contextmenu", block);
+    document.addEventListener("paste", blockPaste, true);
+    document.addEventListener("drop", blockPaste, true);
+    return () => {
+      document.removeEventListener("copy", block);
+      document.removeEventListener("cut", block);
+      document.removeEventListener("contextmenu", block);
+      document.removeEventListener("paste", blockPaste, true);
+      document.removeEventListener("drop", blockPaste, true);
+    };
+  }, []);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
@@ -424,21 +444,21 @@ export default function App() {
         </div>
       </header>
 
-      <div className={`relative z-10 mx-auto flex items-start transition-[max-width] duration-500 lg:gap-6 lg:px-6 ${screen === "tutor" || screen === "plan" ? "max-w-[1680px]" : "max-w-[1440px]"}`}>
+      <div className={`relative mx-auto flex items-start lg:z-10 transition-[max-width] duration-500 lg:gap-6 lg:px-6 ${screen === "tutor" || screen === "plan" ? "max-w-[1680px]" : "max-w-[1440px]"}`}>
         <button
           type="button"
           aria-label={t("common.closeMenu")}
           aria-hidden={!mobileNav}
           tabIndex={mobileNav ? 0 : -1}
           onClick={() => setMobileNav(false)}
-          className={`nav-backdrop fixed inset-0 z-40 bg-[#2a2d24]/45 lg:hidden ${mobileNav ? "nav-backdrop-open" : ""}`}
+          className={`nav-backdrop fixed inset-0 z-[70] bg-[#2a2d24]/45 lg:hidden ${mobileNav ? "nav-backdrop-open" : ""}`}
         />
 
         <aside
           id="app-navigation"
           aria-label={t("common.menu")}
           data-open={mobileNav}
-          className={`nav-drawer dash-enter-aside fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[86vw] flex-col border-r border-[#e3dfd2] bg-[#FFFDF6] p-5 shadow-2xl transition-[translate,visibility] duration-500 ease-[cubic-bezier(.22,1,.36,1)] lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-transparent lg:bg-transparent lg:p-4 lg:shadow-none lg:backdrop-blur-none ${
+          className={`nav-drawer dash-enter-aside fixed inset-y-0 left-0 z-[80] flex w-[280px] max-w-[86vw] flex-col border-r border-[#e3dfd2] bg-[#FFFDF6] p-5 shadow-2xl transition-[translate,visibility] duration-500 ease-[cubic-bezier(.22,1,.36,1)] lg:sticky lg:top-[96px] lg:z-20 lg:my-6 lg:h-[calc(100dvh-120px)] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:rounded-none lg:border-transparent lg:bg-transparent lg:p-4 lg:shadow-none lg:backdrop-blur-none ${
             mobileNav ? "visible translate-x-0" : "invisible -translate-x-full lg:visible lg:translate-x-0"
           }`}
         >
@@ -662,8 +682,8 @@ function HomeView({
           <div className="relative z-10 max-w-lg">
             <p className="text-xs font-bold uppercase tracking-[.18em] text-[#FFF4D8]">{t("home.continue")}</p>
             <h2 className="mt-4 text-3xl font-semibold tracking-tight">{latest ? latest.topic : next ? next.name : t("home.firstSubject")}</h2>
-            <p className="mt-3 text-sm leading-relaxed text-white/80">{latest ? latest.questionText : next?.learningGoal || next?.description || t("home.createPath")}</p>
-            {latest ? <div className="mt-3 space-y-1 text-xs text-white/80"><p>{formatDate(latest.createdAt, lang)} · {latest.isCorrect ? t("home.correct") : t("home.needsRevision")}</p><p className="line-clamp-2">{latest.aiFeedback || latest.studentAnswer}</p></div> : (
+            <p className="mt-3 text-sm leading-relaxed text-white/80">{latest ? <MathText text={latest.questionText}/> : next?.learningGoal || next?.description || t("home.createPath")}</p>
+            {latest ? <div className="mt-3 space-y-1 text-xs text-white/80"><p>{formatDate(latest.createdAt, lang)} · {latest.isCorrect ? t("home.correct") : t("home.needsRevision")}</p><p className="line-clamp-2"><MathText text={latest.aiFeedback || latest.studentAnswer}/></p></div> : (
               <p className="mt-3 text-sm text-white/80">{t("home.noActivity")}</p>
             )}
             {next && next.progress && next.progress.attempts > 0 && (
@@ -714,12 +734,12 @@ function HomeView({
               </span>
             )}
           </div>
-          <p className="mt-4 text-base font-medium leading-relaxed text-[#2a2d24]">{replay.questionText}</p>
+          <p className="mt-4 text-base font-medium leading-relaxed text-[#2a2d24]"><MathText text={replay.questionText}/></p>
           <p className="mt-2 text-sm leading-relaxed text-[#565a4c]">
-            {t("replay.youSaid", { answer: replay.studentAnswer })}
+            {t("replay.youSaid", { answer: "" })}<MathText text={replay.studentAnswer}/>
           </p>
           {replay.studentReasoning && (
-            <p className="mt-1 line-clamp-2 text-xs italic leading-relaxed text-[#65685c]">“{replay.studentReasoning}”</p>
+            <p className="mt-1 line-clamp-2 text-xs italic leading-relaxed text-[#65685c]">“<MathText text={replay.studentReasoning}/>”</p>
           )}
           <p className="mt-3 text-sm font-semibold text-[#3c4f3a]">{t("replay.stillAgree")}</p>
           <div className="mt-4 flex flex-wrap gap-2">

@@ -81,7 +81,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
   }
 
   return (
-    <div className={`login-atmosphere relative flex min-h-[100dvh] items-center justify-center overflow-hidden px-4 py-10${leaving ? " auth-leaving" : ""}`}>
+    <div data-allow-paste className={`login-atmosphere relative flex min-h-[100dvh] items-center justify-center overflow-hidden px-4 py-10${leaving ? " auth-leaving" : ""}`}>
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <span className="login-wave" />
         <span className="login-wave" />

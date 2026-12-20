@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MathText } from "./MathText";
 import { useTranslation } from "react-i18next";
 import { Loader2, MessagesSquare } from "lucide-react";
 import { api, type TeachBackResponse } from "../lib/api";
@@ -70,10 +71,10 @@ export function TeachBackCard({ misconceptionId, onDone }: { misconceptionId: st
             {" · "}
             <span className="font-medium text-[#565a4c]">{t(`status.${result.misconception.status}`)} ({result.misconception.correctTargetedStreak}/2)</span>
           </p>
-          <p className="text-sm leading-relaxed text-[#2a2d24]">{result.evaluation.feedback}</p>
+          <p className="text-sm leading-relaxed text-[#2a2d24]"><MathText text={result.evaluation.feedback}/></p>
           {result.evaluation.missing && (
             <p className="text-sm text-[#565a4c]">
-              <span className="font-medium">{t("teachBack.missing")}:</span> {result.evaluation.missing}
+              <span className="font-medium">{t("teachBack.missing")}:</span> <MathText text={result.evaluation.missing}/>
             </p>
           )}
           {result.memorySaved && <p className="text-xs text-[#8A918B]">{t("teachBack.remembered")}</p>}

@@ -1046,3 +1046,22 @@ html.ice-gliding { scroll-snap-type: none; }
   }
   .nav-drawer .nav-drawer-item { opacity: 1; transform: none; }
 }
+
+/* Copy protection: no text selection outside form fields */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
+
+/* Math rendering (MathText) */
+.math-inline, .math-display { font-variant-numeric: tabular-nums; }
+.math-display { display: block; text-align: center; margin: .5em 0; font-size: 1.05em; }
+.math-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 .15em; line-height: 1.15; font-size: .92em; }
+.math-frac-num { padding: 0 .3em; border-bottom: 1.5px solid currentColor; }
+.math-frac-den { padding: 0 .3em; }
+.math-sqrt-body { border-top: 1.5px solid currentColor; padding: 0 .15em; }
+.math-script { font-size: .72em; line-height: 0; }
+
+/* Mobile drawer above header, safe-area aware */
+@media (max-width: 1023.5px) {
+  .nav-backdrop { z-index: 70; }
+  .nav-drawer { z-index: 80; padding-top: calc(1.25rem + env(safe-area-inset-top)); padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+}

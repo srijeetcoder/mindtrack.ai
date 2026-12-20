@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { MathText } from "./MathText";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
@@ -242,14 +243,14 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
           </div>
 
           <h2 className="text-lg font-semibold leading-relaxed text-[#2a2d24] sm:text-xl">
-            {question.questionText}
+            <MathText text={question.questionText}/>
           </h2>
 
           {question.hints.length > 0 && (
             <SmoothExpand open={showHints}>
               <ul className="list-inside list-disc space-y-1 rounded-2xl border border-[#EAD9AD] bg-[#FFF8E6] px-4 py-3 text-xs leading-relaxed text-[#6B4A12]">
                 {question.hints.map((hint, idx) => (
-                  <li key={idx}>{hint}</li>
+                  <li key={idx}><MathText text={hint}/></li>
                 ))}
               </ul>
             </SmoothExpand>
@@ -278,13 +279,13 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
                       {showOriginalBriefing && (
                         <div lang="en" className="rounded-xl border border-[#e3dfd2] bg-white p-3 text-[11px]">
                           <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#65685c]">{t("history.originalTextLabel")}</p>
-                          <p className="whitespace-pre-wrap">{question.originalBriefingUsed}</p>
+                          <p className="whitespace-pre-wrap"><MathText text={question.originalBriefingUsed}/></p>
                         </div>
                       )}
                     </div>
                   ) : (
                     <>
-                      <p className="whitespace-pre-wrap leading-relaxed">{question.briefingUsed}</p>
+                      <p className="whitespace-pre-wrap leading-relaxed"><MathText text={question.briefingUsed}/></p>
                       {lang === "bn" && question.originalBriefingUsed && question.originalBriefingUsed !== question.briefingUsed && (
                         <div className="mt-2">
                           <button
@@ -297,7 +298,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
                           {showOriginalBriefing && (
                             <div lang="en" className="mt-1.5 rounded-xl border border-[#e3dfd2] bg-white p-3 text-[11px]">
                               <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#65685c]">{t("history.originalTextLabel")}</p>
-                              <p className="whitespace-pre-wrap">{question.originalBriefingUsed}</p>
+                              <p className="whitespace-pre-wrap"><MathText text={question.originalBriefingUsed}/></p>
                             </div>
                           )}
                         </div>
@@ -404,7 +405,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
                 </span>
               </div>
 
-              <p className="text-sm leading-relaxed text-[#2a2d24]">{result.evaluation.feedback}</p>
+              <p className="text-sm leading-relaxed text-[#2a2d24]"><MathText text={result.evaluation.feedback}/></p>
 
               {result.quadrant && (
                 <p className={`rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
