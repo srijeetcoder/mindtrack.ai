@@ -14,6 +14,7 @@ import studyPlanRouter from "./routes/studyPlan.js";
 import mockExamRouter from "./routes/mockExam.js";
 import videosRouter from "./routes/videos.js";
 import { createRateLimiter, clientIp, rejectIfRateLimited } from "./services/rateLimit.js";
+import { ensureAuthTables } from "./services/authSecurity.js";
 
 
 const app = express();
@@ -187,6 +188,9 @@ async function shutdown(signal: string): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  // Auto-provision AuthState/AuthOtp (idempotent, fail-soft) so Brevo OTP
+  // works after env vars only — no manual prisma migrate needed.
+  await ensureAuthTables();
   // Recover jobs after server restart (must complete before worker starts)
   const { recovered, failed } = await recoverJobs();
   console.log("Job recovery:", { recovered, failed });

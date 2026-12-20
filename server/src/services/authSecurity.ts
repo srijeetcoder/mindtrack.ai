@@ -98,6 +98,45 @@ export function evaluateOtpAttempt(
 // AuthState helpers (all fail-soft)
 // ---------------------------------------------------------------------------
 
+
+// ---------------------------------------------------------------------------
+// Deploy-safe auto-provisioning
+// ---------------------------------------------------------------------------
+// Srijeet may be phone-only, so no manual `prisma migrate deploy` should be
+// required for OTP: create AuthState/AuthOtp (+ index) idempotently on
+// server startup and lazily on first auth use. DDL matches migration
+// 20261220120000_auth_security exactly; migration files are kept, and if
+// the migration later runs against existing tables it is the operator's
+// choice (IF NOT EXISTS here never alters existing data). Fail-soft: any
+// error is logged and auth keeps its grandfathered behaviour; the next
+// call retries.
+let authTablesPromise: Promise<boolean> | null = null;
+
+export function ensureAuthTables(): Promise<boolean> {
+  if (authTablesPromise) return authTablesPromise;
+  authTablesPromise = (async () => {
+    const url = process.env.DATABASE_URL ?? "";
+    const isPostgres = /^postgres(ql)?:\/\//i.test(url);
+    const ts = isPostgres ? "TIMESTAMP(3)" : "DATETIME";
+    const pk = isPostgres ? "" : " PRIMARY KEY";
+    const statements = [
+      `CREATE TABLE IF NOT EXISTS "AuthState" ("userId" TEXT NOT NULL${pk}, "emailVerifiedAt" ${ts}, "tokenVersion" INTEGER NOT NULL DEFAULT 0, "createdAt" ${ts} NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" ${ts} NOT NULL${isPostgres ? ', CONSTRAINT "AuthState_pkey" PRIMARY KEY ("userId")' : ""})`,
+      `CREATE TABLE IF NOT EXISTS "AuthOtp" ("id" TEXT NOT NULL${pk}, "email" TEXT NOT NULL, "purpose" TEXT NOT NULL, "codeHash" TEXT NOT NULL, "expiresAt" ${ts} NOT NULL, "attempts" INTEGER NOT NULL DEFAULT 0, "consumedAt" ${ts}, "createdAt" ${ts} NOT NULL DEFAULT CURRENT_TIMESTAMP${isPostgres ? ', CONSTRAINT "AuthOtp_pkey" PRIMARY KEY ("id")' : ""})`,
+      `CREATE INDEX IF NOT EXISTS "AuthOtp_email_purpose_idx" ON "AuthOtp"("email", "purpose")`,
+    ];
+    try {
+      for (const sql of statements) await prisma.$executeRawUnsafe(sql);
+      console.log("[auth] AuthState/AuthOtp tables ready (auto-provisioned if missing)");
+      return true;
+    } catch (err) {
+      console.error("[auth] auto-provisioning AuthState/AuthOtp failed; OTP fail-soft until DB reachable:", err instanceof Error ? err.message : err);
+      authTablesPromise = null; // allow retry on next auth use
+      return false;
+    }
+  })();
+  return authTablesPromise;
+}
+
 export interface AuthStateLike {
   userId: string;
   emailVerifiedAt: Date | null;
@@ -109,6 +148,7 @@ export type AuthStateLookup =
   | { available: false; state: null };
 
 export async function getAuthState(userId: string): Promise<AuthStateLookup> {
+  await ensureAuthTables();
   try {
     const state = await prisma.authState.findUnique({ where: { userId } });
     return { available: true, state };
@@ -133,6 +173,7 @@ export async function ensureAuthState(
   userId: string,
   options: { verified: boolean }
 ): Promise<boolean> {
+  await ensureAuthTables();
   try {
     await prisma.authState.upsert({
       where: { userId },
@@ -149,6 +190,7 @@ export async function ensureAuthState(
 }
 
 export async function markEmailVerified(userId: string): Promise<boolean> {
+  await ensureAuthTables();
   try {
     await prisma.authState.upsert({
       where: { userId },
@@ -163,6 +205,7 @@ export async function markEmailVerified(userId: string): Promise<boolean> {
 
 /** Bump tokenVersion, revoking every previously issued token. */
 export async function bumpTokenVersion(userId: string): Promise<number | null> {
+  await ensureAuthTables();
   try {
     const state = await prisma.authState.upsert({
       where: { userId },
@@ -194,6 +237,7 @@ export async function issueOtp(
   now: Date = new Date()
 ): Promise<IssueOtpResult> {
   const normalized = email.trim().toLowerCase();
+  await ensureAuthTables();
   try {
     const latest = await prisma.authOtp.findFirst({
       where: { email: normalized, purpose },
@@ -244,6 +288,7 @@ export async function consumeOtp(
   now: Date = new Date()
 ): Promise<ConsumeOtpResult> {
   const normalized = email.trim().toLowerCase();
+  await ensureAuthTables();
   try {
     const record = await prisma.authOtp.findFirst({
       where: { email: normalized, purpose, consumedAt: null },

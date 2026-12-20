@@ -149,12 +149,14 @@ Brevo setup:
    Forgot password. Optional `EMAIL_OTP_ENABLED=false` forces OTP off.
 
 Database: OTP state lives in new `AuthState`/`AuthOtp` tables only (the
-`User` table is untouched). The API tolerates these tables being missing,
-so it is safe to deploy before migrating. Run once from `server/`:
-
-```powershell
-npm run prisma:migrate:postgres
-```
+`User` table is untouched). **No manual migration is required:** the server
+auto-provisions both tables + index idempotently on startup (and lazily on
+first auth use), fail-soft. So Brevo OTP works after setting the Render env
+vars alone — phone-only friendly. The Prisma migration
+`20261220120000_auth_security` is kept for formal schema history; running
+`npm run prisma:migrate:postgres` later is optional (note: if tables were
+auto-created first, mark that migration applied rather than re-running its
+CREATE TABLE statements).
 
 Built-in abuse protection: login lockout (5 failures / 15 min per
 IP+email), register/OTP/forgot rate limits, global (300/min/IP) +
