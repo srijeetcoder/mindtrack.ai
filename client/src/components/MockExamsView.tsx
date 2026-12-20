@@ -1,17 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
+  BookOpen,
   CalendarDays,
+  Check,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   CircleDashed,
   Clock3,
   Flag,
+  Gauge,
+  Layers,
+  ListChecks,
   Loader2,
+  Play,
   RefreshCw,
   RotateCcw,
   Sparkles,
   Target,
+  Timer,
   XCircle,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -707,150 +715,343 @@ export function MockExamsView({
     );
   }
 
+  const difficultyLabel =
+    config.difficulty === "EASY" ? t("mock.easy") : config.difficulty === "HARD" ? t("mock.hard") : t("mock.medium");
+  const perQuestion = Math.round((config.durationMinutes / config.questionCount) * 10) / 10;
+
+  const chipGroup = <T extends number>(
+    label: string,
+    icon: ReactNode,
+    options: Array<{ value: T; label: string }>,
+    value: T,
+    onChange: (v: T) => void,
+  ) => (
+    <fieldset>
+      <legend className="flex items-center gap-2 text-sm font-semibold text-[#2a2d24]">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eef0e4] text-[#3c4f3a]">{icon}</span>
+        {label}
+      </legend>
+      <div className="mt-3 grid grid-cols-4 gap-1 rounded-full border border-[#e3dfd2] bg-white/70 p-1" role="radiogroup" aria-label={label}>
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={value === option.value}
+            onClick={() => onChange(option.value)}
+            className={`min-h-11 rounded-full px-2 py-2 text-sm font-semibold tabular-nums transition motion-safe:active:scale-[.97] ${
+              value === option.value
+                ? "bg-[#3c4f3a] text-white shadow-md"
+                : "text-[#65685c] hover:bg-[#eef0e4] hover:text-[#2a2d24]"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+
   return (
     <section className="space-y-6">
       <div>
         <h2 className="text-2xl font-semibold">{t("mock.title")}</h2>
-        <p className="mt-1 text-sm text-[#65685c]">{t("mock.copy")}</p>
+        <p className="mt-1 max-w-xl text-sm leading-relaxed text-[#65685c]">{t("mock.setupCopy")}</p>
       </div>
-      <div className="glass-card grid gap-4 p-5 sm:grid-cols-2">
-        <label>
-          {t("mock.subject")}
-          <select
-            className="input-field mt-2 w-full"
-            value={subjectId}
-            onChange={(e) => {
-              setSubjectId(e.target.value);
-              setTopicIds([]);
-            }}
-          >
-            <option value="">{t("mock.choose")}</option>
-            {subjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("mock.questions")}
-          <select
-            className="input-field mt-2 w-full"
-            value={config.questionCount}
-            onChange={(e) =>
-              setConfig({ ...config, questionCount: Number(e.target.value) as 5 | 10 | 20 })
-            }
-          >
-            <option value="5">5</option>
-            <option value="10">10</option>
-            <option value="20">20</option>
-          </select>
-        </label>
-        <label>
-          {t("mock.duration")}
-          <select
-            className="input-field mt-2 w-full"
-            value={config.durationMinutes}
-            onChange={(e) =>
-              setConfig({ ...config, durationMinutes: Number(e.target.value) as 15 | 30 | 60 })
-            }
-          >
-            <option value="15">15</option>
-            <option value="30">30</option>
-            <option value="60">60</option>
-          </select>
-        </label>
-        <label>
-          {t("mock.difficulty")}
-          <select
-            className="input-field mt-2 w-full"
-            value={config.difficulty}
-            onChange={(e) =>
-              setConfig({ ...config, difficulty: e.target.value as MockExamConfig["difficulty"] })
-            }
-          >
-            <option>EASY</option>
-            <option>MEDIUM</option>
-            <option>HARD</option>
-          </select>
-        </label>
-        <div className="sm:col-span-2">
-          <p className="text-sm font-semibold">{t("mock.topics")}</p>
-          <label className="mt-2 flex gap-2 text-sm">
-            <input type="checkbox" checked={!topicIds.length} onChange={() => setTopicIds([])} />
-            {t("mock.allTopics")}
-          </label>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {topics.map((topic) => (
-              <label key={topic.id} className="rounded-full border px-3 py-1 text-sm">
-                <input
-                  type="checkbox"
-                  checked={topicIds.includes(topic.id)}
-                  onChange={(e) =>
-                    setTopicIds(
-                      e.target.checked
-                        ? [...topicIds, topic.id]
-                        : topicIds.filter((id) => id !== topic.id),
-                    )
-                  }
-                />{" "}
-                {topic.title}
-              </label>
-            ))}
-          </div>
+
+      <div className="glass-card space-y-7 p-5 sm:p-7">
+        {/* Subject */}
+        <fieldset>
+          <legend className="flex items-center gap-2 text-sm font-semibold text-[#2a2d24]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eef0e4] text-[#3c4f3a]">
+              <BookOpen className="h-4 w-4" aria-hidden />
+            </span>
+            {t("mock.subject")}
+          </legend>
+          {subjects.length === 0 ? (
+            <p className="mt-3 rounded-2xl border border-dashed border-[#ccd2b8] bg-[#eef0e4]/50 p-4 text-sm text-[#65685c]">
+              {t("mock.noSubjects")}
+            </p>
+          ) : (
+            <div
+              className="mt-3 grid max-h-72 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2"
+              role="radiogroup"
+              aria-label={t("mock.subject")}
+            >
+              {subjects.map((subject) => {
+                const selected = subject.id === subjectId;
+                const count = subject.topics?.length ?? subject._count?.topics ?? 0;
+                return (
+                  <button
+                    key={subject.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => {
+                      setSubjectId(subject.id);
+                      setTopicIds([]);
+                    }}
+                    className={`flex min-h-14 items-center gap-3 rounded-2xl border p-3.5 text-left transition motion-safe:active:scale-[.99] ${
+                      selected
+                        ? "border-[#3c4f3a] bg-[#eef0e4] shadow-md ring-1 ring-[#3c4f3a]"
+                        : "border-[#e3dfd2] bg-white/70 hover:-translate-y-0.5 hover:border-[#ccd2b8] hover:shadow-md"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                        selected ? "bg-[#3c4f3a] text-white" : "bg-[#eef0e4] text-[#4e6242]"
+                      }`}
+                    >
+                      <BookOpen className="h-4.5 w-4.5" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-[#2a2d24]">{subject.name}</span>
+                      <span className="text-xs text-[#65685c]">{t("mock.topicsCount", { count })}</span>
+                    </span>
+                    {selected && (
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#3c4f3a] text-white">
+                        <Check className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </fieldset>
+
+        {/* Questions + duration */}
+        <div className="grid gap-6 sm:grid-cols-2">
+          {chipGroup(
+            t("mock.questions"),
+            <ListChecks className="h-4 w-4" aria-hidden />,
+            [5, 10, 15, 20].map((v) => ({ value: v as 5 | 10 | 15 | 20, label: String(v) })),
+            config.questionCount,
+            (v) => setConfig({ ...config, questionCount: v }),
+          )}
+          {chipGroup(
+            t("mock.duration"),
+            <Timer className="h-4 w-4" aria-hidden />,
+            [15, 30, 45, 60].map((v) => ({
+              value: v as 15 | 30 | 45 | 60,
+              label: t("mock.minutes", { count: v }),
+            })),
+            config.durationMinutes,
+            (v) => setConfig({ ...config, durationMinutes: v }),
+          )}
         </div>
-        <button
-          type="button"
-          className="btn-primary sm:col-span-2"
-          disabled={!subjectId || loading}
-          onClick={() => void start()}
-        >
-          {loading && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden />}
-          {t("mock.start")}
-        </button>
+
+        {/* Difficulty */}
+        <fieldset>
+          <legend className="flex items-center gap-2 text-sm font-semibold text-[#2a2d24]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eef0e4] text-[#3c4f3a]">
+              <Gauge className="h-4 w-4" aria-hidden />
+            </span>
+            {t("mock.difficulty")}
+          </legend>
+          <div className="mt-3 grid grid-cols-3 gap-2.5" role="radiogroup" aria-label={t("mock.difficulty")}>
+            {(
+              [
+                { id: "EASY", label: t("mock.easy"), desc: t("mock.easyDesc"), bars: 1 },
+                { id: "MEDIUM", label: t("mock.medium"), desc: t("mock.mediumDesc"), bars: 2 },
+                { id: "HARD", label: t("mock.hard"), desc: t("mock.hardDesc"), bars: 3 },
+              ] as const
+            ).map((option) => {
+              const selected = config.difficulty === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setConfig({ ...config, difficulty: option.id })}
+                  className={`min-h-14 rounded-2xl border p-3 text-left transition motion-safe:active:scale-[.99] sm:p-4 ${
+                    selected
+                      ? "border-[#3c4f3a] bg-[#eef0e4] shadow-md ring-1 ring-[#3c4f3a]"
+                      : "border-[#e3dfd2] bg-white/70 hover:-translate-y-0.5 hover:border-[#ccd2b8] hover:shadow-md"
+                  }`}
+                >
+                  <span className="flex items-end gap-1" aria-hidden>
+                    {[1, 2, 3].map((bar) => (
+                      <span
+                        key={bar}
+                        className={`w-1.5 rounded-full ${bar <= option.bars ? "bg-[#4e6242]" : "bg-[#dde0cd]"}`}
+                        style={{ height: `${6 + bar * 4}px` }}
+                      />
+                    ))}
+                  </span>
+                  <span className="mt-2 block font-semibold text-[#2a2d24]">{option.label}</span>
+                  <span className="mt-0.5 block text-xs leading-snug text-[#65685c]">{option.desc}</span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        {/* Topics */}
+        {selectedSubject && topics.length > 0 && (
+          <fieldset>
+            <legend className="flex items-center gap-2 text-sm font-semibold text-[#2a2d24]">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eef0e4] text-[#3c4f3a]">
+                <Layers className="h-4 w-4" aria-hidden />
+              </span>
+              {t("mock.topics")}
+              {topicIds.length > 0 && (
+                <span className="rounded-full bg-[#eef0e4] px-2 py-0.5 text-xs font-semibold text-[#3c4f3a]">
+                  {t("mock.selectedTopics", { count: topicIds.length })}
+                </span>
+              )}
+            </legend>
+            <p className="mt-1.5 text-xs text-[#65685c]">{t("mock.topicsHint")}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                aria-pressed={!topicIds.length}
+                onClick={() => setTopicIds([])}
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-semibold transition motion-safe:active:scale-[.97] ${
+                  !topicIds.length
+                    ? "border-[#3c4f3a] bg-[#3c4f3a] text-white shadow-md"
+                    : "border-[#e3dfd2] bg-white/70 text-[#65685c] hover:border-[#ccd2b8] hover:text-[#2a2d24]"
+                }`}
+              >
+                {!topicIds.length && <Check className="h-3.5 w-3.5" aria-hidden />}
+                {t("mock.allTopics")}
+              </button>
+              {topics.map((topic) => {
+                const selected = topicIds.includes(topic.id);
+                return (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() =>
+                      setTopicIds(
+                        selected ? topicIds.filter((id) => id !== topic.id) : [...topicIds, topic.id],
+                      )
+                    }
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition motion-safe:active:scale-[.97] ${
+                      selected
+                        ? "border-[#3c4f3a] bg-[#eef0e4] text-[#2e4034] shadow-sm ring-1 ring-[#3c4f3a]"
+                        : "border-[#e3dfd2] bg-white/70 text-[#65685c] hover:border-[#ccd2b8] hover:text-[#2a2d24]"
+                    }`}
+                  >
+                    {selected && <Check className="h-3.5 w-3.5" aria-hidden />}
+                    {topic.title}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
+
+        {/* Live summary + start */}
+        <div className="continue-card flex flex-wrap items-center justify-between gap-3 p-5 text-[#f4f1e6]">
+          <div className="min-w-0">
+            <p className="font-serif text-lg leading-snug">
+              {selectedSubject
+                ? `${selectedSubject.name} · ${t("mock.summary", {
+                    questions: config.questionCount,
+                    minutes: config.durationMinutes,
+                    difficulty: difficultyLabel,
+                  })}`
+                : t("mock.summary", {
+                    questions: config.questionCount,
+                    minutes: config.durationMinutes,
+                    difficulty: difficultyLabel,
+                  })}
+            </p>
+            <p className="mt-1 text-sm text-[#d8dfc9]">
+              {t("mock.perQuestion", { count: perQuestion })}
+              {topicIds.length > 0 ? ` · ${t("mock.selectedTopics", { count: topicIds.length })}` : ` · ${t("mock.allTopics")}`}
+            </p>
+          </div>
+          <Sparkles className="h-6 w-6 shrink-0 text-[#c9d4bb]" aria-hidden />
+        </div>
+
+        <div>
+          <button
+            type="button"
+            className="btn-primary min-h-14 w-full text-base disabled:cursor-not-allowed"
+            disabled={!subjectId || loading}
+            onClick={() => void start()}
+          >
+            {loading ? (
+              <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden />
+            ) : (
+              <Play className="h-5 w-5" aria-hidden />
+            )}
+            {loading ? t("mock.starting") : t("mock.start")}
+          </button>
+          {!subjectId && (
+            <p className="mt-2 text-center text-sm text-[#65685c]" role="status">
+              {t("mock.startHint")}
+            </p>
+          )}
+        </div>
       </div>
+
       {error && <p className="text-sm text-[#A3392F]">{error}</p>}
+
+      {/* Previous exams */}
       <div>
-        <h3 className="font-semibold">{t("mock.history")}</h3>
+        <h3 className="font-semibold text-[#2a2d24]">{t("mock.history")}</h3>
         {historyLoading ? (
           <div className="mt-3 space-y-2" aria-busy="true">
             {[0, 1].map((i) => (
-              <div key={i} className="h-14 animate-pulse rounded-2xl bg-[#eef0e4]/70" />
+              <div key={i} className="h-16 animate-pulse rounded-3xl bg-[#eef0e4]/70" />
             ))}
           </div>
         ) : history.length ? (
-          history.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="glass-card mt-2 flex w-full items-center justify-between gap-3 p-4 text-left transition hover:-translate-y-0.5"
-              onClick={async () => {
-                const loaded = await api.getMockExam(item.id);
-                if (loaded.status === "SUBMITTED") setResult(loaded as MockExamResult);
-                else {
-                  const active = loaded as MockExamActive;
-                  const responses = active.responses ?? [];
-                  setExam({ ...active, responses });
-                  const next = active.questions.findIndex(
-                    (q) => !responses.some((r) => r.questionId === q.id && r.selectedAnswer),
-                  );
-                  setPosition(next < 0 ? 0 : next);
-                }
-              }}
-            >
-              <span className="min-w-0">
-                <span className="block truncate font-medium text-[#2a2d24]">{item.subject.name}</span>
-                <span className="text-xs text-[#65685c]">
-                  {item.status === "SUBMITTED" ? t("mock.results") : t("mock.exam")}
-                </span>
-              </span>
-              <span className="shrink-0 text-lg font-semibold tabular-nums text-[#3c4f3a]">
-                {item.score ?? "—"}%
-              </span>
-            </button>
-          ))
+          <div className="mt-3 space-y-2.5">
+            {history.map((item) => {
+              const done = item.status === "SUBMITTED";
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="glass-card flex w-full items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 hover:shadow-lg"
+                  onClick={async () => {
+                    const loaded = await api.getMockExam(item.id);
+                    if (loaded.status === "SUBMITTED") setResult(loaded as MockExamResult);
+                    else {
+                      const active = loaded as MockExamActive;
+                      const responses = active.responses ?? [];
+                      setExam({ ...active, responses });
+                      const next = active.questions.findIndex(
+                        (q) => !responses.some((r) => r.questionId === q.id && r.selectedAnswer),
+                      );
+                      setPosition(next < 0 ? 0 : next);
+                    }
+                  }}
+                >
+                  <span
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums ${
+                      done ? "bg-[#eef0e4] text-[#3c4f3a]" : "bg-[#f3ecd8] text-[#7a5a1c]"
+                    }`}
+                  >
+                    {done ? `${item.score ?? "—"}%` : <Clock3 className="h-5 w-5" aria-hidden />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-[#2a2d24]">{item.subject.name}</span>
+                    <span className="text-xs text-[#65685c]">
+                      {new Date(item.createdAt).toLocaleDateString()} ·{" "}
+                      {done ? t("mock.viewResult") : t("mock.inProgress")}
+                    </span>
+                  </span>
+                  <span
+                    className={`hidden shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold sm:inline-flex ${
+                      done ? "bg-[#eef0e4] text-[#3c4f3a]" : "bg-[#f3ecd8] text-[#7a5a1c]"
+                    }`}
+                  >
+                    {done ? t("mock.results") : t("mock.resume")}
+                  </span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-[#65685c]" aria-hidden />
+                </button>
+              );
+            })}
+          </div>
         ) : (
-          <p className="mt-2 text-sm text-[#65685c]">{t("mock.noHistory")}</p>
+          <div className="glass-card mt-3 p-6 text-center text-sm text-[#65685c]">{t("mock.noHistory")}</div>
         )}
       </div>
     </section>

@@ -406,8 +406,8 @@ export const api = {
 export type MockExamConfig = {
   subjectId: string;
   topicIds: string[];
-  questionCount: 5 | 10 | 20;
-  durationMinutes: 15 | 30 | 60;
+  questionCount: 5 | 10 | 15 | 20;
+  durationMinutes: 15 | 30 | 45 | 60;
   difficulty: "EASY" | "MEDIUM" | "HARD";
 };
 export type MockExamQuestion = { id: string; position: number; topic: string; questionText: string; options: string[]; difficulty: string };
