@@ -178,6 +178,9 @@ export async function sendOtpEmail(
       auth: env.SMTP_USER?.trim()
         ? { user: env.SMTP_USER.trim(), pass: env.SMTP_PASS ?? "" }
         : undefined,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 10_000,
     });
     await transporter.sendMail({
       from: fromAddress(env),

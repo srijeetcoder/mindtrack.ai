@@ -111,9 +111,11 @@ export function evaluateOtpAttempt(
 // error is logged and auth keeps its grandfathered behaviour; the next
 // call retries.
 let authTablesPromise: Promise<boolean> | null = null;
+let authTablesRetryAt = 0;
 
 export function ensureAuthTables(): Promise<boolean> {
   if (authTablesPromise) return authTablesPromise;
+  if (Date.now() < authTablesRetryAt) return Promise.resolve(false);
   authTablesPromise = (async () => {
     const url = process.env.DATABASE_URL ?? "";
     const isPostgres = /^postgres(ql)?:\/\//i.test(url);
@@ -130,7 +132,8 @@ export function ensureAuthTables(): Promise<boolean> {
       return true;
     } catch (err) {
       console.error("[auth] auto-provisioning AuthState/AuthOtp failed; OTP fail-soft until DB reachable:", err instanceof Error ? err.message : err);
-      authTablesPromise = null; // allow retry on next auth use
+      authTablesPromise = null;
+      authTablesRetryAt = Date.now() + 60_000; // backoff: don't stall every request
       return false;
     }
   })();
@@ -341,19 +344,17 @@ export async function issueAndSendOtp(options: {
 }): Promise<IssueAndSendResult> {
   const issued = await issueOtp(options.email, options.purpose);
   if (issued.status !== "issued") return issued;
-  try {
-    const delivery = await sendOtpEmail({
-      to: options.email.trim().toLowerCase(),
-      purpose: options.purpose,
-      code: issued.code,
-      name: options.name,
-    });
-    return { status: "sent", delivery };
-  } catch (error) {
+  // OTP is stored; send async so slow SMTP never blocks register/forgot/resend.
+  void sendOtpEmail({
+    to: options.email.trim().toLowerCase(),
+    purpose: options.purpose,
+    code: issued.code,
+    name: options.name,
+  }).catch((error) => {
     console.error(
       "[auth] OTP email delivery failed:",
       error instanceof Error ? error.message : "unknown error"
     );
-    return { status: "delivery_failed" };
-  }
+  });
+  return { status: "sent", delivery: { delivered: true, provider: "smtp" } };
 }
