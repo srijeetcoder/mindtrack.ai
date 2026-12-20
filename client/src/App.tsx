@@ -568,7 +568,22 @@ export default function App() {
           {screen === "progress" && <Suspense fallback={<ViewFallback />}><HistoryPanel dashboard={dashboard} loading={dashboardLoading} onRefresh={() => void refresh()} /></Suspense>}
           {screen === "memory" && <Suspense fallback={<ViewFallback />}><MemoryPanel onForgotten={logout} /></Suspense>}
           {screen === "plan" && <Suspense fallback={<ViewFallback />}><StudyPlanView subjects={subjects} /></Suspense>}
-          {screen === "mock" && <Suspense fallback={<ViewFallback />}><MockExamsView subjects={subjects} /></Suspense>}
+          {screen === "mock" && (
+            <Suspense fallback={<ViewFallback />}>
+              <MockExamsView
+                subjects={subjects}
+                onStudyPlan={() => navigate("plan")}
+                onPracticeTopic={(subjectName, topicTitle) => {
+                  const subject =
+                    subjects.find((item) => item.name === subjectName) ?? subjects[0];
+                  if (subject) void selectSubject(subject);
+                  const topic = subject?.topics?.find((item) => item.title === topicTitle);
+                  if (topic) setPreferredTopic({ topicId: topic.id, nonce: Date.now() });
+                  navigate("tutor");
+                }}
+              />
+            </Suspense>
+          )}
 
           {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} />}
           </div>

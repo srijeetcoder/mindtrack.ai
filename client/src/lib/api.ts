@@ -395,6 +395,12 @@ export const api = {
   submitMockExam(id: string) {
     return apiFetch<MockExamResult>(`/api/mock-exams/${id}/submit`, { method: "POST" });
   },
+  retryMockExamMemory(id: string) {
+    return apiFetch<{ status: string; geniffySyncStatus?: string }>(
+      `/api/mock-exams/${id}/memory/retry`,
+      { method: "POST" },
+    );
+  },
 };
 
 export type MockExamConfig = {
@@ -416,6 +422,7 @@ export type MockExamResult = {
   timeTakenSeconds?: number | null;
   correctCount: number | null;
   incorrectCount: number | null;
+  geniffySyncStatus?: string;
   topicPerformance?: Record<string, { total: number; correct: number }>;
   recommendations?: Array<{ topic: string; questionText: string; reason: string }>;
   review?: Array<{
