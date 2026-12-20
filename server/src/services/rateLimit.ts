@@ -113,6 +113,12 @@ export const authRateLimiters = {
   loginFailures: createRateLimiter({ limit: 5, windowMs: 15 * 60_000 }),
   /** Registrations: 10 per hour per IP. */
   register: createRateLimiter({ limit: 10, windowMs: 60 * 60_000 }),
+  /** OTP verification attempts (verify-email + reset-password): 10 / 15 min. */
+  otpVerify: createRateLimiter({ limit: 10, windowMs: 15 * 60_000 }),
+  /** Forgot-password requests: 5 per hour per email+IP. */
+  forgotPassword: createRateLimiter({ limit: 5, windowMs: 60 * 60_000 }),
+  /** Resend-OTP requests: 5 per hour per email+IP. */
+  resendOtp: createRateLimiter({ limit: 5, windowMs: 60 * 60_000 }),
 };
 
 export function resetAuthRateLimiters(): void {

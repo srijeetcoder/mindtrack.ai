@@ -229,6 +229,23 @@ export interface StudyPlan {
   sessions: StudySession[];
 }
 
+export class ApiError extends Error {
+  status: number;
+  code: string | null;
+  email: string | null;
+  constructor(message: string, status: number, code: string | null = null, email: string | null = null) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.email = email;
+  }
+}
+
+export interface AuthResponse { token: string; user: AuthUser }
+export type RegisterResponse = AuthResponse | { requiresVerification: true; email: string };
+export type OtpPurpose = "VERIFY" | "RESET";
+
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(init.headers);
@@ -246,7 +263,12 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error ?? `Request failed (${res.status})`);
+    throw new ApiError(
+      typeof data.error === "string" ? data.error : `Request failed (${res.status})`,
+      res.status,
+      typeof data.code === "string" ? data.code : null,
+      typeof data.email === "string" ? data.email : null,
+    );
   }
   return data as T;
 }
@@ -265,7 +287,7 @@ export const api = {
     return apiFetch<{ videos: VideoSuggestion[] }>(`/api/videos/suggest?q=${encodeURIComponent(q)}`);
   },
   login(email: string, password: string) {
-    return apiFetch<{ token: string; user: AuthUser }>("/api/auth/login", {
+    return apiFetch<AuthResponse>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
@@ -277,9 +299,33 @@ export const api = {
     preferredLang: "en" | "bn";
     batchCode?: string;
   }) {
-    return apiFetch<{ token: string; user: AuthUser }>("/api/auth/register", {
+    return apiFetch<RegisterResponse>("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),
+    });
+  },
+  verifyEmail(email: string, code: string) {
+    return apiFetch<AuthResponse>("/api/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ email, code }),
+    });
+  },
+  resendOtp(email: string, purpose: OtpPurpose) {
+    return apiFetch<{ ok: boolean }>("/api/auth/resend-otp", {
+      method: "POST",
+      body: JSON.stringify({ email, purpose }),
+    });
+  },
+  forgotPassword(email: string) {
+    return apiFetch<{ ok: boolean }>("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  },
+  resetPassword(email: string, code: string, newPassword: string) {
+    return apiFetch<{ ok: boolean }>("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ email, code, newPassword }),
     });
   },
   me() {

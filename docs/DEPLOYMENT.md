@@ -125,12 +125,41 @@ Release: validate and generate PostgreSQL Prisma client, then explicitly run `np
 
 Mock Exam Geniffy memories are historical evidence marked with `MockExamId`; sync failures preserve exam results and are retryable. They never create tutoring Attempts, misconceptions, or mastery updates.
 
-## Abuse protection
+## Email OTP, password reset & abuse protection
 
-Built-in: login lockout (5 failures / 15 min per IP+email), register rate
-limit (10/hour/IP), global (300/min/IP) + AI-endpoint (30/min/IP) rate
-limits, 256 KB body limit, security headers, strict CORS allowlist. For
-volumetric DDoS, put the site behind Cloudflare (free plan, proxied DNS +
-Bot Fight Mode + rate-limit rule on `/api/auth/*`) and rely on
-Vercel/Render edge filtering; application limits alone cannot absorb a
-large flood.
+Email verification (6-digit OTP, 10-minute expiry, 5 attempts, hashed at
+rest) and OTP password reset use **Brevo SMTP** and activate automatically
+once fully configured on Render. Until then registration/login keep working
+exactly as before and existing users are grandfathered as verified —
+nobody is locked out by deploying this code.
+
+Brevo setup:
+
+1. Create a free account at brevo.com (300 emails/day).
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: enter the
+   name/email you want OTP mail to come from and click the verification link
+   Brevo emails to that inbox (no domain/DNS needed for a single sender).
+3. **SMTP & API → SMTP**: note the SMTP login and generate an SMTP key.
+4. On Render (API service → Environment) add:
+   `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`,
+   `SMTP_USER=<Brevo SMTP login>`, `SMTP_PASS=<Brevo SMTP key>`,
+   `EMAIL_FROM=MindTrack AI <your-verified-sender-email>`.
+   OTP switches on only when all of these are present.
+5. Test: register with a real inbox, enter the code, then test
+   Forgot password. Optional `EMAIL_OTP_ENABLED=false` forces OTP off.
+
+Database: OTP state lives in new `AuthState`/`AuthOtp` tables only (the
+`User` table is untouched). The API tolerates these tables being missing,
+so it is safe to deploy before migrating. Run once from `server/`:
+
+```powershell
+npm run prisma:migrate:postgres
+```
+
+Built-in abuse protection: login lockout (5 failures / 15 min per
+IP+email), register/OTP/forgot rate limits, global (300/min/IP) +
+AI-endpoint (30/min/IP) rate limits, 256 KB body limit, security headers,
+strict CORS allowlist. For volumetric DDoS, put the site behind Cloudflare
+(free plan, proxied DNS + Bot Fight Mode + rate-limit rule on
+`/api/auth/*`) and rely on Vercel/Render edge filtering; application
+limits alone cannot absorb a large flood.
