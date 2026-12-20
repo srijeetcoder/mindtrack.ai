@@ -5,8 +5,6 @@ import type { Role } from "@prisma/client";
 export interface AuthTokenPayload {
   userId: string;
   role: Role;
-  /** Token version; bumped on password reset to revoke old sessions. */
-  tv?: number;
 }
 
 const BCRYPT_ROUNDS = 10;
@@ -34,12 +32,12 @@ export async function verifyPassword(
 }
 
 /**
- * Signs a stateless JWT containing ONLY userId, role, and token version.
+ * Signs a stateless JWT containing ONLY userId and role.
  * Never embeds geniffySpace; student spaces are derived server-side from userId.
  */
 export function signAuthToken(payload: AuthTokenPayload): string {
   return jwt.sign(
-    { userId: payload.userId, role: payload.role, tv: payload.tv ?? 0 },
+    { userId: payload.userId, role: payload.role },
     getJwtSecret(),
     { expiresIn: "7d" }
   );
@@ -53,7 +51,5 @@ export function verifyAuthToken(token: string): AuthTokenPayload {
   return {
     userId: decoded.userId,
     role: decoded.role as Role,
-    // Tokens issued before token versioning have no tv claim; treat as 0.
-    tv: typeof decoded.tv === "number" ? decoded.tv : 0,
   };
 }

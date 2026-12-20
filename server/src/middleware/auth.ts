@@ -2,7 +2,6 @@ import type { NextFunction, Request, Response } from "express";
 import type { Role } from "@prisma/client";
 import { prisma } from "../db.js";
 import { verifyAuthToken } from "../lib/auth.js";
-import { getAuthState } from "../services/authSecurity.js";
 
 /**
  * Verifies the Bearer JWT, loads the user from SQLite, and blocks access if
@@ -47,18 +46,6 @@ export async function requireAuth(
     if (user.isDeleting) {
       res.status(403).json({
         error: "Account erasure in progress; access is disabled",
-      });
-      return;
-    }
-
-    // Session revocation: a token whose version no longer matches the
-    // stored AuthState (e.g. after a password reset) is rejected. Missing
-    // row/table (pre-migration deploy, grandfathered user) allows access.
-    const { available, state } = await getAuthState(user.id);
-    if (available && state && (payload.tv ?? 0) !== state.tokenVersion) {
-      res.status(401).json({
-        error: "Session expired. Please sign in again.",
-        code: "TOKEN_REVOKED",
       });
       return;
     }

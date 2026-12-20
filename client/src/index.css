@@ -656,50 +656,6 @@ button {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: none; }
 }
-/* OTP boxes: digit pop + ring on fill, settle on removal, shake on error */
-.otp-box { transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease; }
-.otp-box-filled { border-color: #b9c4a4; background-color: #f4f6ec; }
-@keyframes otp-pop {
-  0% { transform: scale(.82); box-shadow: 0 0 0 0 rgb(60 79 58 / 0%); }
-  55% { transform: scale(1.14); box-shadow: 0 0 0 5px rgb(127 176 105 / 28%); }
-  100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(60 79 58 / 0%); }
-}
-.otp-pop { animation: otp-pop .34s cubic-bezier(.34,1.56,.64,1) both; }
-@keyframes otp-shrink {
-  0% { transform: scale(1.08); }
-  45% { transform: scale(.9); }
-  100% { transform: scale(1); }
-}
-.otp-shrink { animation: otp-shrink .26s ease-out both; }
-@keyframes otp-shake {
-  0%, 100% { transform: translateX(0); }
-  15% { transform: translateX(-7px); }
-  35% { transform: translateX(6px); }
-  55% { transform: translateX(-4px); }
-  75% { transform: translateX(3px); }
-}
-.otp-shake { animation: otp-shake .42s ease-in-out both; }
-.otp-shake .otp-box { border-color: #d98a7e; }
-@keyframes otp-box-morph-out {
-  to { opacity: 0; transform: scale(.7) translateY(4px); }
-}
-.otp-success .otp-box { animation: otp-box-morph-out .32s ease-in both; }
-@keyframes otp-check-in {
-  0% { opacity: 0; transform: scale(.4) rotate(-14deg); }
-  60% { opacity: 1; transform: scale(1.12) rotate(3deg); }
-  100% { opacity: 1; transform: scale(1) rotate(0); }
-}
-.otp-check { animation: otp-check-in .48s cubic-bezier(.34,1.56,.64,1) .18s both; }
-@keyframes otp-check-ring {
-  0% { box-shadow: 0 0 0 0 rgb(127 176 105 / 45%); }
-  100% { box-shadow: 0 0 0 16px rgb(127 176 105 / 0%); }
-}
-.otp-check-ring { animation: otp-check-ring .7s ease-out .18s both; }
-@media (prefers-reduced-motion: reduce) {
-  .otp-pop, .otp-shrink, .otp-shake, .otp-success .otp-box, .otp-check, .otp-check-ring { animation: none; }
-  .otp-success .otp-box { opacity: 0; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .auth-card { animation: none; }
   .btn-primary, .btn-secondary, .btn-quiet, .btn-destructive, .btn-warning, .btn-icon, .sidebar-link {
