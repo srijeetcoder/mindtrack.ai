@@ -369,6 +369,12 @@ export const api = {
       method: "DELETE",
     });
   },
+  deleteAccount(password: string) {
+    return apiFetch<{ deleted: boolean; geniffyErased: boolean }>("/api/account", {
+      method: "DELETE",
+      body: JSON.stringify({ password, confirm: "DELETE" }),
+    });
+  },
   forgetMe() {
     return apiFetch<{ studentId: string; geniffyErased: boolean; sqliteDeleted: boolean }>(
       "/api/memory/forget-me",

@@ -13,6 +13,7 @@ import subjectRouter from "./routes/subject.js";
 import studyPlanRouter from "./routes/studyPlan.js";
 import mockExamRouter from "./routes/mockExam.js";
 import videosRouter from "./routes/videos.js";
+import accountRouter from "./routes/account.js";
 import { createRateLimiter, clientIp, rejectIfRateLimited } from "./services/rateLimit.js";
 import { ensureAuthTables } from "./services/authSecurity.js";
 
@@ -137,6 +138,7 @@ app.use("/api/subjects", subjectRouter);
 app.use("/api/study-plans", studyPlanRouter);
 app.use("/api/mock-exams", mockExamRouter);
 app.use("/api/videos", videosRouter);
+app.use("/api/account", accountRouter);
 
 
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {

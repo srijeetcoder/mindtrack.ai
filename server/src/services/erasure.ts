@@ -18,6 +18,11 @@ export async function executeForgetMe(
   prisma: PrismaClient,
   studentId: string
 ): Promise<ForgetMeResult> {
+  const account = await prisma.user.findUnique({
+    where: { id: studentId },
+    select: { email: true },
+  });
+
   // Step 1: Lock account immediately to prevent concurrent access during erasure.
   await prisma.user.update({
     where: { id: studentId },
@@ -27,14 +32,32 @@ export async function executeForgetMe(
   // Step 2: Erase Geniffy space. Propagate any error without deleting SQLite rows.
   await forget(studentId);
 
-  // Step 3: Atomically purge all student records from SQLite.
+  // Step 3: Atomically purge every record owned by this account. Explicit
+  // deleteMany calls (not just FK cascades) so behaviour is identical on
+  // SQLite and PostgreSQL and auditable in tests. Teacher-owned batches
+  // are removed too (their materials/enrollments cascade from Batch).
   await prisma.$transaction([
+    prisma.mockExam.deleteMany({ where: { studentId } }),
+    prisma.studyPlan.deleteMany({ where: { studentId } }),
     prisma.generatedQuestion.deleteMany({ where: { studentId } }),
     prisma.attempt.deleteMany({ where: { studentId } }),
     prisma.misconceptionRecord.deleteMany({ where: { studentId } }),
+    prisma.topicProgress.deleteMany({ where: { studentId } }),
+    prisma.subject.deleteMany({ where: { studentId } }),
     prisma.enrollment.deleteMany({ where: { studentId } }),
+    prisma.batch.deleteMany({ where: { teacherId: studentId } }),
     prisma.user.delete({ where: { id: studentId } }),
   ]);
+
+  // Auth OTP/session state is relation-free and auto-provisioned; clean it
+  // up best-effort so a pre-migration database cannot fail the deletion.
+  try {
+    if (account) await prisma.authOtp.deleteMany({ where: { email: account.email } });
+    await prisma.authState.deleteMany({ where: { userId: studentId } });
+  } catch {
+    // Tables may not exist yet on an unmigrated deploy; orphaned rows are
+    // keyed by a now-deleted user id and grant no access.
+  }
 
   return {
     studentId,
@@ -69,3 +92,6 @@ export async function recoverPendingDeletions(
 
   return { recovered, failed };
 }
+
+/** Delete Account is the same complete erasure, password-confirmed at the route. */
+export const executeDeleteAccount = executeForgetMe;

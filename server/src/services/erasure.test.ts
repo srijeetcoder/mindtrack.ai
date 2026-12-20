@@ -10,17 +10,25 @@ function createMockPrisma() {
   const attemptDeleteMany = vi.fn().mockResolvedValue({ count: 2 });
   const misconceptionDeleteMany = vi.fn().mockResolvedValue({ count: 1 });
   const enrollmentDeleteMany = vi.fn().mockResolvedValue({ count: 1 });
+  const genericDeleteMany = () => vi.fn().mockResolvedValue({ count: 0 });
   const userDelete = vi.fn().mockResolvedValue({ id: "stu_1" });
   const $transaction = vi.fn().mockImplementation(async (ops: Promise<unknown>[]) => {
     return Promise.all(ops);
   });
 
   const prisma = {
-    user: { update: userUpdate, delete: userDelete },
+    user: { update: userUpdate, delete: userDelete, findUnique: vi.fn().mockResolvedValue({ email: "stu@test" }) },
     generatedQuestion: { deleteMany: generatedQuestionDeleteMany },
     attempt: { deleteMany: attemptDeleteMany },
     misconceptionRecord: { deleteMany: misconceptionDeleteMany },
     enrollment: { deleteMany: enrollmentDeleteMany },
+    mockExam: { deleteMany: genericDeleteMany() },
+    studyPlan: { deleteMany: genericDeleteMany() },
+    topicProgress: { deleteMany: genericDeleteMany() },
+    subject: { deleteMany: genericDeleteMany() },
+    batch: { deleteMany: genericDeleteMany() },
+    authOtp: { deleteMany: genericDeleteMany() },
+    authState: { deleteMany: genericDeleteMany() },
     $transaction,
   } as unknown as PrismaClient;
 

@@ -374,7 +374,20 @@
     "preferencesCopy": "Difficulty and weekly goals will be used by your study plan.",
     "language": "Language",
     "languageCopy": "English and Bengali",
-    "account": "Account"
+    "account": "Account",
+    "dangerZone": "Danger zone",
+    "deleteAccount": "Delete account",
+    "deleteAccountCopy": "Permanently delete your account, all subjects, attempts, plans, mock exams and your Geniffy memory. This cannot be undone.",
+    "deleteConfirmTitle": "Delete your account?",
+    "deleteConfirmCopy": "This permanently erases your account and all learning data, including your Geniffy memory space. There is no undo.",
+    "deletePasswordLabel": "Enter your password",
+    "deleteTypeLabel": "Type DELETE to confirm",
+    "deleteTypePlaceholder": "DELETE",
+    "deleteCancel": "Cancel",
+    "deleteConfirmBtn": "Delete my account",
+    "deleting": "Deleting…",
+    "deleteWrongPassword": "Password is incorrect.",
+    "deleteFailed": "Account deletion failed. Please try again."
   },
   "plan": {
     "title": "Build a plan that fits your week",

@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MathText } from "./components/MathText";
 import {
   BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
@@ -605,7 +606,7 @@ export default function App() {
             </Suspense>
           )}
 
-          {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} />}
+          {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} onDeleted={logout} />}
           </div>
           {tutorVisited && (
             <div
@@ -1292,8 +1293,28 @@ function EmptyView({
   );
 }
 
-function SettingsView({ user, onLanguage }: { user: AuthUser; onLanguage: () => void }) {
+function SettingsView({ user, onLanguage, onDeleted }: { user: AuthUser; onLanguage: () => void; onDeleted: () => void }) {
   const { t } = useTranslation();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [typed, setTyped] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const canDelete = password.length > 0 && typed === "DELETE" && !deleting;
+
+  async function handleDeleteAccount() {
+    if (!canDelete) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api.deleteAccount(password);
+      onDeleted();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      setDeleteError(message.toLowerCase().includes("password") ? t("settings.deleteWrongPassword") : t("settings.deleteFailed"));
+      setDeleting(false);
+    }
+  }
   return (
     <div className="max-w-2xl space-y-5">
       <Surface className="p-6">
@@ -1327,6 +1348,54 @@ function SettingsView({ user, onLanguage }: { user: AuthUser; onLanguage: () => 
           <p className="mt-1 text-xs leading-relaxed text-[#65685c]">{t("settings.preferencesCopy")}</p>
         </div>
       </Surface>
+      <section className="rounded-[28px] border border-[#e5c4bd] bg-[#fdf3f0]/80 p-6" aria-labelledby="danger-zone-title">
+        <p id="danger-zone-title" className="text-xs font-bold uppercase tracking-[.16em] text-[#A3392F]">{t("settings.dangerZone")}</p>
+        <h3 className="mt-2 text-base font-semibold text-[#6B3A36]">{t("settings.deleteAccount")}</h3>
+        <p className="mt-1 text-sm leading-relaxed text-[#6B3A36]">{t("settings.deleteAccountCopy")}</p>
+        <button
+          type="button"
+          onClick={() => { setConfirmOpen(true); setDeleteError(null); }}
+          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#A3392F] px-4 text-sm font-semibold text-white transition hover:bg-[#8c2f27] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3392F] focus-visible:ring-offset-2"
+        >
+          <Trash2 className="h-4 w-4" strokeWidth={1.9} />
+          {t("settings.deleteAccount")}
+        </button>
+      </section>
+      {confirmOpen && createPortal(
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#2a2d24]/50 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
+          <div className="w-full max-w-md rounded-[28px] bg-[#FFFDF6] p-6 shadow-2xl">
+            <h3 id="delete-account-title" className="text-lg font-semibold text-[#6B3A36]">{t("settings.deleteConfirmTitle")}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-[#65685c]">{t("settings.deleteConfirmCopy")}</p>
+            <label className="mt-5 block text-sm font-semibold text-[#2a2d24]" htmlFor="delete-password">{t("settings.deletePasswordLabel")}</label>
+            <input
+              id="delete-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="mt-2 min-h-11 w-full rounded-xl border border-[#e3dfd2] bg-white px-3 text-sm outline-none focus:border-[#A3392F] focus:ring-2 focus:ring-[#A3392F]/25"
+            />
+            <label className="mt-4 block text-sm font-semibold text-[#2a2d24]" htmlFor="delete-type">{t("settings.deleteTypeLabel")}</label>
+            <input
+              id="delete-type"
+              type="text"
+              autoComplete="off"
+              placeholder={t("settings.deleteTypePlaceholder")}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              className="mt-2 min-h-11 w-full rounded-xl border border-[#e3dfd2] bg-white px-3 text-sm outline-none focus:border-[#A3392F] focus:ring-2 focus:ring-[#A3392F]/25"
+            />
+            {deleteError && <p className="mt-3 rounded-xl bg-[#fdf3f0] px-3 py-2 text-sm text-[#A3392F]" role="alert">{deleteError}</p>}
+            <div className="mt-6 flex flex-wrap justify-end gap-3">
+              <button type="button" disabled={deleting} onClick={() => setConfirmOpen(false)} className="min-h-11 rounded-xl border border-[#e3dfd2] px-4 text-sm font-semibold text-[#2a2d24] disabled:opacity-50">
+                {t("settings.deleteCancel")}
+              </button>
+              <button type="button" disabled={!canDelete} onClick={() => void handleDeleteAccount()} className="min-h-11 rounded-xl bg-[#A3392F] px-4 text-sm font-semibold text-white transition enabled:hover:bg-[#8c2f27] disabled:cursor-not-allowed disabled:opacity-40">
+                {deleting ? t("settings.deleting") : t("settings.deleteConfirmBtn")}
+              </button>
+            </div>
+          </div>
+        </div>, document.body)}
     </div>
   );
 }
