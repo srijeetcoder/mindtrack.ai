@@ -5,6 +5,7 @@ import { Award, CheckCircle2, Clock, Flame, Languages, Loader2, RefreshCw, XCirc
 import { api, type DashboardResponse } from "../lib/api";
 import { asLanguage, formatDateTime } from "../lib/format";
 import { SectionNav } from "./SectionNav";
+import { MemoryJourney } from "./MemoryJourney";
 import { useToast } from "./Toast";
 
 interface HistoryPanelProps {
@@ -117,6 +118,7 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
   return (
     <div className="mx-auto max-w-[1100px] space-y-6">
       <SectionNav items={navigate} ariaLabel={t("history.checkpoints.label")} />
+      <MemoryJourney dashboard={dashboard} />
 
       {loading && isBn && (
         <div className="flex items-center gap-2 rounded-2xl border border-[#dde0cd] bg-[#eef0e4] px-4 py-3 text-xs font-medium text-[#2e4034]">

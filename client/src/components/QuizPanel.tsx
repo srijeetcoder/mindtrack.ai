@@ -259,8 +259,9 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
           {question.briefingUsed && (
             <div className="rounded-2xl border border-[#e3dfd2] bg-[#FFFDF6] px-4 py-3 text-xs text-[#4c5044]">
               <details>
-                <summary className="cursor-pointer font-semibold text-[#2a2d24] hover:text-[#3c4f3a]">
-                  {t("quiz.briefingLabel")}
+                <summary className="flex cursor-pointer flex-wrap items-center gap-2 font-semibold text-[#2a2d24] hover:text-[#3c4f3a]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#3c4f3a] px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#2e4034]">✦ {t("quiz.whyQuestion")}</span>
+                  <span className="text-[11px] font-medium text-[#65685c]">{t("quiz.whyHint")} · {t("quiz.briefingLabel")}</span>
                 </summary>
                 <div className="mt-2">
                   {briefingFailed ? (

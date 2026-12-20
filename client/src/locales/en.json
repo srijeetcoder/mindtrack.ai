@@ -468,7 +468,9 @@
     "loadError": "We could not load a question. Please try again.",
     "submitError": "We could not evaluate that answer. Please try again.",
     "hintsUnavailable": "Hints are currently unavailable.",
-    "nextQuestionLoading": "Loading next question..."
+    "nextQuestionLoading": "Loading next question...",
+    "whyQuestion": "Why this question?",
+    "whyHint": "Geniffy recalled this before choosing your question"
   },
   "status": {
     "ACTIVE": "Active Misconception (0/2)",
@@ -767,5 +769,20 @@
     "stillThink": "Still think so",
     "landingBody": "And later, Mistake Replay brings back your exact old wrong answer — “You said this. Still agree?” — so you can feel your own understanding change.",
     "landingQuote": "You said 2/5. Still agree?"
+  },
+  "journey": {
+    "eyebrow": "Geniffy memory",
+    "title": "Memory Journey",
+    "subtitle": "Your exact words, from first mistake to mastery.",
+    "stage": {
+      "ACTIVE": "Active",
+      "REINFORCING": "Reinforcing",
+      "MASTERED": "Mastered"
+    },
+    "correct": "Correct",
+    "wrong": "Mistake saved",
+    "wasSure": "was sure",
+    "youSaid": "You said:",
+    "masteredNote": "Mastered — memory corrected in Geniffy."
   }
 }

@@ -14,6 +14,7 @@ import type { RecommendedSubject } from "./components/RecommendedSubjects";
 import { useToast } from "./components/Toast";
 import { TopicQuickAdd } from "./components/TopicQuickAdd";
 import { SmoothExpand } from "./components/SmoothExpand";
+import { MemoryJourney } from "./components/MemoryJourney";
 import { getStoredLanguage, setLanguage } from "./i18n";
 
 // Heavy views load on demand so the landing page ships a small bundle.
@@ -754,6 +755,8 @@ function HomeView({
           </div>
         </Surface>
       )}
+
+      <MemoryJourney dashboard={dashboard} compact />
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
