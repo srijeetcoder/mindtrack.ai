@@ -1109,3 +1109,29 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
   .nav-backdrop { z-index: 70; }
   .nav-drawer { z-index: 80; padding-top: calc(1.25rem + env(safe-area-inset-top)); padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
 }
+
+/* --- Perf pass 2026-12-20: lagging devices ------------------------------
+   Desktop keeps the full glass/orb identity; phones/coarse pointers and
+   hidden tabs drop the repaint-heavy work. */
+html.tab-hidden *, html.tab-hidden *::before, html.tab-hidden *::after {
+  animation-play-state: paused !important;
+}
+.defer-render { content-visibility: auto; contain-intrinsic-size: auto 320px; }
+@media (max-width: 820px), (pointer: coarse) and (max-width: 1100px) {
+  /* No backdrop blur anywhere on phones: every blurred surface repaints
+     the pixels behind it on each scroll frame. Fills are near-opaque. */
+  *, *::before, *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  /* Orbs become a static gradient wash — no per-frame repaint. */
+  .dashboard-orb, .login-wave, .wheel-bubble, .subject-orbit { animation: none !important; }
+  .glass-card, .continue-card { box-shadow: 0 6px 18px -10px rgb(46 64 52 / 25%); }
+  .btn-primary { box-shadow: 0 4px 10px -4px rgb(60 79 58 / 40%); }
+  .session-card { transition: border-color .25s ease, background-color .25s ease; }
+  .smooth-expand, .smooth-expand[data-open="true"] { transition-duration: .3s; }
+  .landing-reveal { transition-duration: .45s; }
+}
+@media (prefers-reduced-data: reduce) {
+  .dashboard-orb, .login-wave, .wheel-bubble { animation: none !important; }
+}

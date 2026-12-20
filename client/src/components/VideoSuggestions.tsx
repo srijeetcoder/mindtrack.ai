@@ -71,7 +71,7 @@ export function VideoSuggestions({ queryParts, className = "", variant = "inline
                   <a href={video.url} target="_blank" rel="noreferrer"
                     className="group flex gap-3 rounded-xl p-1.5 -m-1.5 transition-colors hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]">
                     <span className={`relative block aspect-video shrink-0 overflow-hidden rounded-lg bg-[#EFE3C2] ${rail ? "w-24" : "w-24 sm:w-32"}`}>
-                      <img src={video.thumbnailUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                      <img src={video.thumbnailUrl} alt="" width={320} height={180} loading="lazy" decoding="async" fetchPriority="low" referrerPolicy="no-referrer"
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                       <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/25">
                         <Play className="h-7 w-7 text-white opacity-0 drop-shadow transition-opacity group-hover:opacity-100" fill="currentColor" aria-hidden="true" />

@@ -8,17 +8,18 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { BootLoader } from "./components/BootLoader";
-import { SmoothFX } from "./components/SmoothFX";
 import { LandingPage } from "./components/LandingPage";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import type { RecommendedSubject } from "./components/RecommendedSubjects";
-import { BackToTop, SectionNav } from "./components/SectionNav";
 import { useToast } from "./components/Toast";
 import { TopicQuickAdd } from "./components/TopicQuickAdd";
 import { SmoothExpand } from "./components/SmoothExpand";
 import { getStoredLanguage, setLanguage } from "./i18n";
 
 // Heavy views load on demand so the landing page ships a small bundle.
+const SmoothFX = lazy(() => import("./components/SmoothFX").then((m) => ({ default: m.SmoothFX })));
+const SectionNav = lazy(() => import("./components/SectionNav").then((m) => ({ default: m.SectionNav })));
+const BackToTop = lazy(() => import("./components/SectionNav").then((m) => ({ default: m.BackToTop })));
 const AuthView = lazy(() => import("./components/AuthView").then((m) => ({ default: m.AuthView })));
 const HistoryPanel = lazy(() => import("./components/HistoryPanel").then((m) => ({ default: m.HistoryPanel })));
 const MemoryPanel = lazy(() => import("./components/MemoryPanel").then((m) => ({ default: m.MemoryPanel })));
@@ -330,15 +331,15 @@ export default function App() {
 
   if (!user) {
     if (authMode === "landing") {
-      return <>{bootOverlay}<SmoothFX /><LandingPage onStart={() => setAuthMode("register")} onSignIn={() => setAuthMode("login")} /></>;
+      return <>{bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense><LandingPage onStart={() => setAuthMode("register")} onSignIn={() => setAuthMode("login")} /></>;
     }
-    return <>{bootOverlay}<SmoothFX /><Suspense fallback={<BootLoader />}><AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} /></Suspense></>;
+    return <>{bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense><Suspense fallback={<BootLoader />}><AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} /></Suspense></>;
   }
 
   if (showLanding) {
     return (
       <>
-        {bootOverlay}<SmoothFX />
+        {bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense>
         <LandingPage
           isAuthenticated
           onOpenDashboard={() => setShowLanding(false)}
@@ -351,7 +352,7 @@ export default function App() {
 
   if (user.role === "TEACHER") {
     return (
-      <>{bootOverlay}<SmoothFX />{veilOverlay}
+      <>{bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense>{veilOverlay}
       <div className="min-h-[100dvh] bg-[#F5F4EF] p-6 text-[#2a2d24]">
         <Surface className="mx-auto max-w-4xl p-8">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-[#3c4f3a]">{t("teacher.workspace")}</p>
@@ -376,7 +377,7 @@ export default function App() {
 
   return (
     <div className="relative min-h-[100dvh] bg-[#F5F4EF] text-[#2a2d24]">
-      {bootOverlay}<SmoothFX />
+      {bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense>
       {veilOverlay}
       <div className="dashboard-atmosphere" aria-hidden="true">
         <span className="dashboard-orb" />
@@ -643,7 +644,7 @@ export default function App() {
         </Suspense>
       )}
 
-      <BackToTop />
+      <Suspense fallback={null}><BackToTop /></Suspense>
     </div>
   );
 }
@@ -875,7 +876,7 @@ function SubjectsView({
 
   return (
     <div className="space-y-6">
-      <SectionNav items={checkpoints} ariaLabel={t("subjects.checkpoints.label")} />
+      <Suspense fallback={null}><SectionNav items={checkpoints} ariaLabel={t("subjects.checkpoints.label")} /></Suspense>
 
       <section id="subjects-saved" className="scroll-section space-y-5">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">

@@ -110,6 +110,14 @@ function installIceScroll(): () => void {
 export function SmoothFX() {
   const cloudRef = useRef<HTMLDivElement>(null);
 
+  // Pause every CSS animation while the tab is hidden (orbs, waves, rings).
+  useEffect(() => {
+    const onVis = () => document.documentElement.classList.toggle("tab-hidden", document.hidden);
+    onVis();
+    document.addEventListener("visibilitychange", onVis);
+    return () => { document.removeEventListener("visibilitychange", onVis); document.documentElement.classList.remove("tab-hidden"); };
+  }, []);
+
   useEffect(() => installIceScroll(), []);
 
   useEffect(() => {

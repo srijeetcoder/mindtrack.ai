@@ -20,7 +20,7 @@ describe("video suggestions", () => {
     expect(videos).toHaveLength(2);
     expect(videos[0]).toMatchObject({ videoId: "abc123XYZ_-", title: "Adding Fractions",
       channel: "Math Channel", duration: "7:40",
-      thumbnailUrl: "https://i.ytimg.com/vi/abc123XYZ_-/hqdefault.jpg" });
+      thumbnailUrl: "https://i.ytimg.com/vi/abc123XYZ_-/mqdefault.jpg" });
     expect(videos[1].duration).toBeNull();
   });
   it("returns [] on garbage/blocked pages", () => {

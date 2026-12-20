@@ -8,7 +8,8 @@ export default defineConfig({
     port: 5173,
   },
   build: {
-    target: "es2020",
+    target: "es2022",
+    modulePreload: { polyfill: false },
     cssCodeSplit: true,
     rollupOptions: {
       output: {

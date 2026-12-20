@@ -62,7 +62,7 @@ export function parseYouTubeSearchHtml(html: string, limit = 4): VideoSuggestion
       title,
       channel: textOf(r.ownerText ?? r.longBylineText).trim(),
       duration: textOf(r.lengthText).trim() || null,
-      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
       url: `https://www.youtube.com/watch?v=${videoId}`,
     });
     if (videos.length >= limit) break;

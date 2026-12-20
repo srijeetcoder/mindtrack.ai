@@ -1,3 +1,4 @@
+import { memo } from "react";
 import React from "react";
 
 const COMMANDS: Record<string, string> = {
@@ -100,7 +101,7 @@ function renderPlain(s: string, keyPrefix: string): React.ReactNode[] {
  * Renders AI-generated text with math: $...$, $$...$$, \(...\), \[...\],
  * \frac, \sqrt, super/subscripts, Greek/symbols; stray $ and ** stripped.
  */
-export function MathText({ text, className }: { text?: string | null; className?: string }) {
+function MathTextInner({ text, className }: { text?: string | null; className?: string }) {
   if (!text) return null;
   const s = String(text);
   const parts: React.ReactNode[] = [];
@@ -125,3 +126,5 @@ export function MathText({ text, className }: { text?: string | null; className?
   const cleaned = parts.map((p) => (typeof p === "string" ? p.replace(/\$/g, "") : p));
   return <span className={className}>{cleaned}</span>;
 }
+
+export const MathText = memo(MathTextInner);
