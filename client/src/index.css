@@ -476,12 +476,28 @@ button {
   filter: blur(2px);
 }
 
+.subject-wheel-rotor {
+  animation: orbit-spin 90s linear infinite;
+  will-change: transform;
+}
 .wheel-orbit-ring {
   animation: orbit-spin 60s linear infinite;
 }
+.wheel-bubble-content {
+  animation: orbit-spin-reverse 90s linear infinite;
+  will-change: transform;
+}
+.subject-wheel:hover .subject-wheel-rotor,
+.subject-wheel:hover .wheel-bubble-content,
+.subject-wheel:hover .wheel-orbit-ring,
+.subject-wheel:focus-within .subject-wheel-rotor,
+.subject-wheel:focus-within .wheel-bubble-content,
+.subject-wheel:focus-within .wheel-orbit-ring {
+  animation-play-state: paused;
+}
 
 .wheel-bubble {
-  width: clamp(82px, 18%, 108px);
+  width: clamp(56px, 18%, 108px);
   transform: translate(-50%, -50%);
   box-shadow: 0 12px 30px rgb(42 45 36 / 8%), inset 0 1px 0 rgb(255 255 255 / 90%);
   transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease, background-color 220ms ease;
@@ -513,6 +529,18 @@ button {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+@keyframes orbit-spin-reverse {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+@media (max-width: 640px) {
+  .wheel-bubble { padding: .25rem; }
+  .wheel-bubble-icon { width: 1.35rem; height: 1.35rem; }
+  .wheel-bubble-icon svg { width: .8rem; height: .8rem; }
+  .wheel-bubble-label { margin-top: .2rem; font-size: 8px; line-height: 1.05; }
+  .wheel-center-icon { width: 2rem; height: 2rem; }
+  .wheel-center-desc { display: none; }
+}
 
 @keyframes wheel-breathe {
   0%, 100% { translate: 0 0; }
@@ -540,6 +568,8 @@ button {
   }
 
   .wheel-bubble,
+  .wheel-bubble-content,
+  .subject-wheel-rotor,
   .wheel-orbit-ring,
   .subject-wheel-halo {
     animation: none !important;
@@ -832,7 +862,7 @@ button {
   .dashboard-atmosphere::before { display: none; }
   .login-atmosphere::before { display: none; }
   .login-wave { animation: none; box-shadow: none; }
-  .subject-orbit, .wheel-orbit-ring { animation: none; }
+  .subject-orbit { animation: none; }
 }
 @media (prefers-reduced-data: reduce) {
   .dashboard-orb, .login-wave { animation: none; }
@@ -1125,7 +1155,7 @@ html.tab-hidden *, html.tab-hidden *::before, html.tab-hidden *::after {
     -webkit-backdrop-filter: none !important;
   }
   /* Orbs become a static gradient wash — no per-frame repaint. */
-  .dashboard-orb, .login-wave, .wheel-bubble, .subject-orbit { animation: none !important; }
+  .dashboard-orb, .login-wave, .subject-orbit { animation: none !important; }
   .glass-card, .continue-card { box-shadow: 0 6px 18px -10px rgb(46 64 52 / 25%); }
   .btn-primary { box-shadow: 0 4px 10px -4px rgb(60 79 58 / 40%); }
   .session-card { transition: border-color .25s ease, background-color .25s ease; }
@@ -1133,5 +1163,5 @@ html.tab-hidden *, html.tab-hidden *::before, html.tab-hidden *::after {
   .landing-reveal { transition-duration: .45s; }
 }
 @media (prefers-reduced-data: reduce) {
-  .dashboard-orb, .login-wave, .wheel-bubble { animation: none !important; }
+  .dashboard-orb, .login-wave { animation: none !important; }
 }

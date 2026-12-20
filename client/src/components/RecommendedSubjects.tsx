@@ -220,17 +220,18 @@ export function RecommendedSubjects({
         </div>
 
         <div className="relative z-10 mt-7 grid items-center gap-7 lg:grid-cols-[minmax(0,1fr)_292px]">
-          {/* Desktop subject wheel */}
+          {/* Rotating subject wheel (mobile + desktop) */}
           <div
-            className="relative mx-auto hidden aspect-square w-full max-w-[600px] lg:block"
+            className="subject-wheel relative mx-auto aspect-square w-full max-w-[600px]"
             role="group"
             aria-label={t("subjects.recommended.wheelLabel")}
           >
             <div className="subject-wheel-halo absolute inset-[3%] rounded-full" aria-hidden="true" />
             <div className="absolute inset-[5%] rounded-full border border-[#e0e3d2] bg-white/55 shadow-[inset_0_0_60px_rgba(60,79,58,.06)] backdrop-blur-[2px]" aria-hidden="true" />
-            <div className="wheel-orbit-ring absolute inset-[6.5%] rounded-full border border-dashed border-[#ccd2b8]" aria-hidden="true" />
             <div className="absolute inset-[11%] rounded-full border border-[#FFF4D8]" aria-hidden="true" />
 
+            <div className="subject-wheel-rotor absolute inset-0">
+            <div className="wheel-orbit-ring absolute inset-[6.5%] rounded-full border border-dashed border-[#ccd2b8]" aria-hidden="true" />
             <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" aria-hidden="true">
               {wheelSubjects.map((subject, index) => {
                 const angle = (index / wheelSubjects.length) * Math.PI * 2 - Math.PI / 2;
@@ -254,25 +255,6 @@ export function RecommendedSubjects({
               })}
             </svg>
 
-            {/* Layered central learning path focal element */}
-            <div className="absolute inset-[24%] rounded-full border border-white/80 bg-[radial-gradient(circle_at_32%_26%,#FFFFFF_0%,#FFFDF6_48%,#FFF4D8_100%)] shadow-[0_24px_60px_rgba(60,79,58,.16),inset_0_2px_0_rgba(255,255,255,.9)]">
-              <div className="absolute inset-[8%] rounded-full border border-[#e0e3d2]/80 bg-white/70 backdrop-blur-sm" />
-              <div className="absolute inset-[15%] grid place-items-center rounded-full bg-gradient-to-br from-white to-[#F5F8F4] p-3 text-center shadow-[inset_0_0_24px_rgba(60,79,58,.06)]">
-                <div>
-                  <span className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-[#3c4f3a] text-white shadow-[0_10px_24px_rgba(60,79,58,.24)]">
-                    <Sparkles className="h-5 w-5" strokeWidth={1.7} />
-                  </span>
-                  <p className="mt-2 text-[11px] font-bold uppercase tracking-[.14em] text-[#3c4f3a]">{t("subjects.recommended.center")}</p>
-                  <p className="mx-auto mt-1 max-w-[128px] text-[10px] leading-snug text-[#65685c]">{t("subjects.recommended.centerDesc")}</p>
-                  {selectedWheelIndex >= 0 && (
-                    <p className="mt-2 inline-flex items-center rounded-full bg-[#FFF4D8] px-2 py-0.5 text-[10px] font-semibold text-[#7A5A1C]">
-                      {t("subjects.recommended.choice", { current: selectedWheelIndex + 1, total: wheelSubjects.length })}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-
             {wheelSubjects.map((subject, index) => {
               const Icon = subject.icon;
               const angle = (index / wheelSubjects.length) * Math.PI * 2 - Math.PI / 2;
@@ -293,46 +275,37 @@ export function RecommendedSubjects({
                   }`}
                   style={{ left: `${left}%`, top: `${top}%`, animationDelay: `${index * -0.55}s` }}
                 >
-                  <span className="flex flex-col items-center justify-center">
-                    <span className={`grid h-8 w-8 place-items-center rounded-full ${subject.tone}`}>
+                  <span className="wheel-bubble-content flex flex-col items-center justify-center">
+                    <span className={`wheel-bubble-icon grid h-8 w-8 place-items-center rounded-full ${subject.tone}`}>
                       <Icon className="h-4 w-4" strokeWidth={1.8} />
                     </span>
-                    <span className="mt-1.5 max-w-[94px] break-words px-1 text-center text-[10.5px] font-semibold leading-[1.2] text-[#2a2d24]">
+                    <span className="wheel-bubble-label mt-1.5 max-w-[94px] break-words px-1 text-center text-[10.5px] font-semibold leading-[1.2] text-[#2a2d24]">
                       {subject.name}
                     </span>
                   </span>
                 </button>
               );
             })}
-          </div>
-
-          {/* Mobile subject bubble grid */}
-          <div className="lg:hidden">
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#65685c]">{t("subjects.recommended.mobileSelectorLabel")}</p>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" role="group" aria-label={t("subjects.recommended.accessibleList")}>
-              {wheelSubjects.map((subject) => {
-                const Icon = subject.icon;
-                const isSelected = subject.id === selectedKey;
-                return (
-                  <button
-                    type="button"
-                    key={`mobile-${subject.id}`}
-                    onClick={() => setSelectedKey(subject.id as CatalogKey)}
-                    aria-pressed={isSelected}
-                    className={`flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-[22px] border p-2.5 text-center transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] focus-visible:ring-offset-2 ${
-                      isSelected
-                        ? "border-[#3c4f3a] bg-[#eef0e4] shadow-[0_0_0_4px_#e0e3d2]"
-                        : "border-[#e3dfd2] bg-white/90 hover:border-[#B8CDBB]"
-                    }`}
-                  >
-                    <span className={`grid h-8 w-8 place-items-center rounded-full ${subject.tone}`}>
-                      <Icon className="h-4 w-4" strokeWidth={1.8} />
-                    </span>
-                    <span className="text-[11px] font-semibold leading-tight text-[#2a2d24]">{subject.name}</span>
-                  </button>
-                );
-              })}
             </div>
+            {/* Layered central learning path focal element */}
+            <div className="pointer-events-none absolute inset-[24%] z-10 rounded-full border border-white/80 bg-[radial-gradient(circle_at_32%_26%,#FFFFFF_0%,#FFFDF6_48%,#FFF4D8_100%)] shadow-[0_24px_60px_rgba(60,79,58,.16),inset_0_2px_0_rgba(255,255,255,.9)]">
+              <div className="absolute inset-[8%] rounded-full border border-[#e0e3d2]/80 bg-white/70 backdrop-blur-sm" />
+              <div className="absolute inset-[15%] grid place-items-center rounded-full bg-gradient-to-br from-white to-[#F5F8F4] p-3 text-center shadow-[inset_0_0_24px_rgba(60,79,58,.06)]">
+                <div>
+                  <span className="wheel-center-icon mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-[#3c4f3a] text-white shadow-[0_10px_24px_rgba(60,79,58,.24)]">
+                    <Sparkles className="h-5 w-5" strokeWidth={1.7} />
+                  </span>
+                  <p className="mt-2 text-[11px] font-bold uppercase tracking-[.14em] text-[#3c4f3a]">{t("subjects.recommended.center")}</p>
+                  <p className="wheel-center-desc mx-auto mt-1 max-w-[128px] text-[10px] leading-snug text-[#65685c]">{t("subjects.recommended.centerDesc")}</p>
+                  {selectedWheelIndex >= 0 && (
+                    <p className="mt-2 inline-flex items-center rounded-full bg-[#FFF4D8] px-2 py-0.5 text-[10px] font-semibold text-[#7A5A1C]">
+                      {t("subjects.recommended.choice", { current: selectedWheelIndex + 1, total: wheelSubjects.length })}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
           </div>
 
           {/* Selected subject detail */}
