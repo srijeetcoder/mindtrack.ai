@@ -506,3 +506,28 @@ model MockExamResponse {
  @@unique([mockExamId, questionId])
 }
 
+
+// Auth security state, deliberately relation-free (userId is a plain string)
+// so it can be added without touching the User table. No AuthState row means
+// a grandfathered, already-verified account.
+model AuthState {
+  userId          String    @id
+  emailVerifiedAt DateTime?
+  tokenVersion    Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+// One-time passcodes. Only an HMAC hash of the code is stored.
+model AuthOtp {
+  id         String    @id @default(cuid())
+  email      String
+  purpose    String // "VERIFY" | "RESET"
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, purpose])
+}

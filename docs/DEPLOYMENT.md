@@ -124,3 +124,36 @@ Vercel uses root `client`, build `npm ci && npm run build`, output `dist`, and o
 Release: validate and generate PostgreSQL Prisma client, then explicitly run `npm run prisma:migrate:postgres` against the direct Neon URL. Test a disposable student through subject creation, Study Planner, Mock Exams, AI Tutor, and Geniffy historical-memory sync. Keep backups and roll back the deployment before reversing migrations.
 
 Mock Exam Geniffy memories are historical evidence marked with `MockExamId`; sync failures preserve exam results and are retryable. They never create tutoring Attempts, misconceptions, or mastery updates.
+
+## Email OTP, password reset & abuse protection
+
+Email verification (6-digit OTP, 10-minute expiry, 5 attempts, hashed at
+rest) and OTP password reset activate automatically once an email provider
+is configured on Render. Until then registration/login keep working exactly
+as before (accounts are simply unverified) and existing users are
+grandfathered as verified — nobody is locked out by deploying this code.
+
+To enable on Render (Environment tab), add ONE provider:
+
+- Resend (recommended): `RESEND_API_KEY=re_...` and
+  `EMAIL_FROM=MindTrack AI <no-reply@your-verified-domain>`
+  (verify the domain in Resend → Domains, add the DNS records it shows).
+- Or SMTP: `SMTP_HOST`, `SMTP_PORT` (587 STARTTLS / 465 SSL),
+  `SMTP_USER`, `SMTP_PASS`, optional `SMTP_SECURE=true`, plus `EMAIL_FROM`.
+
+Optional: `EMAIL_OTP_ENABLED=false` forces OTP off even with a provider.
+
+Database: OTP state lives in new `AuthState`/`AuthOtp` tables only (the
+`User` table is untouched). The API tolerates these tables being missing,
+so it is safe to deploy before migrating. Run once from `server/`:
+
+```powershell
+npm run prisma:migrate:postgres
+```
+
+Built-in abuse protection: login lockout (5 failures / 15 min per IP+email),
+register/OTP/forgot rate limits, global + AI-endpoint rate limits, 256 KB
+body limit, security headers, strict CORS allowlist. For volumetric DDoS,
+put the site behind Cloudflare (free plan, proxied DNS + Bot Fight Mode +
+rate-limit rule on `/api/auth/*`) and rely on Vercel/Render edge filtering;
+application limits alone cannot absorb a large flood.

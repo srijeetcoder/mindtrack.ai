@@ -13,9 +13,13 @@ import subjectRouter from "./routes/subject.js";
 import studyPlanRouter from "./routes/studyPlan.js";
 import mockExamRouter from "./routes/mockExam.js";
 import videosRouter from "./routes/videos.js";
+import { createRateLimiter, clientIp, rejectIfRateLimited } from "./services/rateLimit.js";
 
 
 const app = express();
+// Behind exactly one proxy hop (Render/Vercel) so req.ip is the real client.
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
 const port = Number(process.env.PORT ?? 3001);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be an integer between 1 and 65535");
@@ -25,6 +29,35 @@ const allowedOrigins = (process.env.FRONTEND_ORIGIN ?? process.env.CORS_ORIGIN ?
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
+
+// Helmet-style security headers, set manually to avoid another dependency.
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), payment=()"
+  );
+  // JSON API only: nothing here should be framed, scripted, or embedded.
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+  );
+  const forwardedProto = req.headers["x-forwarded-proto"];
+  if (req.secure || forwardedProto === "https") {
+    res.setHeader(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains"
+    );
+  }
+  if (req.path.startsWith("/api/auth")) {
+    res.setHeader("Cache-Control", "no-store");
+  }
+  next();
+});
 
 app.use(
   cors({
@@ -42,24 +75,39 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "256kb" }));
 
-const requestCounts = new Map<string, { count: number; resetAt: number }>();
+// Rate limits (in-memory sliding windows; see services/rateLimit.ts).
+// Global: 300/min per IP. AI-backed endpoints: 30/min per IP — generous
+// enough for judges/demo traffic while capping abuse of paid model calls.
+// Auth endpoints have their own stricter per-email limits in routes/auth.ts.
+// Health checks are exempt so uptime monitors are never throttled.
+const globalLimiter = createRateLimiter({ limit: 300, windowMs: 60_000 });
+const aiLimiter = createRateLimiter({ limit: 30, windowMs: 60_000 });
+const HEALTH_PATHS = new Set(["/healthz", "/readyz", "/api/health"]);
+
+function isAiEndpoint(req: Request): boolean {
+  if (req.path.startsWith("/api/tutor")) return true;
+  if (req.method === "POST" && req.path.startsWith("/api/mock-exams")) return true;
+  if (
+    req.method === "POST" &&
+    (req.path === "/api/study-plans/generate" ||
+      /^\/api\/study-plans\/[^/]+\/regenerate$/.test(req.path))
+  ) {
+    return true;
+  }
+  return false;
+}
+
 app.use((req, res, next) => {
-  const now = Date.now();
-  const key = `${req.ip}:${req.path.startsWith("/api/auth") ? "auth" : "general"}`;
-  const current = requestCounts.get(key);
-  if (!current || current.resetAt <= now) {
-    requestCounts.set(key, { count: 1, resetAt: now + 60_000 });
+  if (HEALTH_PATHS.has(req.path)) {
     next();
     return;
   }
-  const limit = key.endsWith(":auth") ? 30 : 180;
-  if (current.count >= limit) {
-    res.status(429).json({ error: "Too many requests. Please retry shortly." });
+  if (rejectIfRateLimited(res, globalLimiter.hit(clientIp(req)))) return;
+  if (isAiEndpoint(req) && rejectIfRateLimited(res, aiLimiter.hit(clientIp(req)))) {
     return;
   }
-  current.count += 1;
   next();
 });
 
@@ -91,6 +139,15 @@ app.use("/api/videos", videosRouter);
 
 
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  const type = (error as { type?: string } | null)?.type;
+  if (type === "entity.too.large") {
+    res.status(413).json({ error: "Request body too large" });
+    return;
+  }
+  if (type === "entity.parse.failed" || error instanceof SyntaxError) {
+    res.status(400).json({ error: "Invalid JSON body" });
+    return;
+  }
   console.error("Unhandled request error:", error instanceof Error ? error.message : "unknown error");
   res.status(500).json({ error: "Internal server error" });
 });
@@ -150,6 +207,11 @@ async function start(): Promise<void> {
     // Start the background correction worker (after server is ready, after recovery completes)
     startWorker();
   });
+  // Slow-loris / idle-connection hardening. requestTimeout stays generous
+  // because AI-backed requests can legitimately take a while.
+  server.headersTimeout = 66_000;
+  server.requestTimeout = 180_000;
+  server.keepAliveTimeout = 65_000;
   server.on("error", (error: NodeJS.ErrnoException) => {
     if (error.code === "EADDRINUSE") {
       console.error(`Port ${port} is already in use. Set PORT to a free port; no fallback server was started.`);
