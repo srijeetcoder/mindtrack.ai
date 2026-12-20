@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { BootLoader } from "./components/BootLoader";
+import Logo from "./components/Logo";
 import { LandingPage } from "./components/LandingPage";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import type { RecommendedSubject } from "./components/RecommendedSubjects";
@@ -410,7 +411,7 @@ export default function App() {
               aria-label={t("landing.backToLanding")}
             >
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#3c4f3a] text-white shadow-[0_8px_18px_rgba(60,79,58,.22)]">
-                <GraduationCap className="h-5 w-5" strokeWidth={1.8} />
+                <Logo className="h-8 w-8" />
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold tracking-tight sm:text-base">
@@ -473,7 +474,7 @@ export default function App() {
               className="flex min-h-11 items-center gap-2.5 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]"
             >
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#3c4f3a] text-white">
-                <GraduationCap className="h-4.5 w-4.5" strokeWidth={1.8} />
+                <Logo className="h-7 w-7" />
               </span>
               <span>
                 <span className="block text-sm font-semibold">{t("common.brand")} <span className="text-[#3c4f3a]">{t("common.aiLabel")}</span></span>

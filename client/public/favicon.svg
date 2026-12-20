@@ -1,4 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MindTrack AI">
-  <rect width="64" height="64" rx="16" fill="#315B4C"/>
-  <path d="M17 43V21h6l9 11 9-11h6v22h-6V31l-9 11-9-11v12z" fill="#fff"/>
+  <rect width="64" height="64" rx="15" fill="#3c4f3a"/>
+  <path d="M14 44 C14 28 26 16 38 20 C50 24 52 38 42 45 C34 51 24 46 25 37" fill="none" stroke="#f8f5ec" stroke-width="5.5" stroke-linecap="round"/>
+  <circle cx="14" cy="44" r="4" fill="#c9a45c"/>
+  <path d="M38 20 C38 12 44 7 51 7 C51 15 46 20 38 20Z" fill="#a8b394"/>
+  <path d="M38 20 C42 15 46 11 51 7" stroke="#3c4f3a" stroke-width="1.6" fill="none"/>
 </svg>

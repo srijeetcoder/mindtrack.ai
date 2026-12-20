@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, BrainCircuit, Check, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
+import { ArrowLeft, Check, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
 import { api, ApiError, setStoredToken, type AuthUser, type OtpPurpose } from "../lib/api";
 import { asLanguage, prefersReducedMotion } from "../lib/format";
 import { BootLoader } from "./BootLoader";
+import Logo from "./Logo";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -343,7 +344,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
       <div className="auth-card relative z-10 w-full max-w-[440px] rounded-[28px] border border-[#E7E1D1] bg-[#FFFDF8]/95 px-6 py-8 shadow-[0_1px_2px_rgba(42,45,36,.05),0_24px_60px_-12px_rgba(60,79,58,.22)] backdrop-blur-xl sm:px-9 sm:py-10">
         <div className={`${showTabs ? "mb-8" : "mb-6"} text-center`}>
           <button type="button" onClick={() => onBack && leaveTo(onBack)} aria-label={t("landing.backToLanding")} className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#3c4f3a] text-white shadow-[0_10px_24px_rgba(60,79,58,.25)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] focus-visible:ring-offset-2">
-            {mode === "verify" ? <MailCheck className="h-6 w-6" strokeWidth={1.8} /> : <BrainCircuit className="h-6 w-6" strokeWidth={1.8} />}
+            {mode === "verify" ? <MailCheck className="h-6 w-6" strokeWidth={1.8} /> : <Logo className="h-9 w-9" />}
           </button>
           <p className="mt-5 text-[11px] font-semibold uppercase tracking-[.22em] text-[#7A6A45]">{t("appTitle")}</p>
           <h1 className="landing-serif mt-2 text-[32px] leading-tight text-[#2a2d24]">{heading}</h1>

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { setLanguage } from "../i18n";
-import { ArrowRight, BrainCircuit, CalendarDays, Check, Languages, Timer } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, Languages, Timer } from "lucide-react";
+import Logo from "./Logo";
 
 interface LandingPageProps {
   onStart: () => void;
@@ -48,7 +49,7 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
       <header className="landing-header-in relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-8">
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3c4f3a] text-white">
-            <BrainCircuit className="h-5 w-5" strokeWidth={1.8} />
+            <Logo className="h-[30px] w-[30px]" />
           </span>
           <span className="font-semibold tracking-tight">{t("appTitle")}</span>
         </div>
