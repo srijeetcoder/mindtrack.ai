@@ -3,9 +3,11 @@ import nodemailer from "nodemailer";
 /**
  * Transactional email for OTP verification / password reset.
  *
- * Provider: Brevo SMTP via nodemailer (smtp-relay.brevo.com:587).
- * OTP only activates when SMTP_HOST, SMTP_USER, SMTP_PASS and EMAIL_FROM
- * are ALL configured, so a half-finished setup can never lock users out.
+ * Provider: Brevo HTTP API (HTTPS 443 — Render free tier blocks outbound
+ * SMTP ports) when BREVO_API_KEY is set, with SMTP via nodemailer as a
+ * fallback. OTP only activates when (BREVO_API_KEY + EMAIL_FROM) or the
+ * full SMTP set is configured, so a half-finished setup can never lock
+ * users out.
  *
  * OTP codes are NEVER logged. With no provider outside production the code
  * is returned to the internal caller only (service return value for tests /
@@ -17,12 +19,14 @@ export type OtpPurpose = "VERIFY" | "RESET";
 type Env = Record<string, string | undefined>;
 
 export function isEmailProviderConfigured(env: Env = process.env): boolean {
-  return Boolean(
+  const brevoApi = Boolean(env.BREVO_API_KEY?.trim() && env.EMAIL_FROM?.trim());
+  const smtp = Boolean(
     env.SMTP_HOST?.trim() &&
       env.SMTP_USER?.trim() &&
       env.SMTP_PASS?.trim() &&
       env.EMAIL_FROM?.trim()
   );
+  return brevoApi || smtp;
 }
 
 let warnedNoProvider = false;
@@ -41,7 +45,7 @@ export function isOtpEnabled(env: Env = process.env): boolean {
     warnedNoProvider = true;
     console.warn(
       "[auth] EMAIL_OTP_ENABLED=true but no email provider configured " +
-        "(set SMTP_HOST/SMTP_USER/SMTP_PASS/EMAIL_FROM for Brevo); OTP verification is disabled."
+        "(set BREVO_API_KEY/EMAIL_FROM for Brevo); OTP verification is disabled."
     );
   }
   return false;
@@ -147,7 +151,7 @@ export function buildOtpEmail(options: {
 
 export interface SendOtpResult {
   delivered: boolean;
-  provider: "smtp" | "none";
+  provider: "brevo" | "smtp" | "none";
   /**
    * The code itself, returned ONLY when no provider is configured outside
    * production, so tests/local dev can complete the flow. Never sent in an
@@ -160,12 +164,49 @@ function fromAddress(env: Env): string {
   return env.EMAIL_FROM?.trim() || "MindTrack AI";
 }
 
+/** Parse `Name <email@example.com>` (or a bare email) for the Brevo API. */
+function parseSender(env: Env): { name?: string; email: string } {
+  const raw = fromAddress(env);
+  const match = raw.match(/^(.*?)\s*<([^<>\s]+@[^<>\s]+)>$/);
+  if (match) {
+    const name = match[1].replace(/^"|"$/g, "").trim();
+    return name ? { name, email: match[2] } : { email: match[2] };
+  }
+  return { email: raw };
+}
+
 export async function sendOtpEmail(
   options: { to: string; purpose: OtpPurpose; code: string; name?: string },
-  deps: { env?: Env } = {}
+  deps: { env?: Env; fetchFn?: typeof fetch } = {}
 ): Promise<SendOtpResult> {
   const env = deps.env ?? process.env;
   const content = buildOtpEmail(options);
+
+  if (env.BREVO_API_KEY?.trim() && env.EMAIL_FROM?.trim()) {
+    const fetchFn = deps.fetchFn ?? fetch;
+    const response = await fetchFn("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": env.BREVO_API_KEY.trim(),
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender: parseSender(env),
+        to: [{ email: options.to, ...(options.name?.trim() ? { name: options.name.trim() } : {}) }],
+        subject: content.subject,
+        htmlContent: content.html,
+        textContent: content.text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    console.info(`[auth] Brevo email API responded HTTP ${response.status}`);
+    if (!response.ok) {
+      // Never include the response body: it must not leak the OTP code.
+      throw new Error(`Brevo email API HTTP ${response.status}`);
+    }
+    return { delivered: true, provider: "brevo" };
+  }
 
   if (env.SMTP_HOST?.trim()) {
     const port = Number(env.SMTP_PORT ?? 587);

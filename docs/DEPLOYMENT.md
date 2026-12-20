@@ -128,7 +128,9 @@ Mock Exam Geniffy memories are historical evidence marked with `MockExamId`; syn
 ## Email OTP, password reset & abuse protection
 
 Email verification (6-digit OTP, 10-minute expiry, 5 attempts, hashed at
-rest) and OTP password reset use **Brevo SMTP** and activate automatically
+rest) and OTP password reset use the **Brevo HTTP API** (HTTPS 443 — Render free
+tier blocks outbound SMTP ports, so SMTP delivery times out there) and
+activate automatically
 once fully configured on Render. Until then registration/login keep working
 exactly as before and existing users are grandfathered as verified —
 nobody is locked out by deploying this code.
@@ -139,19 +141,21 @@ Brevo setup:
 2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: enter the
    name/email you want OTP mail to come from and click the verification link
    Brevo emails to that inbox (no domain/DNS needed for a single sender).
-3. **SMTP & API → SMTP**: note the SMTP login and generate an SMTP key.
-4. On Render (API service → Environment) add:
-   `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`,
-   `SMTP_USER=<Brevo SMTP login>`, `SMTP_PASS=<Brevo SMTP key>`,
+3. **SMTP & API → API Keys**: generate an API key (starts `xkeysib-`).
+   Do NOT use the SMTP login/key on Render — outbound SMTP ports are
+   blocked there and delivery will time out.
+4. On Render (API service → Environment) add only:
+   `BREVO_API_KEY=<Brevo API key>` and
    `EMAIL_FROM=MindTrack AI <your-verified-sender-email>`.
-   OTP switches on only when all of these are present.
+   OTP switches on only when both are present. (SMTP env vars remain a
+   supported fallback off Render, but are not needed.)
 5. Test: register with a real inbox, enter the code, then test
    Forgot password. Optional `EMAIL_OTP_ENABLED=false` forces OTP off.
 
 Database: OTP state lives in new `AuthState`/`AuthOtp` tables only (the
 `User` table is untouched). **No manual migration is required:** the server
 auto-provisions both tables + index idempotently on startup (and lazily on
-first auth use), fail-soft. So Brevo OTP works after setting the Render env
+first auth use), fail-soft. So Brevo OTP works after setting the two Render env
 vars alone — phone-only friendly. The Prisma migration
 `20261220120000_auth_security` is kept for formal schema history; running
 `npm run prisma:migrate:postgres` later is optional (note: if tables were

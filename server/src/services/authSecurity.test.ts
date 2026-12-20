@@ -136,12 +136,22 @@ describe("email service", () => {
 
   it("OTP enablement matrix: provider required, explicit false wins, judge-safe", () => {
     expect(isEmailProviderConfigured(brevoEnv)).toBe(true);
+    expect(
+      isEmailProviderConfigured({
+        BREVO_API_KEY: "xkeysib-test",
+        EMAIL_FROM: "MindTrack AI <sender@example.com>",
+      })
+    ).toBe(true);
+    expect(isEmailProviderConfigured({ BREVO_API_KEY: "xkeysib-test" })).toBe(false);
     // Half-configured Brevo must NOT activate OTP (judge-safe).
     expect(isEmailProviderConfigured({ SMTP_HOST: "smtp-relay.brevo.com" })).toBe(false);
     expect(isEmailProviderConfigured({ ...brevoEnv, EMAIL_FROM: "" })).toBe(false);
     expect(isEmailProviderConfigured({})).toBe(false);
 
     expect(isOtpEnabled(brevoEnv)).toBe(true);
+    expect(
+      isOtpEnabled({ BREVO_API_KEY: "xkeysib-test", EMAIL_FROM: "sender@example.com" })
+    ).toBe(true);
     expect(isOtpEnabled({ SMTP_HOST: "smtp-relay.brevo.com" })).toBe(false);
     expect(isOtpEnabled({ ...brevoEnv, EMAIL_OTP_ENABLED: "false" })).toBe(false);
     expect(isOtpEnabled({})).toBe(false);
@@ -168,7 +178,52 @@ describe("email service", () => {
     expect(prod.devCode).toBeUndefined();
   });
 
-  it("sends via Brevo SMTP and never leaks the code in errors", async () => {
+  it("sends via Brevo HTTP API (443) and never leaks the code in errors", async () => {
+    const fetchFn = vi.fn(async () => new Response("{}", { status: 201 }));
+    const result = await sendOtpEmail(
+      { to: "a@b.test", purpose: "RESET", code: "333444", name: "A" },
+      {
+        env: {
+          // SMTP also set: HTTP API must win (Render blocks SMTP ports).
+          ...brevoEnv,
+          BREVO_API_KEY: "xkeysib-test",
+        },
+        fetchFn: fetchFn as typeof fetch,
+      }
+    );
+    expect(result).toEqual({ delivered: true, provider: "brevo" });
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.brevo.com/v3/smtp/email");
+    expect((init.headers as Record<string, string>)["api-key"]).toBe("xkeysib-test");
+    const body = JSON.parse(init.body as string);
+    expect(body.sender).toEqual({ name: "MindTrack AI", email: "sender@example.com" });
+    expect(body.to).toEqual([{ email: "a@b.test", name: "A" }]);
+    expect(body.textContent).toContain("333444");
+    expect(body.htmlContent).toContain("333444");
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+
+    const failing = vi.fn(async () => new Response("nope 333444", { status: 401 }));
+    await expect(
+      sendOtpEmail(
+        { to: "a@b.test", purpose: "RESET", code: "333444" },
+        {
+          env: { BREVO_API_KEY: "xkeysib-test", EMAIL_FROM: "sender@example.com" },
+          fetchFn: failing as typeof fetch,
+        }
+      )
+    ).rejects.toThrowError(/HTTP 401/);
+    await expect(
+      sendOtpEmail(
+        { to: "a@b.test", purpose: "RESET", code: "333444" },
+        {
+          env: { BREVO_API_KEY: "xkeysib-test", EMAIL_FROM: "sender@example.com" },
+          fetchFn: failing as typeof fetch,
+        }
+      )
+    ).rejects.not.toThrowError(/333444/);
+  });
+
+  it("sends via Brevo SMTP fallback and never leaks the code in errors", async () => {
     sentMail.length = 0;
     const result = await sendOtpEmail(
       { to: "a@b.test", purpose: "RESET", code: "333444", name: "A" },
