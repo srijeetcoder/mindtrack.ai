@@ -169,3 +169,26 @@ strict CORS allowlist. For volumetric DDoS, put the site behind Cloudflare
 (free plan, proxied DNS + Bot Fight Mode + rate-limit rule on
 `/api/auth/*`) and rely on Vercel/Render edge filtering; application
 limits alone cannot absorb a large flood.
+
+## Login/register log + localhost dashboard
+
+Every register, login, Judge Sign-in, OTP verify and password-reset attempt
+(success and failure, reason category only — never passwords/codes/tokens)
+is recorded in an auto-provisioned `AuthEvent` table (no manual migration;
+180-day retention prune). IPs are stored only as a truncated HMAC hash plus
+a masked prefix; user-agents are reduced to a coarse summary.
+
+Reading the log requires `ADMIN_LOG_TOKEN`:
+
+1. Generate a long random value yourself (e.g. a password manager) — never
+   paste it in chat or commit it.
+2. Render → API service → Environment → add `ADMIN_LOG_TOKEN=<value>` and
+   redeploy. Until it is set, `GET /api/admin/auth-events` returns 404.
+3. On your computer, clone the private dashboard repo
+   `srijeetcoder/mindtrack-auth-dashboard`, run `node server.mjs`, open
+   <http://127.0.0.1:4317> and paste the same token there (kept in
+   sessionStorage only). See that repo's README.
+
+Judge Sign-in usage is highlighted gold with a ⚖ JUDGE badge, a top banner
+(count + last exact IST time), a "Judge only" filter, flash on new judge
+events, and optional browser notifications.

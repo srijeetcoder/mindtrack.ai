@@ -14,8 +14,10 @@ import studyPlanRouter from "./routes/studyPlan.js";
 import mockExamRouter from "./routes/mockExam.js";
 import videosRouter from "./routes/videos.js";
 import accountRouter from "./routes/account.js";
+import adminRouter from "./routes/admin.js";
 import { createRateLimiter, clientIp, rejectIfRateLimited } from "./services/rateLimit.js";
 import { ensureAuthTables } from "./services/authSecurity.js";
+import { ensureAuthEventTable } from "./services/authEvents.js";
 
 
 const app = express();
@@ -55,7 +57,7 @@ app.use((req, res, next) => {
       "max-age=31536000; includeSubDomains"
     );
   }
-  if (req.path.startsWith("/api/auth")) {
+  if (req.path.startsWith("/api/auth") || req.path.startsWith("/api/admin")) {
     res.setHeader("Cache-Control", "no-store");
   }
   next();
@@ -74,7 +76,7 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-admin-log-token"],
   })
 );
 app.use(express.json({ limit: "256kb" }));
@@ -139,6 +141,7 @@ app.use("/api/study-plans", studyPlanRouter);
 app.use("/api/mock-exams", mockExamRouter);
 app.use("/api/videos", videosRouter);
 app.use("/api/account", accountRouter);
+app.use("/api/admin", adminRouter);
 
 
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
@@ -193,6 +196,7 @@ async function start(): Promise<void> {
   // Auto-provision AuthState/AuthOtp (idempotent, fail-soft) so Brevo OTP
   // works after env vars only — no manual prisma migrate needed.
   await ensureAuthTables();
+  await ensureAuthEventTable();
   // Recover jobs after server restart (must complete before worker starts)
   const { recovered, failed } = await recoverJobs();
   console.log("Job recovery:", { recovered, failed });

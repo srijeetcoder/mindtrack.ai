@@ -16,6 +16,7 @@ import {
   type OtpPurpose,
 } from "../services/authSecurity.js";
 import { getJudgeDemoEmail, isJudgeDemoEmail } from "../services/judgeDemo.js";
+import { recordAuthEvent } from "../services/authEvents.js";
 import {
   authRateLimiters,
   clientIp,
@@ -79,17 +80,25 @@ async function issueToken(user: PublicUser): Promise<string> {
   });
 }
 
+/** Best-effort entered email for the audit log (never the password/code). */
+function enteredEmail(req: Request): string | null {
+  const email = (req.body as { email?: unknown } | null)?.email;
+  return typeof email === "string" && email.trim() ? email.trim().toLowerCase() : null;
+}
+
 function emailIpKey(req: Request, email: string): string {
   return `${clientIp(req)}:${email.toLowerCase()}`;
 }
 
 router.post("/register", async (req, res) => {
   if (rejectIfRateLimited(res, authRateLimiters.register.hit(clientIp(req)))) {
+    await recordAuthEvent(req, { type: "REGISTER", success: false, reason: "RATE_LIMITED", email: enteredEmail(req) });
     return;
   }
 
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
+    await recordAuthEvent(req, { type: "REGISTER", success: false, reason: "INVALID_INPUT", email: enteredEmail(req) });
     res.status(400).json({ error: "Invalid registration input", details: parsed.error.flatten() });
     return;
   }
@@ -99,6 +108,7 @@ router.post("/register", async (req, res) => {
 
   const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (existing) {
+    await recordAuthEvent(req, { type: "REGISTER", success: false, reason: "EMAIL_ALREADY_EXISTS", email: normalizedEmail, name: existing.name, role: existing.role, userId: existing.id });
     res.status(409).json({ error: "An account with this email already exists" });
     return;
   }
@@ -131,6 +141,7 @@ router.post("/register", async (req, res) => {
     : null;
   if (batchCode && !targetBatch) {
     await prisma.user.delete({ where: { id: user.id } });
+    await recordAuthEvent(req, { type: "REGISTER", success: false, reason: "BATCH_CODE_NOT_FOUND", email: normalizedEmail, name: user.name, role: user.role });
     res.status(404).json({ error: "Batch code not found" });
     return;
   }
@@ -155,6 +166,7 @@ router.post("/register", async (req, res) => {
       if (sent.status !== "unavailable") {
         // Even on delivery failure the account exists unverified; the user
         // can request a fresh code via /resend-otp.
+        await recordAuthEvent(req, { type: "REGISTER", success: true, reason: "EMAIL_VERIFICATION_PENDING", email: normalizedEmail, name: user.name, role: user.role, userId: user.id });
         res.status(201).json({ requiresVerification: true, email: normalizedEmail });
         return;
       }
@@ -169,12 +181,14 @@ router.post("/register", async (req, res) => {
   }
 
   const token = await issueToken(user);
+  await recordAuthEvent(req, { type: "REGISTER", success: true, email: normalizedEmail, name: user.name, role: user.role, userId: user.id });
   res.status(201).json({ token, user });
 });
 
 router.post("/login", async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
+    await recordAuthEvent(req, { type: "LOGIN", success: false, reason: "INVALID_INPUT", email: enteredEmail(req) });
     res.status(400).json({ error: "Invalid login credentials" });
     return;
   }
@@ -184,6 +198,7 @@ router.post("/login", async (req, res) => {
 
   // Lockout: 5 failed attempts per 15 minutes per IP+email.
   if (rejectIfRateLimited(res, authRateLimiters.loginFailures.peek(failureKey))) {
+    await recordAuthEvent(req, { type: "LOGIN", success: false, reason: "LOCKED_OUT", email: normalizedEmail });
     return;
   }
 
@@ -191,11 +206,13 @@ router.post("/login", async (req, res) => {
 
   if (!user) {
     authRateLimiters.loginFailures.hit(failureKey);
+    await recordAuthEvent(req, { type: "LOGIN", success: false, reason: "UNKNOWN_EMAIL", email: normalizedEmail });
     res.status(401).json({ error: "Invalid email or password" });
     return;
   }
 
   if (user.isDeleting) {
+    await recordAuthEvent(req, { type: "LOGIN", success: false, reason: "ACCOUNT_DELETING", email: normalizedEmail, name: user.name, role: user.role, userId: user.id });
     res.status(403).json({ error: "Account erasure in progress; access is disabled" });
     return;
   }
@@ -209,6 +226,7 @@ router.post("/login", async (req, res) => {
         String(authRateLimiters.loginFailures.peek(failureKey).retryAfterSeconds)
       );
     }
+    await recordAuthEvent(req, { type: "LOGIN", success: false, reason: "WRONG_PASSWORD", email: normalizedEmail, name: user.name, role: user.role, userId: user.id });
     res.status(401).json({ error: "Invalid email or password" });
     return;
   }
@@ -225,6 +243,7 @@ router.post("/login", async (req, res) => {
         purpose: "VERIFY",
         name: user.name,
       });
+      await recordAuthEvent(req, { type: "LOGIN", success: false, reason: "EMAIL_NOT_VERIFIED", email: normalizedEmail, name: user.name, role: user.role, userId: user.id });
       res.status(403).json({
         error: "Please verify your email address to continue.",
         code: "EMAIL_NOT_VERIFIED",
@@ -242,6 +261,7 @@ router.post("/login", async (req, res) => {
     preferredLang: user.preferredLang,
   };
   const token = await issueToken(publicUser);
+  await recordAuthEvent(req, { type: "LOGIN", success: true, email: normalizedEmail, name: user.name, role: user.role, userId: user.id });
   res.json({ token, user: publicUser });
 });
 
@@ -253,6 +273,7 @@ router.post("/login", async (req, res) => {
  */
 router.post("/judge-demo", async (req, res) => {
   if (rejectIfRateLimited(res, authRateLimiters.judgeDemo.hit(clientIp(req)))) {
+    await recordAuthEvent(req, { type: "JUDGE_DEMO_LOGIN", success: false, reason: "RATE_LIMITED", email: getJudgeDemoEmail() });
     return;
   }
   const demoEmail = getJudgeDemoEmail();
@@ -260,6 +281,7 @@ router.post("/judge-demo", async (req, res) => {
     ? await prisma.user.findUnique({ where: { email: demoEmail } })
     : null;
   if (!user || user.role !== "STUDENT" || user.isDeleting) {
+    await recordAuthEvent(req, { type: "JUDGE_DEMO_LOGIN", success: false, reason: "UNAVAILABLE", email: demoEmail });
     res.status(503).json({ error: "Judge demo is not available right now." });
     return;
   }
@@ -271,12 +293,14 @@ router.post("/judge-demo", async (req, res) => {
     preferredLang: user.preferredLang,
   };
   const token = await issueToken(publicUser);
+  await recordAuthEvent(req, { type: "JUDGE_DEMO_LOGIN", success: true, email: user.email, name: user.name, role: user.role, userId: user.id });
   res.json({ token, user: publicUser });
 });
 
 router.post("/verify-email", async (req, res) => {
   const parsed = verifyEmailSchema.safeParse(req.body);
   if (!parsed.success) {
+    await recordAuthEvent(req, { type: "OTP_VERIFY", success: false, reason: "INVALID_INPUT", email: enteredEmail(req) });
     res.status(400).json({ error: "Invalid verification input" });
     return;
   }
@@ -288,20 +312,24 @@ router.post("/verify-email", async (req, res) => {
       authRateLimiters.otpVerify.hit(emailIpKey(req, normalizedEmail))
     )
   ) {
+    await recordAuthEvent(req, { type: "OTP_VERIFY", success: false, reason: "RATE_LIMITED", email: normalizedEmail });
     return;
   }
 
   if (!isOtpEnabled()) {
+    await recordAuthEvent(req, { type: "OTP_VERIFY", success: false, reason: "OTP_DISABLED", email: normalizedEmail });
     res.status(400).json({ error: "Email verification is not available" });
     return;
   }
 
   const result = await consumeOtp(normalizedEmail, "VERIFY", parsed.data.code);
   if (result.status === "unavailable") {
+    await recordAuthEvent(req, { type: "OTP_VERIFY", success: false, reason: "UNAVAILABLE", email: normalizedEmail });
     res.status(503).json({ error: "Verification is temporarily unavailable" });
     return;
   }
   if (result.status !== "ok") {
+    await recordAuthEvent(req, { type: "OTP_VERIFY", success: false, reason: result.status === "expired" ? "OTP_EXPIRED" : "INVALID_OTP", email: normalizedEmail });
     res.status(400).json({
       error: "Invalid or expired code. Please request a new one.",
       code: "INVALID_OTP",
@@ -311,6 +339,7 @@ router.post("/verify-email", async (req, res) => {
 
   const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (!user || user.isDeleting) {
+    await recordAuthEvent(req, { type: "OTP_VERIFY", success: false, reason: "UNKNOWN_EMAIL", email: normalizedEmail });
     res.status(400).json({
       error: "Invalid or expired code. Please request a new one.",
       code: "INVALID_OTP",
@@ -327,6 +356,7 @@ router.post("/verify-email", async (req, res) => {
     preferredLang: user.preferredLang,
   };
   const token = await issueToken(publicUser);
+  await recordAuthEvent(req, { type: "OTP_VERIFY", success: true, email: normalizedEmail, name: user.name, role: user.role, userId: user.id });
   res.json({ token, user: publicUser });
 });
 
@@ -371,11 +401,13 @@ router.post("/resend-otp", async (req, res) => {
 router.post("/forgot-password", async (req, res) => {
   const parsed = forgotPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
+    await recordAuthEvent(req, { type: "PASSWORD_RESET_REQUEST", success: false, reason: "INVALID_INPUT", email: enteredEmail(req) });
     res.status(400).json({ error: "Invalid request" });
     return;
   }
   const normalizedEmail = parsed.data.email.toLowerCase();
   if (isJudgeDemoEmail(normalizedEmail)) {
+    await recordAuthEvent(req, { type: "PASSWORD_RESET_REQUEST", success: false, reason: "JUDGE_DEMO_BLOCKED", email: normalizedEmail });
     res.status(403).json({ error: "Password reset is disabled for the Judge Demo account." });
     return;
   }
@@ -385,20 +417,24 @@ router.post("/forgot-password", async (req, res) => {
       authRateLimiters.forgotPassword.hit(emailIpKey(req, normalizedEmail))
     )
   ) {
+    await recordAuthEvent(req, { type: "PASSWORD_RESET_REQUEST", success: false, reason: "RATE_LIMITED", email: normalizedEmail });
     return;
   }
   await sendOtpIfEligible(normalizedEmail, "RESET");
+  await recordAuthEvent(req, { type: "PASSWORD_RESET_REQUEST", success: true, email: normalizedEmail });
   res.json({ ok: true });
 });
 
 router.post("/reset-password", async (req, res) => {
   const parsed = resetPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
+    await recordAuthEvent(req, { type: "PASSWORD_RESET", success: false, reason: "INVALID_INPUT", email: enteredEmail(req) });
     res.status(400).json({ error: "Invalid reset input" });
     return;
   }
   const normalizedEmail = parsed.data.email.toLowerCase();
   if (isJudgeDemoEmail(normalizedEmail)) {
+    await recordAuthEvent(req, { type: "PASSWORD_RESET", success: false, reason: "JUDGE_DEMO_BLOCKED", email: normalizedEmail });
     res.status(403).json({ error: "Password reset is disabled for the Judge Demo account." });
     return;
   }
@@ -409,20 +445,24 @@ router.post("/reset-password", async (req, res) => {
       authRateLimiters.otpVerify.hit(emailIpKey(req, normalizedEmail))
     )
   ) {
+    await recordAuthEvent(req, { type: "PASSWORD_RESET", success: false, reason: "RATE_LIMITED", email: normalizedEmail });
     return;
   }
 
   if (!isOtpEnabled()) {
+    await recordAuthEvent(req, { type: "PASSWORD_RESET", success: false, reason: "OTP_DISABLED", email: normalizedEmail });
     res.status(400).json({ error: "Password reset is not available" });
     return;
   }
 
   const result = await consumeOtp(normalizedEmail, "RESET", parsed.data.code);
   if (result.status === "unavailable") {
+    await recordAuthEvent(req, { type: "PASSWORD_RESET", success: false, reason: "UNAVAILABLE", email: normalizedEmail });
     res.status(503).json({ error: "Password reset is temporarily unavailable" });
     return;
   }
   if (result.status !== "ok") {
+    await recordAuthEvent(req, { type: "PASSWORD_RESET", success: false, reason: result.status === "expired" ? "OTP_EXPIRED" : "INVALID_OTP", email: normalizedEmail });
     res.status(400).json({
       error: "Invalid or expired code. Please request a new one.",
       code: "INVALID_OTP",
@@ -432,6 +472,7 @@ router.post("/reset-password", async (req, res) => {
 
   const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (!user || user.isDeleting) {
+    await recordAuthEvent(req, { type: "PASSWORD_RESET", success: false, reason: "UNKNOWN_EMAIL", email: normalizedEmail });
     res.status(400).json({
       error: "Invalid or expired code. Please request a new one.",
       code: "INVALID_OTP",
@@ -445,6 +486,7 @@ router.post("/reset-password", async (req, res) => {
   await markEmailVerified(user.id);
   await bumpTokenVersion(user.id);
   authRateLimiters.loginFailures.reset(emailIpKey(req, normalizedEmail));
+  await recordAuthEvent(req, { type: "PASSWORD_RESET", success: true, email: normalizedEmail, name: user.name, role: user.role, userId: user.id });
   res.json({ ok: true });
 });
 
