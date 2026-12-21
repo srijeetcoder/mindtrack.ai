@@ -175,8 +175,9 @@ limits alone cannot absorb a large flood.
 Every register, login, Judge Sign-in, OTP verify and password-reset attempt
 (success and failure, reason category only — never passwords/codes/tokens)
 is recorded in an auto-provisioned `AuthEvent` table (no manual migration;
-180-day retention prune). IPs are stored only as a truncated HMAC hash plus
-a masked prefix; user-agents are reduced to a coarse summary.
+180-day retention prune). Full client IPs are stored and shown in the
+dashboard (older rows may only have hashed + masked IPs); user-agents are
+reduced to a coarse summary. The log is only readable with the admin token.
 
 Reading the log requires `ADMIN_LOG_TOKEN`:
 

@@ -9,6 +9,7 @@ import {
   hashIp,
   listAuthEvents,
   maskIp,
+  normalizeIp,
   summarizeUserAgent,
 } from "../services/authEvents.js";
 
@@ -65,6 +66,8 @@ describe("auth-event log + admin endpoint", () => {
       expect(event.email).toBe(email);
       expect(event.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
       expect(JSON.stringify(event)).not.toContain("Password123!");
+      // Full IP stored for new events (supertest = loopback).
+      expect(event.ip).toMatch(/127\.0\.0\.1|::1/);
     }
   });
 
@@ -107,12 +110,14 @@ describe("auth-event log + admin endpoint", () => {
     }
   });
 
-  it("privacy helpers hash/mask IP and summarise user-agent", () => {
+  it("IP helpers keep full IP and summarise user-agent", () => {
     expect(hashIp("203.0.113.7")).toHaveLength(16);
     expect(hashIp("203.0.113.7")).toBe(hashIp("203.0.113.7"));
     expect(hashIp("203.0.113.7")).not.toContain("203");
     expect(maskIp("203.0.113.7")).toBe("203.0.x.x");
     expect(maskIp("::ffff:203.0.113.7")).toBe("203.0.x.x");
+    expect(normalizeIp("::ffff:203.0.113.7")).toBe("203.0.113.7");
+    expect(normalizeIp("2001:db8::1")).toBe("2001:db8::1");
     expect(
       summarizeUserAgent(
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36"

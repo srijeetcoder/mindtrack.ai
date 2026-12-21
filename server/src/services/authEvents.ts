@@ -11,9 +11,11 @@ import { clientIp } from "./rateLimit.js";
  * startup / first use so no manual production migration is needed, and every
  * access is fail-soft: a logging failure must never break authentication.
  *
- * Privacy: passwords, OTP codes and tokens are NEVER recorded. IPs are
- * stored only as a truncated HMAC hash plus a masked prefix, and the
- * user-agent is reduced to a coarse "Browser · OS · Device" summary.
+ * Privacy: passwords, OTP codes and tokens are NEVER recorded. The full
+ * client IP is stored (owner request) and is only readable through the
+ * token-protected admin endpoint / localhost dashboard; older rows may
+ * only have a hashed + masked IP. The user-agent is reduced to a coarse
+ * "Browser · OS · Device" summary.
  * Timestamps are stored as ISO-8601 UTC text (millisecond precision) so
  * ordering/filtering behaves identically on SQLite and PostgreSQL; the
  * localhost dashboard renders them in Asia/Kolkata.
@@ -38,6 +40,7 @@ export interface AuthEventRecord {
   name: string | null;
   role: string | null;
   userId: string | null;
+  ip: string | null;
   ipHash: string | null;
   ipMasked: string | null;
   userAgent: string | null;
@@ -72,13 +75,30 @@ export function ensureAuthEventTable(): Promise<boolean> {
     const isPostgres = /^postgres(ql)?:\/\//i.test(url);
     const pk = isPostgres ? "" : " PRIMARY KEY";
     const statements = [
-      `CREATE TABLE IF NOT EXISTS "AuthEvent" ("id" TEXT NOT NULL${pk}, "type" TEXT NOT NULL, "success" INTEGER NOT NULL, "reason" TEXT, "email" TEXT, "name" TEXT, "role" TEXT, "userId" TEXT, "ipHash" TEXT, "ipMasked" TEXT, "userAgent" TEXT, "createdAt" TEXT NOT NULL${isPostgres ? ', CONSTRAINT "AuthEvent_pkey" PRIMARY KEY ("id")' : ""})`,
+      `CREATE TABLE IF NOT EXISTS "AuthEvent" ("id" TEXT NOT NULL${pk}, "type" TEXT NOT NULL, "success" INTEGER NOT NULL, "reason" TEXT, "email" TEXT, "name" TEXT, "role" TEXT, "userId" TEXT, "ip" TEXT, "ipHash" TEXT, "ipMasked" TEXT, "userAgent" TEXT, "createdAt" TEXT NOT NULL${isPostgres ? ', CONSTRAINT "AuthEvent_pkey" PRIMARY KEY ("id")' : ""})`,
       `CREATE INDEX IF NOT EXISTS "AuthEvent_createdAt_idx" ON "AuthEvent"("createdAt")`,
       `CREATE INDEX IF NOT EXISTS "AuthEvent_type_createdAt_idx" ON "AuthEvent"("type", "createdAt")`,
       `CREATE INDEX IF NOT EXISTS "AuthEvent_email_idx" ON "AuthEvent"("email")`,
     ];
     try {
       for (const sql of statements) await prisma.$executeRawUnsafe(sql);
+      // Full-IP column added after first release; add to existing tables
+      // (checked first so restarts don't log duplicate-column errors).
+      const cols = isPostgres
+        ? await prisma.$queryRawUnsafe<{ column_name: string }[]>(
+            `SELECT column_name FROM information_schema.columns WHERE table_name = 'AuthEvent' AND column_name = 'ip'`
+          )
+        : await prisma.$queryRawUnsafe<{ name: string }[]>(
+            `PRAGMA table_info("AuthEvent")`
+          );
+      const hasIp = isPostgres
+        ? cols.length > 0
+        : (cols as { name: string }[]).some((c) => c.name === "ip");
+      if (!hasIp) {
+        await prisma.$executeRawUnsafe(
+          `ALTER TABLE "AuthEvent" ADD COLUMN "ip" TEXT`
+        );
+      }
       console.log("[auth] AuthEvent table ready (auto-provisioned if missing)");
       return true;
     } catch (err) {
@@ -123,6 +143,11 @@ export function maskIp(ip: string): string {
     return parts.length >= 2 ? `${parts[0]}:${parts[1]}:…` : "…";
   }
   return "unknown";
+}
+
+/** Full client IP for display, unwrapping IPv4-mapped IPv6. */
+export function normalizeIp(ip: string): string {
+  return ip.trim().replace(/^::ffff:/i, "").slice(0, 64);
 }
 
 /** Reduce a raw user-agent to "Chrome · Windows · Desktop" style summary. */
@@ -178,7 +203,7 @@ export async function recordAuthEvent(
       if (!(await ensureAuthEventTable())) return;
       await prisma.$executeRaw`
         INSERT INTO "AuthEvent"
-          ("id", "type", "success", "reason", "email", "name", "role", "userId", "ipHash", "ipMasked", "userAgent", "createdAt")
+          ("id", "type", "success", "reason", "email", "name", "role", "userId", "ip", "ipHash", "ipMasked", "userAgent", "createdAt")
         VALUES
           (${randomUUID()}, ${input.type}, ${input.success ? 1 : 0},
            ${clean(input.reason, 64)},
@@ -186,6 +211,7 @@ export async function recordAuthEvent(
            ${clean(input.name, 120)},
            ${clean(input.role, 32)},
            ${clean(input.userId, 64)},
+           ${ip && ip !== "unknown" ? normalizeIp(ip) : null},
            ${ip && ip !== "unknown" ? hashIp(ip) : null},
            ${ip && ip !== "unknown" ? maskIp(ip) : null},
            ${summarizeUserAgent(req.headers["user-agent"])},
@@ -224,6 +250,7 @@ interface AuthEventRow {
   name: string | null;
   role: string | null;
   userId: string | null;
+  ip: string | null;
   ipHash: string | null;
   ipMasked: string | null;
   userAgent: string | null;
@@ -266,7 +293,7 @@ export async function listAuthEvents(options: ListAuthEventsOptions): Promise<{
   if (options.q) {
     const pattern = `%${options.q.replace(/[\\%_]/g, "\\$&").toLowerCase()}%`;
     conditions.push(
-      Prisma.sql`(LOWER(COALESCE("email", '')) LIKE ${pattern} ESCAPE '\\' OR LOWER(COALESCE("name", '')) LIKE ${pattern} ESCAPE '\\')`
+      Prisma.sql`(LOWER(COALESCE("email", '')) LIKE ${pattern} ESCAPE '\\' OR LOWER(COALESCE("name", '')) LIKE ${pattern} ESCAPE '\\' OR LOWER(COALESCE("ip", '')) LIKE ${pattern} ESCAPE '\\')`
     );
   }
   const where =
@@ -276,7 +303,7 @@ export async function listAuthEvents(options: ListAuthEventsOptions): Promise<{
 
   const rows = await prisma.$queryRaw<AuthEventRow[]>`
     SELECT "id", "type", "success", "reason", "email", "name", "role",
-           "userId", "ipHash", "ipMasked", "userAgent", "createdAt"
+           "userId", "ip", "ipHash", "ipMasked", "userAgent", "createdAt"
     FROM "AuthEvent" ${where}
     ORDER BY "createdAt" DESC
     LIMIT ${options.limit}`;
