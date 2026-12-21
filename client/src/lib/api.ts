@@ -246,7 +246,25 @@ export interface AuthResponse { token: string; user: AuthUser }
 export type RegisterResponse = AuthResponse | { requiresVerification: true; email: string };
 export type OtpPurpose = "VERIFY" | "RESET";
 
-async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+// Silent bounded retry for transient failures (no countdown UI):
+// first retry immediate, then backoff+jitter, max 9 attempts / ~2.5 min.
+async function apiFetch<T>(path: string, init: RequestInit = {}, retryTransient = false): Promise<T> {
+  const started = Date.now();
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await apiFetchOnce<T>(path, init);
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : null;
+      const transient = status === null || status === 408 || status === 409 || status === 425 || status === 429 || status >= 500;
+      if (!retryTransient || !transient || attempt >= 9) throw error;
+      const delay = attempt === 1 ? 0 : Math.min(15_000, 500 * 2 ** (attempt - 2)) * (0.5 + Math.random() * 0.5);
+      if (Date.now() - started + delay > 150_000) throw error;
+      if (delay > 0) await new Promise((r) => setTimeout(r, delay));
+    }
+  }
+}
+
+async function apiFetchOnce<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(init.headers);
   if (!headers.has("Content-Type") && init.body) {
@@ -365,7 +383,7 @@ export const api = {
   inspectMemory(q: string, language: "en" | "bn" = "en") {
     const params = new URLSearchParams({ q });
     params.set("language", language);
-    return apiFetch<MemoryInspectResponse>(`/api/memory?${params}`);
+    return apiFetch<MemoryInspectResponse>(`/api/memory?${params}`, {}, true);
   },
   deleteMemory(id: number) {
     return apiFetch<{ deleted: boolean; memoryId: number }>(`/api/memory/${id}`, {

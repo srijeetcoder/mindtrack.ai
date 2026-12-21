@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import { prisma } from "../db.js";
+import { withRetry } from "../lib/retry.js";
 
 export const studyPlanSessionSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -119,15 +120,18 @@ export async function generateStudyPlan(input: {
   const start = calendarDateToUtc(dateOnly(new Date()));
   const prompt = `Create a realistic exam preparation schedule as JSON only. Subject: ${input.subjectName}. Academic level: ${input.academicLevel ?? "not specified"}. Exam date: ${dateOnly(input.examDate)}. Preparation starts: ${dateOnly(start)}. Topics that must all be covered: ${input.topics.join(", ")}. Daily limit: ${input.dailyHours} hours. Notes: ${input.notes ?? "none"}. Every session must be before the exam, use spaced revision and practice, and reserve final revision. Do not invent dates outside the preparation period.`;
   try {
-    const interaction = await client.interactions.create({
-      model: process.env.STUDY_PLAN_LLM_MODEL ?? process.env.LLM_MODEL ?? "gemini-4-hydrogen",
-      input: prompt,
-      response_format: { type: "text", mime_type: "application/json", schema: responseSchema },
-    } as never);
-    const raw = (interaction as { output_text?: string }).output_text ?? "";
-    const output = parseOutput(raw);
-    validateStudyPlanSchedule(output, input.examDate, input.topics, input.dailyHours, start);
-    return output;
+    return await withRetry(async () => {
+      const interaction = await client.interactions.create({
+        model: process.env.STUDY_PLAN_LLM_MODEL ?? process.env.LLM_MODEL ?? "gemini-4-hydrogen",
+        input: prompt,
+        response_format: { type: "text", mime_type: "application/json", schema: responseSchema },
+      } as never);
+      const raw = (interaction as { output_text?: string }).output_text ?? "";
+      if (!raw.trim()) throw new Error("Gemini interaction failed: empty output, service unavailable");
+      const output = parseOutput(raw);
+      validateStudyPlanSchedule(output, input.examDate, input.topics, input.dailyHours, start);
+      return output;
+    }, { label: "gemini-study-plan", retryIf: (e) => /invalid JSON|failed validation|does not schedule|invalid session|exceeds the daily|does not match|preparation start/i.test(e instanceof Error ? e.message : String(e)) });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes("429") || message.toLowerCase().includes("quota")) throw new Error("Study plan Gemini quota exceeded; please retry later");

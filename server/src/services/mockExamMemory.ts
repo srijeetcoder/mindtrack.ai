@@ -1,6 +1,7 @@
 import { NotFoundError, type Geniffy, type Source } from "geniffy";
 import { prisma } from "../db.js";
-import { space_for } from "./memory.js";
+import { collectMemories, space_for } from "./memory.js";
+import { withRetry } from "../lib/retry.js";
 
 export type MockExamSyncStatus = "SYNCED" | "FAILED" | "SYNCING" | "PENDING";
 
@@ -105,12 +106,11 @@ export async function syncMockExamMemory(
 
   try {
     const space = space_for(studentId);
-    const { sourceId, memoryId } = await saveOrRecover(space, {
-      exam,
-      marker,
-      externalId,
-      waitTimeoutMs,
-    });
+    // Idempotent: every attempt re-checks externalId/marker before any add.
+    const { sourceId, memoryId } = await withRetry(
+      () => saveOrRecover(space, { exam, marker, externalId, waitTimeoutMs }),
+      { label: "geniffy-mock-sync", retryIf: (e) => /was not learned \(status: (waiting|reading)/.test(e instanceof Error ? e.message : String(e)) }
+    );
 
     const persisted = await prisma.mockExam.updateMany({
       where: {
@@ -257,7 +257,7 @@ async function findExistingMemory(
   space: Geniffy,
   marker: string
 ): Promise<{ memoryId: string; sourceId: string | null } | null> {
-  for await (const memory of space.memories.iterate()) {
+  for (const memory of await collectMemories(space)) {
     if (typeof memory.text === "string" && memory.text.includes(marker)) {
       return {
         memoryId: String(memory.id),
@@ -273,7 +273,7 @@ async function findMemoryId(
   marker: string,
   sourceId: string
 ): Promise<string | null> {
-  for await (const memory of space.memories.iterate()) {
+  for (const memory of await collectMemories(space)) {
     if (
       memory.source?.id === sourceId ||
       (typeof memory.text === "string" && memory.text.includes(marker))

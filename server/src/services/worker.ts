@@ -7,6 +7,8 @@ import {
   generateCorrectionId,
   renewLease,
 } from "./tutor.js";
+import { collectMemories, space_for } from "./memory.js";
+import { withRetry } from "../lib/retry.js";
 
 const WORKER_POLL_INTERVAL_MS = 10_000; // Poll every 10 seconds
 
@@ -185,12 +187,12 @@ async function executeGeniffyCorrectionWithRenewal(
   studentId: string,
   correctionText: string
 ): Promise<{ geniffySourceId: string; geniffyMemoryId: number | null } | null> {
-  const mem = (await import("./memory.js")).space_for(studentId);
+  const mem = space_for(studentId);
 
   // Check for existing correction (idempotency)
   const correctionMarker = `CorrectionId: ${job.correctionId}`;
   let alreadyCorrected = false;
-  for await (const memory of mem.memories.iterate()) {
+  for (const memory of await collectMemories(mem)) {
     if (memory.text?.includes(correctionMarker)) {
       alreadyCorrected = true;
       break;
@@ -220,7 +222,15 @@ async function executeGeniffyCorrectionWithRenewal(
   const RENEWAL_INTERVAL_MS = 20_000;
 
   // Start the correction
-  const correctionResult = await mem.memories.correct(memoryId, correctionText);
+  const correctionResult = await withRetry(async () => {
+    // Re-check the dedup marker before each correction attempt.
+    for (const memory of await collectMemories(mem)) {
+      if (memory.text?.includes(correctionMarker)) {
+        return { id: memoryId, source: { id: memory.source?.id ?? job.geniffySourceId ?? "" } } as Awaited<ReturnType<typeof mem.memories.correct>>;
+      }
+    }
+    return mem.memories.correct(memoryId, correctionText);
+  }, { label: "geniffy-correct" });
 
   // Renew lease after the initial correct() call
   let renewed = await renewLease(job.id, workerToken);
@@ -232,7 +242,7 @@ async function executeGeniffyCorrectionWithRenewal(
 
   // Wait for the source to be ready, with periodic lease renewal
   await pollWithRenewal(
-    () => mem.sources.wait(correctionResult.source.id),
+    () => withRetry(() => mem.sources.wait(correctionResult.source.id), { label: "geniffy-wait" }),
     job.id,
     workerToken,
     lastRenewal
@@ -288,8 +298,8 @@ async function pollWithRenewal(
 }
 
 async function resolveGeniffyMemoryId(studentId: string, geniffySourceId: string): Promise<number | null> {
-  const mem = (await import("./memory.js")).space_for(studentId);
-  for await (const memory of mem.memories.iterate()) {
+  const mem = space_for(studentId);
+  for (const memory of await collectMemories(mem)) {
     if (memory.source?.id === geniffySourceId) {
       return memory.id;
     }

@@ -1,4 +1,5 @@
 import { Geniffy, type Memory } from "geniffy";
+import { withRetry } from "../lib/retry.js";
 
 let geniffyClient: Geniffy | null = null;
 
@@ -25,6 +26,14 @@ export function batch_space_for(batchId: string): Geniffy {
     throw new Error("batchId is required to bind a Geniffy batch space");
   }
   return getClient().space(`batch_${batchId}`);
+}
+
+export async function collectMemories(mem: Geniffy): Promise<Memory[]> {
+  return withRetry(async () => {
+    const out: Memory[] = [];
+    for await (const memory of mem.memories.iterate()) out.push(memory);
+    return out;
+  }, { label: "geniffy-iterate" });
 }
 
 export interface RecallInspectResult {
@@ -79,14 +88,10 @@ export async function recall(
   const mem = space_for(studentId);
 
   if (mode === "briefing") {
-    return mem.briefing({ cue: topicOrQuestion });
+    return withRetry(() => mem.briefing({ cue: topicOrQuestion }), { label: "geniffy-briefing" });
   }
-
-  const context = await mem.context(topicOrQuestion);
-  const memories: Memory[] = [];
-  for await (const memory of mem.memories.iterate()) {
-    memories.push(memory);
-  }
+  const context = await withRetry(() => mem.context(topicOrQuestion), { label: "geniffy-context" });
+  const memories = await collectMemories(mem);
   return { context, memories };
 }
 
@@ -107,7 +112,7 @@ export async function recallBriefingAsContext(
   topic: string
 ): Promise<string> {
   const mem = space_for(studentId);
-  const rawBriefing = await mem.briefing({ cue: topic });
+  const rawBriefing = await withRetry(() => mem.briefing({ cue: topic }), { label: "geniffy-briefing" });
 
   if (!rawBriefing) {
     return rawBriefing;
@@ -140,10 +145,8 @@ async function resolveMemoryIdForSource(
   mem: Geniffy,
   sourceId: string
 ): Promise<number | null> {
-  for await (const memory of mem.memories.iterate()) {
-    if (memory.source?.id === sourceId) {
-      return memory.id;
-    }
+  for (const memory of await collectMemories(mem)) {
+    if (memory.source?.id === sourceId) return memory.id;
   }
   return null;
 }
@@ -152,7 +155,7 @@ async function findExistingAttemptMemory(
   mem: Geniffy,
   attemptId: string
 ): Promise<{ sourceId: string; memoryId: number } | null> {
-  for await (const memory of mem.memories.iterate()) {
+  for (const memory of await collectMemories(mem)) {
     if (memory.text?.includes(`AttemptId: ${attemptId}`)) {
       return {
         sourceId: memory.source?.id ?? "",
@@ -164,6 +167,18 @@ async function findExistingAttemptMemory(
 }
 
 export async function remember(
+  studentId: string,
+  payload: RememberPayload
+): Promise<RememberResult> {
+  // Retry only when a dedup marker exists, so a lost response after a
+  // successful add/correct is recovered by the marker search on the next
+  // attempt instead of creating a duplicate memory.
+  const dedupable = Boolean(payload.attemptId || payload.correctionId || payload.isMasteredCorrection);
+  if (!dedupable) return rememberOnce(studentId, payload);
+  return withRetry(() => rememberOnce(studentId, payload), { label: "geniffy-remember" });
+}
+
+async function rememberOnce(
   studentId: string,
   payload: RememberPayload
 ): Promise<RememberResult> {
@@ -205,7 +220,7 @@ export async function remember(
       payload.existingMemoryId,
       payload.text
     );
-    await mem.sources.wait(correctionResult.source.id);
+    await withRetry(() => mem.sources.wait(correctionResult.source.id), { label: "geniffy-wait" });
     const updatedMemoryId = await resolveMemoryIdForSource(
       mem,
       correctionResult.source.id
@@ -222,7 +237,7 @@ export async function remember(
     text: payload.text,
     saidAt: payload.attemptDate.toISOString(),
   });
-  await mem.sources.wait(source.id);
+  await withRetry(() => mem.sources.wait(source.id), { label: "geniffy-wait" });
   const geniffyMemoryId = await resolveMemoryIdForSource(mem, source.id);
 
   return {
@@ -239,7 +254,7 @@ async function findExistingCorrectionMemory(
   mem: Geniffy,
   correctionId: string
 ): Promise<{ sourceId: string; memoryId: number; correctionId: string } | null> {
-  for await (const memory of mem.memories.iterate()) {
+  for (const memory of await collectMemories(mem)) {
     if (memory.text?.includes(`CorrectionId: ${correctionId}`)) {
       return {
         sourceId: memory.source?.id ?? "",
@@ -257,11 +272,11 @@ export async function forget(
 ): Promise<void> {
   if (options?.memoryId !== undefined) {
     const mem = space_for(studentId);
-    await mem.memories.delete(options.memoryId);
+    await withRetry(() => mem.memories.delete(options.memoryId!), { label: "geniffy-delete" });
     return;
   }
 
-  await getClient().forgetSpace(`student_${studentId}`);
+  await withRetry(() => getClient().forgetSpace(`student_${studentId}`), { label: "geniffy-forget" });
 }
 
 export async function upload_batch_material(
@@ -271,7 +286,7 @@ export async function upload_batch_material(
 ): Promise<{ geniffySourceId: string }> {
   const batchMem = batch_space_for(batchId);
   const source = await batchMem.memories.addFile(fileBytes, { filename });
-  await batchMem.sources.wait(source.id);
+  await withRetry(() => batchMem.sources.wait(source.id), { label: "geniffy-wait" });
   return { geniffySourceId: source.id };
 }
 
@@ -280,5 +295,5 @@ export async function recall_batch_context(
   questionOrTopic: string
 ): Promise<string> {
   const batchMem = batch_space_for(batchId);
-  return batchMem.context(questionOrTopic);
+  return withRetry(() => batchMem.context(questionOrTopic), { label: "geniffy-context" });
 }

@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
+import { withRetry } from "../lib/retry.js";
 
 export const generatedQuestionSchema = z.object({
   questionText: z.string().min(1),
@@ -254,6 +255,16 @@ export class GeminiProvider implements AIProvider {
     this.model = model ?? process.env.LLM_MODEL ?? "gemini-4-hydrogen";
   }
 
+  private async createInteraction(params: Parameters<GoogleGenAI["interactions"]["create"]>[0]) {
+    return withRetry(async () => {
+      const interaction = await this.client.interactions.create(params);
+      // A "failed" interaction with no text is treated as transient by withRetry via retryIf below.
+      const text = extractInteractionText(interaction as { status?: string; output_text?: string | null; outputs?: Array<{ type?: string; text?: string }> });
+      if (!text.trim()) throw new Error("Gemini interaction failed: empty output, service unavailable");
+      return interaction;
+    }, { label: "gemini" });
+  }
+
   private handleApiError(err: unknown): never {
     const status = (err as { status?: number })?.status;
     const message = err instanceof Error ? err.message : String(err);
@@ -264,7 +275,7 @@ export class GeminiProvider implements AIProvider {
     if (status === 429 || message.includes("429") || message.toLowerCase().includes("resource exhausted")) {
       throw new Error(`Gemini API rate limit exceeded (429): please retry shortly. (${message})`);
     }
-    if (status === 404 || message.toLowerCase().includes("not found") || message.toLowerCase().includes("unavailable")) {
+    if (status === 404 || (status === undefined && message.toLowerCase().includes("not found"))) {
       throw new Error(
         `Gemini model "${this.model}" is unavailable on this project. Try switching LLM_MODEL to "gemini-3.5-flash-lite". (${message})`
       );
@@ -277,8 +288,12 @@ export class GeminiProvider implements AIProvider {
 
   async generateMockQuestions(input: { subject: string; topics: string[]; count: number; difficulty: "EASY" | "MEDIUM" | "HARD" }): Promise<unknown> {
     const schema = { type: "object", properties: { questions: { type: "array", items: { type: "object", properties: { questionText: { type: "string" }, topic: { type: "string" }, options: { type: "array", items: { type: "string" } }, correctAnswer: { type: "string" }, explanation: { type: "string" }, difficulty: { type: "string", enum: ["EASY", "MEDIUM", "HARD"] } }, required: ["questionText", "topic", "options", "correctAnswer", "explanation", "difficulty"] } } }, required: ["questions"] };
-    const response = await this.client.models.generateContent({ model: this.model, contents: `Create ${input.count} MCQs for ${input.subject}; topics ${input.topics.join(",")}; difficulty ${input.difficulty}. Exactly four options each.`, config: { responseMimeType: "application/json", responseSchema: schema as never } });
-    return JSON.parse(response.text ?? "{}");
+    try {
+      return await withRetry(async () => {
+        const response = await this.client.models.generateContent({ model: this.model, contents: `Create ${input.count} MCQs for ${input.subject}; topics ${input.topics.join(",")}; difficulty ${input.difficulty}. Exactly four options each.`, config: { responseMimeType: "application/json", responseSchema: schema as never } });
+        return JSON.parse(response.text ?? "{}") as unknown;
+      }, { label: "gemini-mock" });
+    } catch (err) { this.handleApiError(err); }
   }
 
   async generateQuestion(input: GenerateQuestionInput): Promise<GeneratedQuestion> {
@@ -300,7 +315,7 @@ export class GeminiProvider implements AIProvider {
 
     let interaction;
     try {
-      interaction = await this.client.interactions.create({
+      interaction = await this.createInteraction({
         model: this.model,
         system_instruction:
           "You are MindTrack AI, an adaptive STEM & programming tutor. " +
@@ -341,7 +356,7 @@ export class GeminiProvider implements AIProvider {
 
     let interaction;
     try {
-      interaction = await this.client.interactions.create({
+      interaction = await this.createInteraction({
         model: this.model,
         system_instruction:
           "You are MindTrack AI, an adaptive tutor evaluating a student's answer and reasoning. " +
@@ -382,7 +397,7 @@ export class GeminiProvider implements AIProvider {
       : "Write feedback and missing in English (en).";
     let interaction;
     try {
-      interaction = await this.client.interactions.create({
+      interaction = await this.createInteraction({
         model: this.model,
         system_instruction:
           "You are MindTrack AI judging a Feynman teach-back: the student explains a concept they previously misunderstood, in their own words. " +
@@ -408,7 +423,7 @@ export class GeminiProvider implements AIProvider {
 
     let interaction;
     try {
-      interaction = await this.client.interactions.create({
+      interaction = await this.createInteraction({
         model: this.model,
         system_instruction:
           "You are a careful Bengali localization editor for MindTrack AI. " +
@@ -440,7 +455,8 @@ export class GeminiProvider implements AIProvider {
   }
 
   async analyzeSyllabus(text: string, language: "en" | "bn" = "en"): Promise<SyllabusAnalysis> {
-    const interaction = await this.client.interactions.create({
+    let interaction;
+    try { interaction = await this.createInteraction({
       model: this.model,
       system_instruction:
         "You are MindTrack AI curriculum architect. Return only JSON matching the schema. " +
@@ -449,7 +465,7 @@ export class GeminiProvider implements AIProvider {
         (language === "bn" ? "Write names and descriptions in Bengali." : "Write names and descriptions in English."),
       input: `Syllabus or learning goal:\n${text.slice(0, 50000)}`,
       response_format: { type: "text", mime_type: "application/json", schema: SYLLABUS_ANALYSIS_JSON_SCHEMA } as unknown as Record<string, unknown>,
-    });
+    }); } catch (err) { this.handleApiError(err); }
     const raw = extractInteractionText(interaction as { status?: string; output_text?: string | null; outputs?: Array<{ type?: string; text?: string }> });
     return parseJsonResponse(raw, syllabusAnalysisSchema);
   }

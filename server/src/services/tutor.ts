@@ -1,6 +1,7 @@
 import { prisma } from "../db.js";
 import { getAIProvider, type AttemptEvaluation } from "./ai.js";
-import { recall, recall_batch_context, remember, recallBriefingAsContext, stripBriefingPromptHeader } from "./memory.js";
+import { collectMemories, recall, recall_batch_context, remember, recallBriefingAsContext, stripBriefingPromptHeader, space_for } from "./memory.js";
+import { withRetry } from "../lib/retry.js";
 import { translateTextsWithStatus } from "./translation.js";
 import { randomUUID } from "crypto";
 
@@ -210,11 +211,9 @@ export async function processAllCorrectionJobs(studentId: string): Promise<void>
  * by iterating through the student's memories.
  */
 async function resolveGeniffyMemoryId(studentId: string, geniffySourceId: string): Promise<number | null> {
-  const mem = (await import("./memory.js")).space_for(studentId);
-  for await (const memory of mem.memories.iterate()) {
-    if (memory.source?.id === geniffySourceId) {
-      return memory.id;
-    }
+  const mem = space_for(studentId);
+  for (const memory of await collectMemories(mem)) {
+    if (memory.source?.id === geniffySourceId) return memory.id;
   }
   return null;
 }
@@ -227,15 +226,9 @@ async function checkCorrectionExists(
   studentId: string,
   correctionId: string
 ): Promise<boolean> {
-  try {
-    const mem = (await import("./memory.js")).space_for(studentId);
-    for await (const memory of mem.memories.iterate()) {
-      if (memory.text?.includes(`CorrectionId: ${correctionId}`)) {
-        return true;
-      }
-    }
-  } catch {
-    // If we can't check, proceed with the correction
+  const mem = space_for(studentId);
+  for (const memory of await collectMemories(mem)) {
+    if (memory.text?.includes(`CorrectionId: ${correctionId}`)) return true;
   }
   return false;
 }
@@ -246,6 +239,20 @@ async function checkCorrectionExists(
  * Includes idempotency marker in correction text.
  */
 async function executeGeniffyCorrection(
+  studentId: string,
+  correctionId: string,
+  geniffySourceId: string,
+  geniffyMemoryId: number | null,
+  correctionText: string,
+  attemptDate: Date
+): Promise<{ geniffySourceId: string; geniffyMemoryId: number | null }> {
+  return withRetry(
+    () => executeGeniffyCorrectionOnce(studentId, correctionId, geniffySourceId, geniffyMemoryId, correctionText, attemptDate),
+    { label: "geniffy-correct" }
+  );
+}
+
+async function executeGeniffyCorrectionOnce(
   studentId: string,
   correctionId: string,
   geniffySourceId: string,
@@ -273,9 +280,9 @@ async function executeGeniffyCorrection(
   }
 
   // Execute the correction via Geniffy
-  const mem = (await import("./memory.js")).space_for(studentId);
+  const mem = space_for(studentId);
   const correctionResult = await mem.memories.correct(actualMemoryId, correctionText);
-  await mem.sources.wait(correctionResult.source.id);
+  await withRetry(() => mem.sources.wait(correctionResult.source.id), { label: "geniffy-wait" });
   const updatedMemoryId = await resolveGeniffyMemoryId(studentId, correctionResult.source.id);
 
   return {
@@ -420,7 +427,7 @@ async function findExistingCorrectionJobByMarker(
   // Check Geniffy history for the marker to verify idempotency
   try {
     const mem = (await import("./memory.js")).space_for(studentId);
-    for await (const memory of mem.memories.iterate()) {
+    for (const memory of await collectMemories(mem)) {
       if (memory.text?.includes(`CorrectionId: ${correctionId}`)) {
         // Marker found in Geniffy - job was processed, try to find by related logic
         return {
