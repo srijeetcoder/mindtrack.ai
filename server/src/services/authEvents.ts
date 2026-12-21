@@ -343,3 +343,12 @@ export async function listAuthEvents(options: ListAuthEventsOptions): Promise<{
     summary,
   };
 }
+
+/** Delete auth-event rows by id (admin dashboard). Returns rows removed. */
+export async function deleteAuthEvents(ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  await ensureAuthEventTable();
+  const result = await prisma.$executeRaw`
+    DELETE FROM "AuthEvent" WHERE "id" IN (${Prisma.join(ids)})`;
+  return typeof result === "number" ? result : Number(result);
+}

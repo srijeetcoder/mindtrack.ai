@@ -110,6 +110,57 @@ describe("auth-event log + admin endpoint", () => {
     }
   });
 
+  it("delete requires token, removes single + bulk, 404 when missing", async () => {
+    const { events } = await listAuthEvents({ limit: 50, q: email });
+    expect(events.length).toBeGreaterThanOrEqual(3);
+    const [first, ...rest] = events;
+
+    delete process.env.ADMIN_LOG_TOKEN;
+    const disabled = await request(testApp)
+      .delete(`/api/admin/auth-events/${first.id}`)
+      .set("x-admin-log-token", TEST_TOKEN);
+    expect(disabled.status).toBe(404);
+
+    process.env.ADMIN_LOG_TOKEN = TEST_TOKEN;
+
+    const noToken = await request(testApp).delete(
+      `/api/admin/auth-events/${first.id}`
+    );
+    expect(noToken.status).toBe(401);
+    const wrong = await request(testApp)
+      .delete(`/api/admin/auth-events/${first.id}`)
+      .set("x-admin-log-token", "wrong-token");
+    expect(wrong.status).toBe(401);
+    expect(wrong.headers["cache-control"]).toContain("no-store");
+
+    const single = await request(testApp)
+      .delete(`/api/admin/auth-events/${first.id}`)
+      .set("x-admin-log-token", TEST_TOKEN);
+    expect(single.status).toBe(200);
+    expect(single.body.deleted).toBe(1);
+
+    const again = await request(testApp)
+      .delete(`/api/admin/auth-events/${first.id}`)
+      .set("x-admin-log-token", TEST_TOKEN);
+    expect(again.status).toBe(404);
+
+    const empty = await request(testApp)
+      .delete("/api/admin/auth-events")
+      .set("x-admin-log-token", TEST_TOKEN)
+      .send({ ids: [] });
+    expect(empty.status).toBe(400);
+
+    const bulk = await request(testApp)
+      .delete("/api/admin/auth-events")
+      .set("x-admin-log-token", TEST_TOKEN)
+      .send({ ids: rest.map((e) => e.id) });
+    expect(bulk.status).toBe(200);
+    expect(bulk.body.deleted).toBe(rest.length);
+
+    const after = await listAuthEvents({ limit: 50, q: email });
+    expect(after.events).toHaveLength(0);
+  });
+
   it("IP helpers keep full IP and summarise user-agent", () => {
     expect(hashIp("203.0.113.7")).toHaveLength(16);
     expect(hashIp("203.0.113.7")).toBe(hashIp("203.0.113.7"));

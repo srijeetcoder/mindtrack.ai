@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import {
   AUTH_EVENT_TYPES,
+  deleteAuthEvents,
   listAuthEvents,
   type AuthEventType,
 } from "../services/authEvents.js";
@@ -90,6 +91,56 @@ router.get("/auth-events", async (req, res) => {
     );
     res.status(503).json({ error: "Auth log temporarily unavailable" });
   }
+});
+
+const MAX_DELETE_IDS = 500;
+
+function cleanIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const ids = raw
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim())
+    .filter((v) => v.length > 0 && v.length <= 128);
+  return [...new Set(ids)].slice(0, MAX_DELETE_IDS);
+}
+
+async function handleDelete(res: Response, ids: string[]): Promise<void> {
+  try {
+    const deleted = await deleteAuthEvents(ids);
+    if (deleted === 0) {
+      res.status(404).json({ error: "Record not found", deleted: 0 });
+      return;
+    }
+    res.json({ deleted });
+  } catch (err) {
+    console.error(
+      "[admin] deleting auth events failed:",
+      err instanceof Error ? err.message : err
+    );
+    res.status(503).json({ error: "Auth log temporarily unavailable" });
+  }
+}
+
+// Bulk delete: DELETE /api/admin/auth-events  { "ids": ["...", "..."] }
+router.delete("/auth-events", async (req, res) => {
+  if (!requireAdminLogToken(req, res)) return;
+  const ids = cleanIds((req.body as { ids?: unknown } | undefined)?.ids);
+  if (ids.length === 0) {
+    res.status(400).json({ error: "Provide ids to delete" });
+    return;
+  }
+  await handleDelete(res, ids);
+});
+
+// Single delete: DELETE /api/admin/auth-events/:id
+router.delete("/auth-events/:id", async (req, res) => {
+  if (!requireAdminLogToken(req, res)) return;
+  const id = req.params.id?.trim();
+  if (!id || id.length > 128) {
+    res.status(400).json({ error: "Invalid record id" });
+    return;
+  }
+  await handleDelete(res, [id]);
 });
 
 export default router;
