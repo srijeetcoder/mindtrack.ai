@@ -24,10 +24,19 @@ import {
 
 const router = Router();
 
-// Dashboard auto-refreshes every 10s (6/min); 60/min leaves ample headroom
-// while capping token-guessing. Failed attempts get a stricter budget.
-const adminLimiter = createRateLimiter({ limit: 60, windowMs: 60_000 });
-const adminFailureLimiter = createRateLimiter({ limit: 10, windowMs: 15 * 60_000 });
+// The dashboard may be hosted behind a proxy (Vercel) whose egress IP is
+// shared with other tenants, and it auto-refreshes every 5s — so per-IP
+// limits applied before the token check punished the legitimate operator
+// for other people's traffic and for earlier failed attempts. Instead:
+// check the token first. Valid-token traffic gets a generous budget keyed
+// by token fingerprint (not IP); failed attempts are limited separately
+// per IP + provided-token fingerprint and can never block a valid token.
+const adminValidLimiter = createRateLimiter({ limit: 300, windowMs: 60_000 });
+const adminFailureLimiter = createRateLimiter({ limit: 20, windowMs: 15 * 60_000 });
+
+function tokenFingerprint(token: string): string {
+  return createHash("sha256").update(token).digest("hex").slice(0, 16);
+}
 
 function tokenMatches(provided: string, expected: string): boolean {
   const a = createHash("sha256").update(provided).digest();
@@ -44,16 +53,21 @@ export function requireAdminLogToken(req: Request, res: Response): boolean {
     res.status(404).json({ error: "Not found" });
     return false;
   }
-  if (rejectIfRateLimited(res, adminLimiter.hit(clientIp(req)))) return false;
-  if (rejectIfRateLimited(res, adminFailureLimiter.peek(clientIp(req)))) return false;
 
   const provided = req.header("x-admin-log-token") ?? "";
-  if (!provided || !tokenMatches(provided, expected)) {
-    adminFailureLimiter.hit(clientIp(req));
-    res.status(401).json({ error: "Invalid admin token" });
-    return false;
+  if (provided && tokenMatches(provided, expected)) {
+    // Valid token: generous budget, keyed by fingerprint so shared proxy
+    // IPs and other tenants' failures cannot lock the operator out.
+    if (rejectIfRateLimited(res, adminValidLimiter.hit(tokenFingerprint(provided))))
+      return false;
+    return true;
   }
-  return true;
+
+  // Failed attempt: stricter budget per IP + provided-token fingerprint.
+  const failureKey = `${clientIp(req)}|${tokenFingerprint(provided)}`;
+  if (rejectIfRateLimited(res, adminFailureLimiter.hit(failureKey))) return false;
+  res.status(401).json({ error: "Invalid admin token" });
+  return false;
 }
 
 router.get("/auth-events", async (req, res) => {

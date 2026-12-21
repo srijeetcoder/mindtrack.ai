@@ -161,6 +161,30 @@ describe("auth-event log + admin endpoint", () => {
     expect(after.events).toHaveLength(0);
   });
 
+  it("valid token is not rate-limited by shared IP or earlier failures", async () => {
+    process.env.ADMIN_LOG_TOKEN = TEST_TOKEN;
+
+    // Many failed attempts with the same wrong token eventually 429…
+    let saw429 = false;
+    for (let i = 0; i < 25; i++) {
+      const res = await request(testApp)
+        .get("/api/admin/auth-events?limit=1")
+        .set("x-admin-log-token", "wrong-token-rl-probe");
+      if (res.status === 429) saw429 = true;
+      else expect(res.status).toBe(401);
+    }
+    expect(saw429).toBe(true);
+
+    // …but the valid token from the same IP still works, well past the old
+    // 60/min per-IP cap (dashboard refreshes every 5s, possibly multi-tab).
+    for (let i = 0; i < 70; i++) {
+      const res = await request(testApp)
+        .get("/api/admin/auth-events?limit=1")
+        .set("x-admin-log-token", TEST_TOKEN);
+      expect(res.status).toBe(200);
+    }
+  });
+
   it("IP helpers keep full IP and summarise user-agent", () => {
     expect(hashIp("203.0.113.7")).toHaveLength(16);
     expect(hashIp("203.0.113.7")).toBe(hashIp("203.0.113.7"));
