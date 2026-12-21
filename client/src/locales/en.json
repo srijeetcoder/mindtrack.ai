@@ -104,10 +104,10 @@
     "resending": "Sending...",
     "codeResent": "A new code is on its way. It may take a moment to arrive.",
     "backToSignIn": "Back to sign in",
-    "judgeDemoBtn": "Judge Demo — one-click sign in",
+    "judgeDemoBtn": "Judge Sign in",
     "judgeDemoHint": "Pre-seeded account for Buildathon judges. No registration needed.",
-    "judgeDemoLoading": "Opening demo...",
-    "judgeDemoError": "Judge Demo is unavailable right now. Please try again."
+    "judgeDemoLoading": "Signing in...",
+    "judgeDemoError": "Judge Sign in is unavailable right now. Please try again."
   },
   "subjects": {
     "library": {

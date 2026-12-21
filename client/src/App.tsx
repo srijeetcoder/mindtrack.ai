@@ -64,7 +64,6 @@ export default function App() {
   // question, typed reasoning and feedback survive tab switches.
   const [tutorVisited, setTutorVisited] = useState(false);
   const tutorScrollRef = useRef(0);
-  const [judgeDemoLoading, setJudgeDemoLoading] = useState(false);
   const [preferredTopic, setPreferredTopic] = useState<{ topicId: string; nonce: number } | null>(null);
   useEffect(() => { if (screen === "tutor") setTutorVisited(true); }, [screen]);
   // Block copy/cut/context-menu site-wide and paste outside auth
@@ -326,19 +325,6 @@ export default function App() {
     await refresh();
   }
 
-  async function handleJudgeDemo() {
-    if (judgeDemoLoading) return;
-    setJudgeDemoLoading(true);
-    try {
-      const res = await api.judgeDemo();
-      setStoredToken(res.token);
-      await handleAuthenticated(res.user);
-    } catch {
-      toast.notify(t("auth.judgeDemoError"), "error");
-      setJudgeDemoLoading(false);
-    }
-  }
-
   if (loading || bootPhase === "loading") {
     return <BootLoader />;
   }
@@ -347,7 +333,7 @@ export default function App() {
 
   if (!user) {
     if (authMode === "landing") {
-      return <>{bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense><LandingPage onStart={() => setAuthMode("register")} onSignIn={() => setAuthMode("login")} onJudgeDemo={() => void handleJudgeDemo()} judgeDemoLoading={judgeDemoLoading} /></>;
+      return <>{bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense><LandingPage onStart={() => setAuthMode("register")} onSignIn={() => setAuthMode("login")} /></>;
     }
     return <>{bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense><Suspense fallback={<BootLoader />}><AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} /></Suspense></>;
   }

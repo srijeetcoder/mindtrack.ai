@@ -7,8 +7,6 @@ import Logo from "./Logo";
 interface LandingPageProps {
   onStart: () => void;
   onSignIn: () => void;
-  onJudgeDemo?: () => void;
-  judgeDemoLoading?: boolean;
   isAuthenticated?: boolean;
   onOpenDashboard?: () => void;
 }
@@ -33,7 +31,7 @@ function useReveal() {
   return ref;
 }
 
-export function LandingPage({ onStart, onSignIn, onJudgeDemo, judgeDemoLoading = false, isAuthenticated = false, onOpenDashboard }: LandingPageProps) {
+export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpenDashboard }: LandingPageProps) {
   const { t, i18n } = useTranslation();
   const ref = useReveal();
   useEffect(() => {
@@ -87,11 +85,6 @@ export function LandingPage({ onStart, onSignIn, onJudgeDemo, judgeDemoLoading =
               {!isAuthenticated && (
                 <button type="button" onClick={onSignIn} className="min-h-12 px-2 text-[15px] font-medium text-[#3c4f3a] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] rounded-lg">
                   {t("landing.ctaSignIn")}
-                </button>
-              )}
-              {!isAuthenticated && onJudgeDemo && (
-                <button type="button" onClick={onJudgeDemo} disabled={judgeDemoLoading} aria-busy={judgeDemoLoading} className="btn-secondary btn-pill min-h-12 px-5 text-[15px] font-semibold">
-                  {judgeDemoLoading ? t("auth.judgeDemoLoading") : t("auth.judgeDemoBtn")}
                 </button>
               )}
             </div>
