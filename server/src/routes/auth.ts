@@ -15,6 +15,7 @@ import {
   markEmailVerified,
   type OtpPurpose,
 } from "../services/authSecurity.js";
+import { getJudgeDemoEmail, isJudgeDemoEmail } from "../services/judgeDemo.js";
 import {
   authRateLimiters,
   clientIp,
@@ -244,6 +245,35 @@ router.post("/login", async (req, res) => {
   res.json({ token, user: publicUser });
 });
 
+/**
+ * POST /api/auth/judge-demo — one-click sign-in to the seeded Judge Demo
+ * student account so Buildathon judges skip registration/OTP. Server-side
+ * only: no credentials in the client. Rate-limited per IP; the account is
+ * protected from deletion, Forget Me and password reset (see those routes).
+ */
+router.post("/judge-demo", async (req, res) => {
+  if (rejectIfRateLimited(res, authRateLimiters.judgeDemo.hit(clientIp(req)))) {
+    return;
+  }
+  const demoEmail = getJudgeDemoEmail();
+  const user = demoEmail
+    ? await prisma.user.findUnique({ where: { email: demoEmail } })
+    : null;
+  if (!user || user.role !== "STUDENT" || user.isDeleting) {
+    res.status(503).json({ error: "Judge demo is not available right now." });
+    return;
+  }
+  const publicUser: PublicUser = {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    preferredLang: user.preferredLang,
+  };
+  const token = await issueToken(publicUser);
+  res.json({ token, user: publicUser });
+});
+
 router.post("/verify-email", async (req, res) => {
   const parsed = verifyEmailSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -322,6 +352,10 @@ router.post("/resend-otp", async (req, res) => {
     return;
   }
   const normalizedEmail = parsed.data.email.toLowerCase();
+  if (parsed.data.purpose === "RESET" && isJudgeDemoEmail(normalizedEmail)) {
+    res.status(403).json({ error: "Password reset is disabled for the Judge Demo account." });
+    return;
+  }
   if (
     rejectIfRateLimited(
       res,
@@ -341,6 +375,10 @@ router.post("/forgot-password", async (req, res) => {
     return;
   }
   const normalizedEmail = parsed.data.email.toLowerCase();
+  if (isJudgeDemoEmail(normalizedEmail)) {
+    res.status(403).json({ error: "Password reset is disabled for the Judge Demo account." });
+    return;
+  }
   if (
     rejectIfRateLimited(
       res,
@@ -360,6 +398,10 @@ router.post("/reset-password", async (req, res) => {
     return;
   }
   const normalizedEmail = parsed.data.email.toLowerCase();
+  if (isJudgeDemoEmail(normalizedEmail)) {
+    res.status(403).json({ error: "Password reset is disabled for the Judge Demo account." });
+    return;
+  }
 
   if (
     rejectIfRateLimited(

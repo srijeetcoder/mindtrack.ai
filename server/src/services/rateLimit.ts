@@ -119,6 +119,8 @@ export const authRateLimiters = {
   forgotPassword: createRateLimiter({ limit: 5, windowMs: 60 * 60_000 }),
   /** Resend-OTP requests: 5 per hour per email+IP. */
   resendOtp: createRateLimiter({ limit: 5, windowMs: 60 * 60_000 }),
+  /** One-click Judge Demo logins: 30 per hour per IP (shared venue Wi-Fi). */
+  judgeDemo: createRateLimiter({ limit: 30, windowMs: 60 * 60_000 }),
 };
 
 export function resetAuthRateLimiters(): void {

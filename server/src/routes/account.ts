@@ -5,6 +5,7 @@ import { verifyPassword } from "../lib/auth.js";
 import { requireAuth } from "../middleware/auth.js";
 import { executeDeleteAccount } from "../services/erasure.js";
 import { createRateLimiter, clientIp } from "../services/rateLimit.js";
+import { isJudgeDemoEmail } from "../services/judgeDemo.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -40,10 +41,14 @@ router.delete("/", async (req, res) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.id },
-      select: { id: true, passwordHash: true },
+      select: { id: true, email: true, passwordHash: true },
     });
     if (!user) {
       res.status(401).json({ error: "User account no longer exists" });
+      return;
+    }
+    if (isJudgeDemoEmail(user.email)) {
+      res.status(403).json({ error: "The Judge Demo account cannot be deleted." });
       return;
     }
     if (!(await verifyPassword(parsed.data.password, user.passwordHash))) {

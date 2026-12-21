@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Check, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
+import { ArrowLeft, Check, Eye, EyeOff, Loader2, MailCheck, Sparkles } from "lucide-react";
 import { api, ApiError, setStoredToken, type AuthUser, type OtpPurpose } from "../lib/api";
 import { asLanguage, prefersReducedMotion } from "../lib/format";
 import { BootLoader } from "./BootLoader";
@@ -175,6 +175,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
   const [showPassword, setShowPassword] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [judgeLoading, setJudgeLoading] = useState(false);
 
   const lang = asLanguage(i18n.language);
   const emailValid = EMAIL_PATTERN.test(email.trim());
@@ -223,6 +224,20 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
       setCooldown(RESEND_COOLDOWN_SECONDS);
     } finally {
       setResending(false);
+    }
+  }
+
+  async function handleJudgeDemo() {
+    if (loading || judgeLoading) return;
+    setError(null);
+    setJudgeLoading(true);
+    try {
+      const res = await api.judgeDemo();
+      setStoredToken(res.token);
+      leaveTo(() => onAuthenticated(res.user));
+    } catch {
+      setError(t("auth.judgeDemoError"));
+      setJudgeLoading(false);
     }
   }
 
@@ -521,6 +536,27 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {submitLabel}
           </button>
+
+          {mode === "login" && (
+            <div className="pt-1">
+              <div className="mb-4 flex items-center gap-3" aria-hidden="true">
+                <span className="h-px flex-1 bg-[#E7E1D1]" />
+                <span className="text-[11px] font-semibold uppercase tracking-[.18em] text-[#8A918B]">or</span>
+                <span className="h-px flex-1 bg-[#E7E1D1]" />
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleJudgeDemo()}
+                disabled={loading || judgeLoading}
+                aria-busy={judgeLoading}
+                className="btn-secondary btn-pill min-h-12 w-full py-3 text-[15px] font-semibold"
+              >
+                {judgeLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />}
+                {judgeLoading ? t("auth.judgeDemoLoading") : t("auth.judgeDemoBtn")}
+              </button>
+              <p className="mt-2 text-center text-xs leading-relaxed text-[#65685c]">{t("auth.judgeDemoHint")}</p>
+            </div>
+          )}
 
           {mode === "verify" && resendRow("VERIFY")}
           {mode === "reset" && resendRow("RESET")}

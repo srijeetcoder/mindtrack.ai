@@ -103,7 +103,11 @@
     "resendIn": "Resend code in {{seconds}}s",
     "resending": "Sending...",
     "codeResent": "A new code is on its way. It may take a moment to arrive.",
-    "backToSignIn": "Back to sign in"
+    "backToSignIn": "Back to sign in",
+    "judgeDemoBtn": "Judge Demo — one-click sign in",
+    "judgeDemoHint": "Pre-seeded account for Buildathon judges. No registration needed.",
+    "judgeDemoLoading": "Opening demo...",
+    "judgeDemoError": "Judge Demo is unavailable right now. Please try again."
   },
   "subjects": {
     "library": {

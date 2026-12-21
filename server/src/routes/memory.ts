@@ -6,6 +6,7 @@ import { executeForgetMe } from "../services/erasure.js";
 import { forget, parseMemoryProvenance, recall } from "../services/memory.js";
 import { getStudentDashboard, retryAttemptMemory, TutorError } from "../services/tutor.js";
 import { translateTextsWithStatus } from "../services/translation.js";
+import { isJudgeDemoEmail } from "../services/judgeDemo.js";
 
 const router = Router();
 
@@ -71,6 +72,10 @@ router.get("/", async (req, res) => {
 
 // Registered before /:id so "forget-me" is not parsed as an integer memory ID.
 router.delete("/forget-me", async (req, res) => {
+  if (isJudgeDemoEmail(req.user!.email)) {
+    res.status(403).json({ error: "Forget Me is disabled for the Judge Demo account." });
+    return;
+  }
   try {
     const result = await executeForgetMe(prisma, req.user!.id);
     res.json(result);
@@ -81,6 +86,10 @@ router.delete("/forget-me", async (req, res) => {
 });
 
 router.delete("/:id", async (req, res) => {
+  if (isJudgeDemoEmail(req.user!.email)) {
+    res.status(403).json({ error: "Memory deletion is disabled for the Judge Demo account." });
+    return;
+  }
   const parsedId = memoryIdParamSchema.safeParse(req.params.id);
   if (!parsedId.success) {
     res.status(400).json({ error: "Memory ID must be a positive integer" });

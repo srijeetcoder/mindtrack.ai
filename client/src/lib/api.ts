@@ -292,6 +292,9 @@ export const api = {
       body: JSON.stringify({ email, password }),
     });
   },
+  judgeDemo() {
+    return apiFetch<AuthResponse>("/api/auth/judge-demo", { method: "POST" });
+  },
   register(payload: {
     email: string;
     name: string;
