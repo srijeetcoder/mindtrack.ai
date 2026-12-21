@@ -262,32 +262,7 @@ export function HeroShowcase() {
       </article>
       </div>
 
-      <div className="relative z-[3] mt-9 flex items-center justify-center gap-1.5">
-        {CASES.map((c, i) => (
-          <button
-            key={c.topic}
-            type="button"
-            onClick={() => goTo(i)}
-            aria-label={t("landing.heroCaseGoTo", { topic: t(c.topic) })}
-            aria-current={i === index ? "true" : undefined}
-            className="group flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]"
-          >
-            <span className={`relative block h-2 overflow-hidden rounded-full bg-[#d8d2bd] transition-all duration-500 ${i === index ? "w-9" : "w-2 group-hover:bg-[#b9b08d]"}`}>
-              {i === index && (
-                <span
-                  key={`progress-${index}`}
-                  className="hero-case-progress absolute inset-y-0 left-0 rounded-full bg-[#3c4f3a]"
-                  style={{
-                    animationDuration: `${CYCLE_MS}ms`,
-                    animationDelay: `-${CYCLE_MS - remainingRef.current}ms`,
-                    animationPlayState: paused ? "paused" : "running",
-                  }}
-                />
-              )}
-            </span>
-          </button>
-        ))}
-      </div>
+      <span className="sr-only" aria-live="polite">{t(current.topic)}</span>
     </div>
   );
 }

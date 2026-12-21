@@ -851,13 +851,11 @@ button {
   animation: hero-caret-blink .8s steps(1) infinite;
 }
 @keyframes hero-caret-blink { 50% { opacity: 0; } }
-.hero-case-progress { width: 100%; transform-origin: left; animation: hero-case-progress linear both; }
-@keyframes hero-case-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
   .boot-loader { transition: none; }
   .boot-loader__mark, .boot-loader__mark::after, .boot-loader__bar-fill { animation: none; }
   .boot-loader__bar-fill { width: 100%; opacity: .55; }
-  .landing-header-in, .landing-rise, .hero-card-in, .corner-chip, .hero-case-fade, .hero-case-progress { animation: none; }
+  .landing-header-in, .landing-rise, .hero-card-in, .corner-chip, .hero-case-fade { animation: none; }
   .corner-chip { transform: rotate(var(--chip-rot, 0deg)); }
   .hero-case-card { transform: rotate(.5deg); transition: none; }
   .hero-caret { display: none; }
