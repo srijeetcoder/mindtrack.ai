@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { setLanguage } from "../i18n";
-import { ArrowRight, CalendarDays, Check, Languages, Timer } from "lucide-react";
+import { ArrowRight, Languages } from "lucide-react";
 import Logo from "./Logo";
+import { HeroShowcase } from "./HeroShowcase";
 
 interface LandingPageProps {
   onStart: () => void;
@@ -109,51 +110,8 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
             <p className="landing-rise mt-6 text-sm text-[#65685c]" style={{ "--rise-delay": ".56s" } as React.CSSProperties}>{t("landing.heroNote")}</p>
           </div>
 
-          {/* Crafted product moment — the misconception loop, in pure HTML/CSS */}
-          <div className="hero-card-in relative mx-auto w-full max-w-[460px]" aria-hidden="true">
-            {/* Corner cards — quiet paper chips that settle into the card's corners on load */}
-            <span className="corner-chip corner-chip--tl">
-              <span className="flex gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#C28A28]" />
-                <span className="h-2 w-2 rounded-full bg-[#e3dfd2]" />
-                <span className="h-2 w-2 rounded-full bg-[#e3dfd2]" />
-              </span>
-              {t("landing.masteryActive")}
-            </span>
-            <span className="corner-chip corner-chip--tr">
-              <Check className="h-3.5 w-3.5 shrink-0 text-[#3c4f3a]" strokeWidth={2.2} />
-              {t("landing.cardMemory")}
-            </span>
-            <span className="corner-chip corner-chip--bl">
-              <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#A07C2C]" strokeWidth={1.8} />
-              {t("landing.planItem3")} · {t("landing.planWhen3")}
-            </span>
-            <span className="corner-chip corner-chip--br">
-              <Timer className="h-3.5 w-3.5 shrink-0 text-[#3c4f3a]" strokeWidth={1.8} />
-              {t("landing.mockMeta")}
-            </span>
-            <div className="absolute -inset-6 rotate-[-2deg] rounded-[32px] bg-[#E9EFE4]/80" />
-            <article className="relative rotate-[.5deg] rounded-[28px] border border-[#e3dfd2] bg-white/95 p-7 shadow-[0_30px_70px_rgba(60,79,58,.14)]">
-              <p className="text-[11px] font-semibold uppercase tracking-[.2em] text-[#7A6A45]">{t("landing.cardTopic")}</p>
-              <p className="landing-serif mt-4 text-[26px] leading-snug">{t("landing.cardQuestion")}</p>
-              <div className="mt-6 rounded-2xl bg-[#FBF3E4] px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#A07C2C]">{t("landing.cardAnswerLabel")}</p>
-                <p className="mt-1 text-[15px] leading-relaxed">{t("landing.cardAnswer")}</p>
-              </div>
-              <div className="mt-4 border-l-2 border-[#3c4f3a] pl-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#3c4f3a]">{t("landing.cardNoteLabel")}</p>
-                <p className="mt-1 text-[15px] leading-relaxed text-[#4c5044]">{t("landing.cardNote")}</p>
-              </div>
-              <div className="mt-6 flex items-center justify-between border-t border-[#e3dfd2] pt-4 text-[13px] text-[#65685c]">
-                <span>{t("landing.cardMemory")}</span>
-                <span className="flex items-center gap-1.5" title={t("landing.cardMastery")}>
-                  <span className="h-2 w-2 rounded-full bg-[#C28A28]" />
-                  <span className="h-2 w-2 rounded-full bg-[#e3dfd2]" />
-                  <span className="h-2 w-2 rounded-full bg-[#e3dfd2]" />
-                </span>
-              </div>
-            </article>
-          </div>
+          {/* Crafted product moment — shuffling misconception cases */}
+          <HeroShowcase />
         </section>
 
         {/* Quiet line */}

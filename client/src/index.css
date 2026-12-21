@@ -478,14 +478,12 @@ button {
 
 .subject-wheel-rotor {
   animation: orbit-spin 90s linear infinite;
-  will-change: transform;
 }
 .wheel-orbit-ring {
   animation: orbit-spin 60s linear infinite;
 }
 .wheel-bubble-content {
   animation: orbit-spin-reverse 90s linear infinite;
-  will-change: transform;
 }
 .subject-wheel:hover .subject-wheel-rotor,
 .subject-wheel:hover .wheel-bubble-content,
@@ -810,7 +808,7 @@ button {
     opacity: 0;
     transform: translate(var(--from-x, 0), var(--from-y, 0)) rotate(var(--from-rot, 0deg)) scale(.94);
   }
-  to { opacity: 1; transform: rotate(var(--chip-rot, 0deg)); }
+  to { opacity: 1; transform: translate(var(--chip-x, 0px), var(--chip-y, 0px)) rotate(var(--chip-rot, 0deg)); }
 }
 .corner-chip--tl { top: -1.35rem; left: -.5rem; --from-x: -64px; --from-y: -48px; --from-rot: -11deg; --chip-rot: -3.5deg; --chip-delay: .38s; }
 .corner-chip--tr { top: -1.6rem; right: -.25rem; --from-x: 64px; --from-y: -48px; --from-rot: 10deg; --chip-rot: 2.5deg; --chip-delay: .52s; }
@@ -825,12 +823,44 @@ button {
   .corner-chip { font-size: 11.5px; padding: .45rem .65rem; max-width: 11.5rem; }
   .corner-chip--bl, .corner-chip--br { display: none; }
 }
+
+/* Hero showcase — shuffling cases, hover tilt, typing caret.
+   Transform/opacity only; tilt vars are set from rAF-throttled pointermove
+   on fine pointers only, chips drift a few px further for depth. */
+.hero-showcase { --tilt-x: 0deg; --tilt-y: 0deg; --chip-x: 0px; --chip-y: 0px; perspective: 1000px; }
+.hero-case-card {
+  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) rotate(.5deg);
+  transition: transform .35s cubic-bezier(.22,.61,.36,1), box-shadow .35s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hero-showcase:hover .hero-case-card { will-change: transform;
+    transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) rotate(.5deg) translateY(-4px);
+    box-shadow: 0 42px 84px rgb(60 79 58 / 20%);
+    transition-duration: .12s;
+  }
+  .corner-chip { transition: transform .3s cubic-bezier(.22,.61,.36,1); }
+}
+.hero-case-fade { animation: hero-case-fade .45s cubic-bezier(.22,.61,.36,1) both; }
+@keyframes hero-case-fade {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.hero-caret {
+  display: inline-block; width: 2px; height: 1em; margin-left: 2px;
+  vertical-align: -0.12em; border-radius: 1px; background: #7d9b76;
+  animation: hero-caret-blink .8s steps(1) infinite;
+}
+@keyframes hero-caret-blink { 50% { opacity: 0; } }
+.hero-case-progress { width: 100%; transform-origin: left; animation: hero-case-progress linear both; }
+@keyframes hero-case-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
   .boot-loader { transition: none; }
   .boot-loader__mark, .boot-loader__mark::after, .boot-loader__bar-fill { animation: none; }
   .boot-loader__bar-fill { width: 100%; opacity: .55; }
-  .landing-header-in, .landing-rise, .hero-card-in, .corner-chip { animation: none; }
+  .landing-header-in, .landing-rise, .hero-card-in, .corner-chip, .hero-case-fade, .hero-case-progress { animation: none; }
   .corner-chip { transform: rotate(var(--chip-rot, 0deg)); }
+  .hero-case-card { transform: rotate(.5deg); transition: none; }
+  .hero-caret { display: none; }
 }
 
 /* --- Mobile / low-power performance -------------------------------------
@@ -973,7 +1003,6 @@ html.ice-gliding { scroll-snap-type: none; }
   background:
     radial-gradient(circle at 42% 42%, rgb(168 199 178 / 20%) 0%, transparent 62%),
     radial-gradient(circle at 62% 60%, rgb(240 214 150 / 18%) 0%, transparent 66%);
-  will-change: transform;
 }
 @media (pointer: coarse), (prefers-reduced-motion: reduce) {
   .cursor-cloud { display: none; }
