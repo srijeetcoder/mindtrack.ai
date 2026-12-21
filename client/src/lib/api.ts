@@ -264,7 +264,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}, retryTransient 
   }
 }
 
-async function apiFetchOnce<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function apiFetchOnce<T>(path: string, init: RequestInit = {}, timeoutMs?: number): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(init.headers);
   if (!headers.has("Content-Type") && init.body) {
@@ -274,10 +274,20 @@ async function apiFetchOnce<T>(path: string, init: RequestInit = {}): Promise<T>
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-  });
+  // Optional hard timeout so a cold/sleeping API can never hang the UI
+  // forever (used for session checks; long AI calls pass no timeout).
+  const controller = timeoutMs ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers,
+      signal: controller?.signal ?? init.signal,
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -349,8 +359,8 @@ export const api = {
       body: JSON.stringify({ email, code, newPassword }),
     });
   },
-  me() {
-    return apiFetch<{ user: AuthUser }>("/api/auth/me");
+  me(timeoutMs = 15_000) {
+    return apiFetchOnce<{ user: AuthUser }>("/api/auth/me", {}, timeoutMs);
   },
   getDashboard(language: "en" | "bn" = "en") {
     return apiFetch<DashboardResponse>(`/api/tutor/dashboard?language=${language}`);

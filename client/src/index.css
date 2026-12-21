@@ -1143,7 +1143,18 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 /* --- Perf pass 2026-12-20: lagging devices ------------------------------
    Desktop keeps the full glass/orb identity; phones/coarse pointers and
    hidden tabs drop the repaint-heavy work. */
-html.tab-hidden *, html.tab-hidden *::before, html.tab-hidden *::after {
+/* Pause only decorative loops while hidden. Pausing EVERYTHING froze
+   entrance animations (opacity:0 + fill both) mid-flight, which could
+   leave a restored tab showing only the background gradient. */
+html.tab-hidden .dashboard-orb,
+html.tab-hidden .login-wave,
+html.tab-hidden .subject-orbit,
+html.tab-hidden .subject-wheel-rotor,
+html.tab-hidden .wheel-bubble,
+html.tab-hidden .wheel-orbit-ring,
+html.tab-hidden .boot-loader__mark,
+html.tab-hidden .boot-loader__mark::after,
+html.tab-hidden .boot-loader__bar-fill {
   animation-play-state: paused !important;
 }
 .defer-render { content-visibility: auto; contain-intrinsic-size: auto 320px; }

@@ -17,25 +17,38 @@ import { TopicQuickAdd } from "./components/TopicQuickAdd";
 import { SmoothExpand } from "./components/SmoothExpand";
 import { MemoryJourney } from "./components/MemoryJourney";
 import { getStoredLanguage, setLanguage } from "./i18n";
+import { reloadOnceForChunkError } from "./lib/resilience";
 
 // Heavy views load on demand so the landing page ships a small bundle.
-const SmoothFX = lazy(() => import("./components/SmoothFX").then((m) => ({ default: m.SmoothFX })));
-const SectionNav = lazy(() => import("./components/SectionNav").then((m) => ({ default: m.SectionNav })));
-const BackToTop = lazy(() => import("./components/SectionNav").then((m) => ({ default: m.BackToTop })));
-const AuthView = lazy(() => import("./components/AuthView").then((m) => ({ default: m.AuthView })));
-const HistoryPanel = lazy(() => import("./components/HistoryPanel").then((m) => ({ default: m.HistoryPanel })));
-const MemoryPanel = lazy(() => import("./components/MemoryPanel").then((m) => ({ default: m.MemoryPanel })));
-const MockExamsView = lazy(() => import("./components/MockExamsView").then((m) => ({ default: m.MockExamsView })));
-const QuizPanel = lazy(() => import("./components/QuizPanel").then((m) => ({ default: m.QuizPanel })));
-const RecommendedSubjects = lazy(() => import("./components/RecommendedSubjects").then((m) => ({ default: m.RecommendedSubjects })));
-const SubjectSetupModal = lazy(() => import("./components/SubjectSetupModal").then((m) => ({ default: m.SubjectSetupModal })));
-const StudyPlanView = lazy(() => import("./components/StudyPlanView").then((m) => ({ default: m.StudyPlanView })));
-const TopicSuggestionPanel = lazy(() => import("./components/TopicSuggestionPanel").then((m) => ({ default: m.TopicSuggestionPanel })));
+// A deploy replaces hashed chunks; a long-inactive tab navigating later can
+// request a chunk that no longer exists — reload once to fetch fresh assets
+// instead of dying into a blank page.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lazyWithReload<T extends React.ComponentType<any>>(load: () => Promise<{ default: T }>) {
+  return lazy(() =>
+    load().catch((error) => {
+      reloadOnceForChunkError(error);
+      throw error;
+    }),
+  );
+}
+const SmoothFX = lazyWithReload(() => import("./components/SmoothFX").then((m) => ({ default: m.SmoothFX })));
+const SectionNav = lazyWithReload(() => import("./components/SectionNav").then((m) => ({ default: m.SectionNav })));
+const BackToTop = lazyWithReload(() => import("./components/SectionNav").then((m) => ({ default: m.BackToTop })));
+const AuthView = lazyWithReload(() => import("./components/AuthView").then((m) => ({ default: m.AuthView })));
+const HistoryPanel = lazyWithReload(() => import("./components/HistoryPanel").then((m) => ({ default: m.HistoryPanel })));
+const MemoryPanel = lazyWithReload(() => import("./components/MemoryPanel").then((m) => ({ default: m.MemoryPanel })));
+const MockExamsView = lazyWithReload(() => import("./components/MockExamsView").then((m) => ({ default: m.MockExamsView })));
+const QuizPanel = lazyWithReload(() => import("./components/QuizPanel").then((m) => ({ default: m.QuizPanel })));
+const RecommendedSubjects = lazyWithReload(() => import("./components/RecommendedSubjects").then((m) => ({ default: m.RecommendedSubjects })));
+const SubjectSetupModal = lazyWithReload(() => import("./components/SubjectSetupModal").then((m) => ({ default: m.SubjectSetupModal })));
+const StudyPlanView = lazyWithReload(() => import("./components/StudyPlanView").then((m) => ({ default: m.StudyPlanView })));
+const TopicSuggestionPanel = lazyWithReload(() => import("./components/TopicSuggestionPanel").then((m) => ({ default: m.TopicSuggestionPanel })));
 
 function ViewFallback() {
   return <div aria-busy="true" className="min-h-[40vh] animate-pulse rounded-[22px] border border-[#e3dfd2] bg-white/60" />;
 }
-import { api, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type MistakeReplayResponse, type Subject } from "./lib/api";
+import { api, ApiError, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type MistakeReplayResponse, type Subject } from "./lib/api";
 import { asLanguage, formatDate, prefersReducedMotion, scrollToSection } from "./lib/format";
 
 type Screen = "home" | "subjects" | "tutor" | "plan" | "mock" | "progress" | "memory" | "settings";
@@ -103,6 +116,10 @@ export default function App() {
   const [setupPreset, setSetupPreset] = useState<RecommendedSubject | undefined>();
   const [setupReturnScreen, setSetupReturnScreen] = useState<Screen>("subjects");
   const subjectRequestRef = useRef(0);
+  const userRef = useRef<AuthUser | null>(null);
+  const sessionCheckRef = useRef(false);
+  const lastSessionCheckRef = useRef(0);
+  useEffect(() => { userRef.current = user; }, [user]);
 
   const refresh = useCallback(async () => {
     const language = asLanguage(i18n.language);
@@ -123,39 +140,75 @@ export default function App() {
     }
   }, [i18n.language, t, toast]);
 
+  const resolveSession = useCallback(async () => {
+    if (sessionCheckRef.current) return;
+    if (Date.now() - lastSessionCheckRef.current < 15_000) return;
+    lastSessionCheckRef.current = Date.now();
+    sessionCheckRef.current = true;
+    try {
+      const { user: nextUser } = await api.me();
+      setUser(nextUser);
+      const storedLanguage = getStoredLanguage();
+      const preferredLanguage = asLanguage(nextUser.preferredLang);
+      const targetLanguage = storedLanguage ?? preferredLanguage;
+      if (asLanguage(i18n.language) !== targetLanguage) {
+        await setLanguage(targetLanguage).catch(() => undefined);
+      }
+      if (storedLanguage && storedLanguage !== preferredLanguage) {
+        void api.updatePreferences({ preferredLang: storedLanguage }).catch(() => undefined);
+      }
+      // Dashboard data loads in the background — never block first paint on it.
+      void refresh();
+    } catch (error) {
+      // Only an explicit auth rejection ends the session. A cold/slow API
+      // (network error, timeout, 5xx) keeps the token so a later retry —
+      // e.g. when the tab becomes visible again — can still sign the
+      // student back in instead of dumping them on a blank/auth page.
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        setStoredToken(null);
+      }
+    } finally {
+      sessionCheckRef.current = false;
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
+    if (!getStoredToken()) {
       setLoading(false);
       return;
     }
-    let cancelled = false;
-    api.me()
-      .then(async ({ user: nextUser }) => {
-        if (cancelled) return;
-        setUser(nextUser);
-        const storedLanguage = getStoredLanguage();
-        const preferredLanguage = asLanguage(nextUser.preferredLang);
-        const targetLanguage = storedLanguage ?? preferredLanguage;
-        if (asLanguage(i18n.language) !== targetLanguage) {
-          await setLanguage(targetLanguage);
-        }
-        if (storedLanguage && storedLanguage !== preferredLanguage) {
-          // The local choice is the source of truth for this browser; sync the
-          // server preference in the background without affecting the UI.
-          void api.updatePreferences({ preferredLang: storedLanguage }).catch(() => undefined);
-        }
-        await refresh();
-      })
-      .catch(() => {
-        if (!cancelled) setStoredToken(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+    void resolveSession();
+    // Hard cap: even if the API is cold-starting (30-60s on free tier),
+    // show the landing page within a few seconds. resolveSession keeps
+    // running and swaps in the dashboard when it lands.
+    const hardCap = window.setTimeout(() => setLoading(false), 5_000);
+    return () => window.clearTimeout(hardCap);
+  }, [resolveSession]);
+
+  // Returning to an inactive tab: unstick paused animations, reveal any
+  // in-viewport sections the observer missed while hidden, and quietly
+  // revalidate the session if we never got one — without blanking the UI.
+  useEffect(() => {
+    const onReturn = () => {
+      if (document.hidden) return;
+      document.documentElement.classList.remove("tab-hidden");
+      document.querySelectorAll(".landing-reveal:not(.is-visible)").forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight && rect.bottom > 0) el.classList.add("is-visible");
       });
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      if (getStoredToken() && !userRef.current) void resolveSession();
+    };
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+    window.addEventListener("pageshow", onReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+      window.removeEventListener("pageshow", onReturn);
+    };
+  }, [resolveSession]);
 
   // Fade the boot loader out once the session resolves. A short minimum
   // (~320ms from first paint) avoids a flash on fast loads; content mounts
@@ -166,7 +219,11 @@ export default function App() {
     const wait = reduced ? 0 : Math.max(0, 320 - (Date.now() - bootStartRef.current));
     const leaveTimer = window.setTimeout(() => setBootPhase("leaving"), wait);
     const doneTimer = window.setTimeout(() => setBootPhase("done"), wait + (reduced ? 60 : 480));
-    return () => { window.clearTimeout(leaveTimer); window.clearTimeout(doneTimer); };
+    // If the tab was hidden, timers may have been throttled for minutes;
+    // never let the loader overlay linger over real content.
+    const onVisible = () => { if (!document.hidden) setBootPhase("done"); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { window.clearTimeout(leaveTimer); window.clearTimeout(doneTimer); document.removeEventListener("visibilitychange", onVisible); };
   }, [loading]);
 
   useEffect(() => {

@@ -21,12 +21,30 @@ function useReveal() {
       items.forEach((el) => el.classList.add("is-visible"));
       return;
     }
+    if (typeof IntersectionObserver === "undefined") {
+      items.forEach((el) => el.classList.add("is-visible"));
+      return;
+    }
     const observer = new IntersectionObserver(
       (entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("is-visible"); observer.unobserve(e.target); } }),
       { threshold: 0.15 },
     );
     items.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    // Safety net: anything already in the viewport must never stay
+    // invisible if the observer missed it (tab restored, bfcache, etc.).
+    const revealInView = () => {
+      items.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight && rect.bottom > 0) el.classList.add("is-visible");
+      });
+    };
+    const fallback = window.setTimeout(revealInView, 1_200);
+    document.addEventListener("visibilitychange", revealInView);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(fallback);
+      document.removeEventListener("visibilitychange", revealInView);
+    };
   }, []);
   return ref;
 }
