@@ -552,8 +552,21 @@ router.get("/my-batches", requireAuth, async (req, res) => {
     },
     orderBy: { joinedAt: "asc" },
   });
+  // CP21: unread + latest activity per batch (see teacher list).
+  const activity = await Promise.all(enrollments.map(async (e) => {
+    const [unreadCount, latest] = await Promise.all([
+      prisma.batchMessage.count({
+        where: { batchId: e.batch.id, recipientId: req.user!.id, readAt: null },
+      }),
+      prisma.batchMessage.findFirst({
+        where: { batchId: e.batch.id }, orderBy: { createdAt: "desc" },
+        select: { createdAt: true },
+      }),
+    ]);
+    return { unreadCount, lastMessageAt: latest?.createdAt ?? null };
+  }));
   res.json({
-    batches: enrollments.map((e) => ({ ...e.batch, joinedAt: e.joinedAt })),
+    batches: enrollments.map((e, i) => ({ ...e.batch, joinedAt: e.joinedAt, ...activity[i] })),
   });
 });
 

@@ -59,7 +59,7 @@ app.use((req, res, next) => {
       "max-age=31536000; includeSubDomains"
     );
   }
-  if (req.path.startsWith("/api/auth") || req.path.startsWith("/api/admin")) {
+  if (req.path.startsWith("/api/")) {
     res.setHeader("Cache-Control", "no-store");
   }
   next();

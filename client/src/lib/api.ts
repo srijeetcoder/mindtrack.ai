@@ -275,7 +275,7 @@ export class ApiError extends Error {
   }
 }
 
-export interface Batch { id: string; name: string; code: string; createdAt: string; studentCount: number }
+export interface Batch { id: string; name: string; code: string; createdAt: string; studentCount: number; unreadCount?: number; lastMessageAt?: string | null }
 export interface BatchStudent { id: string; name: string; email: string; joinedAt: string }
 export interface CommonMisconception { misconceptionKey: string; topic: string; description: string; totalStudents: number; activeCount: number; reinforcingCount: number; masteredCount: number }
 export type BatchMaterialKind = "SYLLABUS" | "NOTE" | "LINK";
@@ -285,7 +285,7 @@ export interface BatchMessage {
   sender: { id: string; name: string; role: string };
   recipient: { id: string; name: string; role: string } | null;
 }
-export interface MyBatch { id: string; name: string; code: string; teacher: { id: string; name: string }; joinedAt: string }
+export interface MyBatch { id: string; name: string; code: string; teacher: { id: string; name: string }; joinedAt: string; unreadCount?: number; lastMessageAt?: string | null }
 export interface BatchMate { id: string; name: string; joinedAt: string; isYou: boolean }
 export interface Peer { id: string; name: string; batchId: string; batchName: string; publicKey: string | null; unread: number }
 export interface PeerMessage { id: string; batchId: string; senderId: string; recipientId: string; ciphertext: string; iv: string; createdAt: string; readAt: string | null }
@@ -296,11 +296,11 @@ export type OtpPurpose = "VERIFY" | "RESET";
 
 // Silent bounded retry for transient failures (no countdown UI):
 // first retry immediate, then backoff+jitter, max 9 attempts / ~2.5 min.
-async function apiFetch<T>(path: string, init: RequestInit = {}, retryTransient = false): Promise<T> {
+async function apiFetch<T>(path: string, init: RequestInit = {}, retryTransient = false, timeoutMs?: number): Promise<T> {
   const started = Date.now();
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await apiFetchOnce<T>(path, init);
+      return await apiFetchOnce<T>(path, init, timeoutMs);
     } catch (error) {
       const status = error instanceof ApiError ? error.status : null;
       const transient = status === null || status === 408 || status === 409 || status === 425 || status === 429 || status >= 500;
@@ -338,7 +338,8 @@ async function apiFetchOnce<T>(path: string, init: RequestInit = {}, timeoutMs?:
   }
 
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && token && !path.startsWith("/api/auth/")) {
+  if (res.status === 401 && token &&
+      !/^\/api\/auth\/(login|register|judge-demo|verify-email|resend-otp|forgot-password|reset-password)/.test(path)) {
     window.dispatchEvent(new CustomEvent("mindtrack:session-expired"));
   }
   if (!res.ok) {
@@ -417,7 +418,7 @@ export const api = {
     });
   },
   myBatches() {
-    return apiFetch<{ batches: MyBatch[] }>("/api/auth/my-batches");
+    return apiFetch<{ batches: MyBatch[] }>("/api/auth/my-batches", {}, false, 10_000);
   },
   batchMates(batchId: string) {
     return apiFetch<{ mates: BatchMate[] }>(`/api/auth/my-batches/${batchId}/mates`);
@@ -426,7 +427,7 @@ export const api = {
     return apiFetch<{ materials: BatchMaterial[] }>(`/api/auth/my-batches/${batchId}/materials`);
   },
   batchMessages(batchId: string) {
-    return apiFetch<{ messages: BatchMessage[] }>(`/api/auth/my-batches/${batchId}/messages`);
+    return apiFetch<{ messages: BatchMessage[] }>(`/api/auth/my-batches/${batchId}/messages`, {}, false, 10_000);
   },
   sendBatchMessage(batchId: string, body: string) {
     return apiFetch<{ message: BatchMessage }>(`/api/auth/my-batches/${batchId}/messages`, {
@@ -442,7 +443,7 @@ export const api = {
   sendPeerMessage(batchId: string, peerId: string, ciphertext: string, iv: string) { return apiFetch<{ message: PeerMessage }>(`/api/peer-chat/messages/${batchId}/${peerId}`, { method: "POST", body: JSON.stringify({ ciphertext, iv }) }); },
   markPeerRead(messageId: string) { return apiFetch<{ ok: boolean }>(`/api/peer-chat/messages/${messageId}/read`, { method: "PATCH" }); },
   teacherBatches() {
-    return apiFetch<{ batches: Batch[] }>("/api/teacher/batches");
+    return apiFetch<{ batches: Batch[] }>("/api/teacher/batches", {}, false, 10_000);
   },
   createBatch(name: string) {
     return apiFetch<{ batch: Batch }>("/api/teacher/batches", { method: "POST", body: JSON.stringify({ name }) });
@@ -467,7 +468,7 @@ export const api = {
     });
   },
   teacherMessages(batchId: string) {
-    return apiFetch<{ messages: BatchMessage[] }>(`/api/teacher/batches/${batchId}/messages`);
+    return apiFetch<{ messages: BatchMessage[] }>(`/api/teacher/batches/${batchId}/messages`, {}, false, 10_000);
   },
   postAnnouncement(batchId: string, body: string) {
     return apiFetch<{ message: BatchMessage }>(`/api/teacher/batches/${batchId}/announcements`, {

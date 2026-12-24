@@ -44,6 +44,16 @@ function mergeMessages(server: BatchMessage[], local: BatchMessage[]): BatchMess
   return [...server, ...pending].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 }
 
+/** CP21: default to the batch with unread/latest messages, not the oldest.
+ * Duplicate same-name batches otherwise silo messages invisibly. */
+function pickActiveBatch<T extends { id: string; unreadCount?: number; lastMessageAt?: string | null }>(list: T[]): T | null {
+  if (!list.length) return null;
+  const ts = (v?: string | null) => { const n = Date.parse(v ?? ""); return Number.isNaN(n) ? 0 : n; };
+  return [...list].sort((a, b) =>
+    ((b.unreadCount ?? 0) > 0 ? 1 : 0) - ((a.unreadCount ?? 0) > 0 ? 1 : 0) ||
+    ts(b.lastMessageAt) - ts(a.lastMessageAt))[0] ?? list[0];
+}
+
 /**
  * Silent polling: no overlap (next run scheduled after completion),
  * pauses while the tab is hidden, refreshes immediately on return.
@@ -69,7 +79,8 @@ function usePolling(fn: () => Promise<void>, intervalMs: number, active: boolean
       if (!document.hidden && !inFlight) { window.clearTimeout(timer); void run(); }
     };
     document.addEventListener("visibilitychange", onVisible);
-    return () => { stopped = true; window.clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
+    window.addEventListener("focus", onVisible);
+    return () => { stopped = true; window.clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("focus", onVisible); };
   }, [intervalMs, active]);
 }
 
@@ -112,6 +123,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   const [directBody, setDirectBody] = useState("");
   const [sendingDirect, setSendingDirect] = useState(false);
   const [directError, setDirectError] = useState<string | null>(null);
+  const [liveError, setLiveError] = useState(false);
 
   const selected = batches.find((b) => b.id === selectedId) ?? null;
   const announcements = useMemo(() => messages.filter((m) => m.recipient === null), [messages]);
@@ -142,23 +154,21 @@ export function TeacherDashboard({ userName }: { userName: string }) {
       if (s.status === "fulfilled") setStudents(s.value.students);
       if (m.status === "fulfilled") setMistakes(m.value.misconceptions);
       if (mat.status === "fulfilled") setMaterials(mat.value.materials);
-      if (msg.status === "fulfilled") setMessages(msg.value.messages);
+      if (msg.status === "fulfilled") setMessages((prev) => mergeMessages(msg.value.messages, prev));
       if ([s, m, mat, msg].every((r) => r.status === "rejected")) setError(t("teacher.loadError"));
     } finally {
       setDetailLoading(false);
     }
   }, [t]);
 
-  const teacherInitRef = useRef(false);
   useEffect(() => {
-    if (teacherInitRef.current) return;
-    teacherInitRef.current = true;
     let alive = true;
     api.teacherBatches()
       .then(({ batches: list }) => {
         if (!alive) return;
         setBatches(list);
-        if (list[0]) { setSelectedId(list[0].id); void loadDetail(list[0].id); }
+        const first = pickActiveBatch(list);
+        if (first) { setSelectedId(first.id); void loadDetail(first.id); }
       })
       .catch(() => { if (alive) setError(t("teacher.loadError")); })
       .finally(() => { if (alive) setLoading(false); });
@@ -181,7 +191,9 @@ export function TeacherDashboard({ userName }: { userName: string }) {
     if (s.status === "fulfilled") setIfChanged(setStudents, s.value.students);
     if (m.status === "fulfilled") setIfChanged(setMistakes, m.value.misconceptions);
     if (mat.status === "fulfilled") setIfChanged(setMaterials, mat.value.materials);
+    if (msg.status === "rejected") setLiveError(true);
     if (msg.status === "fulfilled") {
+      setLiveError(false);
       setMessages((prev) => {
         const merged = mergeMessages(msg.value.messages, prev);
         return JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged;
@@ -486,7 +498,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
             onChange={(e) => selectBatch(e.target.value)}
             className="input-field mt-2 min-h-11 w-full px-3 py-2.5 text-sm font-semibold"
           >
-            {batches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {batches.map((b) => <option key={b.id} value={b.id}>{b.name} · {b.code}{(b.unreadCount ?? 0) > 0 ? ` (${b.unreadCount} new)` : ""}</option>)}
           </select>
           {selected && <p className="mt-2 text-xs text-[#65685c]">{t("teacher.studentCount", { count: selected.studentCount })} · {selected.code}</p>}
         </div>
@@ -699,6 +711,8 @@ export function TeacherDashboard({ userName }: { userName: string }) {
 
           {section === "messages" && selected && (
             <>
+              {liveError && <p role="alert" className="alert-error px-4 py-3 text-sm">{t("teacher.liveError")}</p>}
+              <p className="text-sm font-semibold text-[#3c4f3a]">{selected.name} · {selected.code}</p>
               <section className={card} aria-labelledby="teacher-announce-title">
                 <h2 id="teacher-announce-title" className="flex items-center gap-2 font-semibold"><Megaphone className="h-4 w-4 text-[#3c4f3a]" />{t("teacher.announcements")}</h2>
                 {detailLoading ? <Loading label={t("teacher.loading")} />
@@ -790,6 +804,7 @@ export function StudentBatchSection() {
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [liveError, setLiveError] = useState(false);
 
   const selected = batches.find((b) => b.id === selectedId) ?? batches[0] ?? null;
   const announcements = useMemo(() => messages.filter((m) => m.recipient === null), [messages]);
@@ -804,7 +819,7 @@ export function StudentBatchSection() {
       list = (await api.myBatches()).batches;
     }
     setBatches((prev) => (list.length === 0 && prev.length > 0 ? prev : list));
-    setSelectedId((prev) => keepId ?? (prev && list.some((b) => b.id === prev) ? prev : list[0]?.id ?? null));
+    setSelectedId((prev) => keepId ?? (prev && list.some((b) => b.id === prev) ? prev : pickActiveBatch(list)?.id ?? null));
     return list;
   }, []);
 
@@ -864,7 +879,8 @@ export function StudentBatchSection() {
     if (studentSelectedRef.current !== batchId) return;
     if (m.status === "fulfilled") setIfChanged(setMates, m.value.mates);
     if (n.status === "fulfilled") setIfChanged(setMaterials, n.value.materials);
-    if (msg.status === "fulfilled") applyStudentMessages(batchId, msg.value.messages);
+    if (msg.status === "rejected") setLiveError(true);
+    if (msg.status === "fulfilled") { setLiveError(false); applyStudentMessages(batchId, msg.value.messages); }
   }, [selected, applyStudentMessages]);
 
   usePolling(refreshStudentLive, 3000, !!selected && !loading);
@@ -920,7 +936,7 @@ export function StudentBatchSection() {
               <button key={batch.id} type="button" role="tab" aria-selected={selected?.id === batch.id}
                 onClick={() => setSelectedId(batch.id)}
                 className={`min-h-11 rounded-full px-4 text-sm font-semibold transition ${selected?.id === batch.id ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6] text-[#4c5044] hover:bg-[#F1F0EA]"}`}>
-                {batch.name}
+                {batch.name} · {batch.code}{(batch.unreadCount ?? 0) > 0 ? ` (${batch.unreadCount} new)` : ""}
               </button>
             ))}
           </div>
@@ -1013,6 +1029,7 @@ export function StudentBatchSection() {
 
           <section className={`${card} lg:col-span-2`} aria-labelledby="messages-title">
             <h3 id="messages-title" className="flex items-center gap-2 font-semibold"><MessageCircle className="h-5 w-5 text-[#3c4f3a]" />{t("batches.messages")}</h3>
+            {liveError && <p role="alert" className="alert-error mt-3 px-4 py-3 text-sm">{t("batches.liveError")}</p>}
             {thread.length === 0 ? <p className={`mt-3 ${muted}`}>{t("batches.messagesNone")}</p> : (
               <ul className="mt-4 space-y-2.5" aria-live="polite">
                 {thread.map((m) => {

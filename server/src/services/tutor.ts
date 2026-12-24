@@ -835,6 +835,21 @@ export function parseSandboxQuestionId(id:string):SandboxQuestion|null{
  try{const q=JSON.parse(Buffer.from(parts[1],"base64url").toString()) as SandboxQuestion; return q.exp>Date.now()?q:null}catch{return null}
 }
 
+/** CP21: subjects usually have no batchId, which silently disabled batch
+ * syllabus grounding. Fall back to an enrolled batch that actually has
+ * SYLLABUS material, else the most recent enrollment. */
+async function enrolledBatchId(studentId: string): Promise<string | null> {
+  const enrollments = await prisma.enrollment.findMany({
+    where: { studentId }, orderBy: { joinedAt: "desc" }, select: { batchId: true },
+  });
+  if (!enrollments.length) return null;
+  const withSyllabus = await prisma.batchMaterial.findFirst({
+    where: { batchId: { in: enrollments.map((e) => e.batchId) }, kind: "SYLLABUS" },
+    orderBy: { uploadedAt: "desc" }, select: { batchId: true },
+  });
+  return withSyllabus?.batchId ?? enrollments[0].batchId;
+}
+
 async function resolveTutoringContext(
   studentId: string,
   input: NextQuestionInput
@@ -851,7 +866,7 @@ async function resolveTutoringContext(
     if (!topic) throw new TutorError(404, "Topic not found");
     return {
       topic: topic.title,
-      batchId: topic.subject.batchId ?? null,
+      batchId: topic.subject.batchId ?? await enrolledBatchId(studentId),
       subjectId: topic.subjectId,
       topicId: topic.id,
     };
@@ -871,7 +886,7 @@ async function resolveTutoringContext(
     if (!topic) throw new TutorError(404, "Topic not found");
     return {
       topic: topic.title,
-      batchId: subject.batchId ?? null,
+      batchId: subject.batchId ?? await enrolledBatchId(studentId),
       subjectId: input.subjectId,
       topicId: topic.id,
     };
@@ -928,11 +943,14 @@ export async function getNextQuestion(
     })),
   ];
 
-  // Retrieve student memories via Geniffy briefing (historical context only)
-  const studentBriefing = await recallBriefingAsContext(studentId, topic);
-  const batchContext = batchId
-    ? await recall_batch_context(batchId, topic).catch(() => "")
-    : "";
+  // Retrieve student memories via Geniffy briefing (historical context only).
+  // CP21.1: parallel + fail-soft both — Geniffy down must not kill the question.
+  const [briefingRes, batchRes] = await Promise.allSettled([
+    recallBriefingAsContext(studentId, topic),
+    batchId ? recall_batch_context(batchId, topic) : Promise.resolve(""),
+  ]);
+  const studentBriefing = briefingRes.status === "fulfilled" ? briefingRes.value : "";
+  const batchContext = batchRes.status === "fulfilled" ? batchRes.value : "";
 
   // Find an active or reinforcing misconception on this topic to target.
   // MASTERED misconceptions are explicitly excluded from targeting.

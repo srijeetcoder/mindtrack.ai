@@ -297,7 +297,11 @@ export default function App() {
   useEffect(() => {
     const onExpired = () => { if (userRef.current) logout(); };
     const onStorage = (e: StorageEvent) => {
-      if (e.key === "mindtrack_token" && !e.newValue && userRef.current) logout();
+      // CP21: only log out if the removed persistent token was THIS tab's
+      // account; another tab (teacher vs student) logging out must not
+      // kill this tab's tab-scoped session.
+      if (e.key === "mindtrack_token" && !e.newValue && userRef.current &&
+          e.oldValue && e.oldValue === getStoredToken()) logout();
     };
     window.addEventListener("mindtrack:session-expired", onExpired);
     window.addEventListener("storage", onStorage);

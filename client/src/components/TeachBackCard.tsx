@@ -87,7 +87,7 @@ export function TeachBackCard({ misconceptionId, onDone }: { misconceptionId: st
           {listening && <span className="text-xs font-medium text-[#3c4f3a]" aria-live="polite">{t("teachBack.voiceListening")}</span>}
           <button
             type="button"
-            disabled={submitting}
+            disabled={submitting || listening}
             aria-busy={submitting}
             onClick={() => void submit()}
             className="btn-primary mt-3 min-h-11 px-4 py-2 text-xs"

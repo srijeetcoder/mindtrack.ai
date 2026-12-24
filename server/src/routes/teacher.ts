@@ -104,10 +104,25 @@ router.get("/batches", async (req, res) => {
     },
     orderBy: { createdAt: "asc" },
   });
+  // CP21: unread + latest-message activity per batch, so duplicate
+  // same-name batches can't silently hide messages in the unselected one.
+  const activity = await Promise.all(batches.map(async (batch) => {
+    const [unreadCount, latest] = await Promise.all([
+      prisma.batchMessage.count({
+        where: { batchId: batch.id, recipientId: req.user!.id, readAt: null },
+      }),
+      prisma.batchMessage.findFirst({
+        where: { batchId: batch.id }, orderBy: { createdAt: "desc" },
+        select: { createdAt: true },
+      }),
+    ]);
+    return { unreadCount, lastMessageAt: latest?.createdAt ?? null };
+  }));
   res.json({
-    batches: batches.map(({ _count, ...batch }) => ({
+    batches: batches.map(({ _count, ...batch }, i) => ({
       ...batch,
       studentCount: _count.enrollments,
+      ...activity[i],
     })),
   });
 });

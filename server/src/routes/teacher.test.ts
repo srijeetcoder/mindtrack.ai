@@ -369,6 +369,55 @@ describe("Teacher network (CP1)", () => {
     expect(again.status).toBe(201);
   });
 
+  it("CP21: exact screenshot sequence both ways + duplicate-batch unread visibility", async () => {
+    const student = await prisma.user.findUnique({ where: { email: studentEmail } });
+    // student -> teacher, teacher poll sees it
+    const s1 = await request(testApp).post(`/api/auth/my-batches/${batchId}/messages`)
+      .set("Authorization", `Bearer ${studentToken}`).send({ body: "Hi sir" });
+    expect(s1.status).toBe(201);
+    const teacherPoll = await request(testApp).get(`/api/teacher/batches/${batchId}/messages`)
+      .set("Authorization", `Bearer ${teacherToken}`);
+    expect(teacherPoll.body.messages.some((m: { id: string }) => m.id === s1.body.message.id)).toBe(true);
+    // teacher -> student, student poll sees it; announcement too
+    const t1 = await request(testApp)
+      .post(`/api/teacher/batches/${batchId}/students/${student!.id}/messages`)
+      .set("Authorization", `Bearer ${teacherToken}`).send({ body: "hi sir" });
+    expect(t1.status).toBe(201);
+    const ann = await request(testApp).post(`/api/teacher/batches/${batchId}/announcements`)
+      .set("Authorization", `Bearer ${teacherToken}`).send({ body: "CP21 announcement" });
+    expect(ann.status).toBe(201);
+    const studentPoll = await request(testApp).get(`/api/auth/my-batches/${batchId}/messages`)
+      .set("Authorization", `Bearer ${studentToken}`);
+    const bodies = studentPoll.body.messages.map((m: { body: string }) => m.body);
+    expect(bodies).toContain("Hi sir");
+    expect(bodies).toContain("hi sir");
+    expect(bodies).toContain("CP21 announcement");
+    // Duplicate same-name batch: message there must surface as unread +
+    // latest activity in BOTH batch lists, never silently hidden.
+    const dup = await request(testApp).post("/api/teacher/batches")
+      .set("Authorization", `Bearer ${teacherToken}`).send({ name: "Class 9 maths" });
+    expect(dup.status).toBe(201);
+    const dupId = dup.body.batch.id as string;
+    const add = await request(testApp).post(`/api/teacher/batches/${dupId}/students`)
+      .set("Authorization", `Bearer ${teacherToken}`).send({ email: studentEmail });
+    expect(add.status).toBe(201);
+    const dupMsg = await request(testApp).post(`/api/auth/my-batches/${dupId}/messages`)
+      .set("Authorization", `Bearer ${studentToken}`).send({ body: "in duplicate batch" });
+    expect(dupMsg.status).toBe(201);
+    const teacherList = await request(testApp).get("/api/teacher/batches")
+      .set("Authorization", `Bearer ${teacherToken}`);
+    const dupRow = teacherList.body.batches.find((b: { id: string }) => b.id === dupId);
+    expect(dupRow.unreadCount).toBeGreaterThanOrEqual(1);
+    expect(dupRow.lastMessageAt).toBeTruthy();
+    expect(dupRow.code).toBeTruthy();
+    const studentList = await request(testApp).get("/api/auth/my-batches")
+      .set("Authorization", `Bearer ${studentToken}`);
+    const studentDup = studentList.body.batches.find((b: { id: string }) => b.id === dupId);
+    expect(studentDup).toBeTruthy();
+    expect(studentDup.lastMessageAt).toBeTruthy();
+    expect(studentDup.code).toBe(dupRow.code);
+  });
+
   it("manual subject create with topics is atomic (Add Subject regression)", async () => {
     const res = await request(testApp).post("/api/subjects")
       .set("Authorization", `Bearer ${studentToken}`)

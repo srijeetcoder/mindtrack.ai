@@ -1,0 +1,34 @@
+# OPTIONAL local-dev convenience only. The finale demo runs natively
+# (npm run dev in server/ + client/); Docker is NOT required and should
+# not be installed on a borrowed finale laptop just for this.
+# Usage: docker compose up --build   -> client http://localhost:5173
+# Server env (GEMINI_API_KEY, GENIFFY_API_KEY, JWT_SECRET, ...) is read
+# from server/.env if present; DATABASE_URL is forced to the SQLite volume.
+services:
+  server:
+    build: ./server
+    ports:
+      - "3001:3001"
+    env_file:
+      - path: ./server/.env
+        required: false
+    environment:
+      PORT: "3001"
+      DATABASE_URL: "file:/data/dev.db"
+      DIRECT_URL: "file:/data/dev.db"
+      FRONTEND_ORIGIN: "http://localhost:5173"
+    volumes:
+      - mindtrack-data:/data
+    restart: unless-stopped
+  client:
+    build:
+      context: ./client
+      args:
+        VITE_API_BASE_URL: "http://localhost:3001"
+    ports:
+      - "5173:5173"
+    depends_on:
+      - server
+    restart: unless-stopped
+volumes:
+  mindtrack-data:

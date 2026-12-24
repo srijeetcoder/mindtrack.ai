@@ -76,6 +76,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
   }, [subjectId, topicSignature]);
 
   useEffect(() => {
+    photoRequestRef.current += 1; setReadingPhoto(false);
     setQuestion(null);
     setResult(null);
     setError(null);
@@ -103,6 +104,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
 
   function selectTopic(nextTopicId: string) {
     requestSeqRef.current += 1;
+    photoRequestRef.current += 1; setReadingPhoto(false);
     setTopicId(nextTopicId);
     setQuestion(null);
     setResult(null);
@@ -470,7 +472,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
               )}
 
               {result.misconception && result.misconception.status !== "MASTERED" && (
-                <TeachBackCard misconceptionId={result.misconception.id} onDone={onAttemptCompleted} />
+                <TeachBackCard key={result.misconception.id} misconceptionId={result.misconception.id} onDone={onAttemptCompleted} />
               )}
 
               <button
