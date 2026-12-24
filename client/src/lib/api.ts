@@ -331,6 +331,7 @@ async function apiFetchOnce<T>(path: string, init: RequestInit = {}, timeoutMs?:
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
+      cache: "no-store",
       ...init,
       headers,
       signal: controller?.signal ?? init.signal,
@@ -424,13 +425,13 @@ export const api = {
     return apiFetch<{ batches: MyBatch[] }>("/api/auth/my-batches", {}, false, 10_000);
   },
   batchMates(batchId: string) {
-    return apiFetch<{ mates: BatchMate[] }>(`/api/auth/my-batches/${batchId}/mates`);
+    return apiFetch<{ mates: BatchMate[] }>(`/api/auth/my-batches/${batchId}/mates`, {}, false, 5000);
   },
   batchMaterials(batchId: string) {
-    return apiFetch<{ materials: BatchMaterial[] }>(`/api/auth/my-batches/${batchId}/materials`);
+    return apiFetch<{ materials: BatchMaterial[] }>(`/api/auth/my-batches/${batchId}/materials`, {}, false, 5000);
   },
   batchMessages(batchId: string) {
-    return apiFetch<{ messages: BatchMessage[] }>(`/api/auth/my-batches/${batchId}/messages`, {}, false, 10_000);
+    return apiFetch<{ messages: BatchMessage[] }>(`/api/auth/my-batches/${batchId}/messages`, {}, false, 5000);
   },
   sendBatchMessage(batchId: string, body: string) {
     return apiFetch<{ message: BatchMessage }>(`/api/auth/my-batches/${batchId}/messages`, {
@@ -458,7 +459,7 @@ export const api = {
     );
   },
   teacherStudents(batchId: string) {
-    return apiFetch<{ students: BatchStudent[] }>(`/api/teacher/batches/${batchId}/students`);
+    return apiFetch<{ students: BatchStudent[] }>(`/api/teacher/batches/${batchId}/students`, {}, false, 5000);
   },
   addBatchStudent(batchId: string, email: string) {
     return apiFetch<{ student: BatchStudent }>(`/api/teacher/batches/${batchId}/students`, {
@@ -469,7 +470,7 @@ export const api = {
     return apiFetch<{ ok: boolean }>(`/api/teacher/batches/${batchId}/students/${studentId}`, { method: "DELETE" });
   },
   teacherMaterials(batchId: string) {
-    return apiFetch<{ materials: BatchMaterial[] }>(`/api/teacher/batches/${batchId}/materials`);
+    return apiFetch<{ materials: BatchMaterial[] }>(`/api/teacher/batches/${batchId}/materials`, {}, false, 5000);
   },
   addBatchMaterial(batchId: string, title: string, content: string, kind: BatchMaterialKind = "SYLLABUS") {
     return apiFetch<{ material: BatchMaterial; geniffyStatus: "synced" | "unavailable" | "not_applicable" }>(`/api/teacher/batches/${batchId}/materials`, {
@@ -477,7 +478,7 @@ export const api = {
     });
   },
   teacherMessages(batchId: string) {
-    return apiFetch<{ messages: BatchMessage[] }>(`/api/teacher/batches/${batchId}/messages`, {}, false, 10_000);
+    return apiFetch<{ messages: BatchMessage[] }>(`/api/teacher/batches/${batchId}/messages`, {}, false, 5000);
   },
   postAnnouncement(batchId: string, body: string) {
     return apiFetch<{ message: BatchMessage }>(`/api/teacher/batches/${batchId}/announcements`, {
@@ -496,7 +497,7 @@ export const api = {
     return apiFetch<{ ok: boolean }>(`/api/teacher/batches/${batchId}/materials/${materialId}`, { method: "DELETE" });
   },
   teacherMisconceptions(batchId: string) {
-    return apiFetch<{ misconceptions: CommonMisconception[] }>(`/api/teacher/batches/${batchId}/misconceptions`);
+    return apiFetch<{ misconceptions: CommonMisconception[] }>(`/api/teacher/batches/${batchId}/misconceptions`, {}, false, 5000);
   },
   me(timeoutMs = 15_000) {
     return apiFetchOnce<{ user: AuthUser }>("/api/auth/me", {}, timeoutMs);

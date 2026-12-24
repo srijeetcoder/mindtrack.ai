@@ -9,6 +9,7 @@ import {
   type Batch, type BatchMaterial, type BatchMaterialKind, type BatchMessage,
   type BatchMate, type BatchStudent, type CommonMisconception, type MyBatch,
 } from "../lib/api";
+import { createPoller } from "../lib/polling";
 
 const card = "rounded-[22px] border border-[#e3dfd2] bg-white/80 p-5 shadow-[0_8px_28px_rgba(42,45,36,.045)] backdrop-blur-[14px] sm:p-6";
 const input = "input-field min-h-11 w-full px-3.5 py-2.5 text-sm";
@@ -71,32 +72,24 @@ function pickActiveBatch<T extends { id: string; unreadCount?: number; lastMessa
 }
 
 /**
- * Silent polling: no overlap (next run scheduled after completion),
- * pauses while the tab is hidden, refreshes immediately on return.
+ * CP23: polling scheduler lives in lib/polling (unit-tested). Next tick is
+ * scheduled at run start and a wedged run cannot block polling forever.
  */
 function usePolling(fn: () => Promise<void>, intervalMs: number, active: boolean) {
   const ref = useRef(fn);
   ref.current = fn;
   useEffect(() => {
     if (!active) return;
-    let stopped = false;
-    let inFlight = false;
-    let timer: number | undefined;
-    const run = async () => {
-      if (stopped || inFlight) return;
-      if (document.hidden) { timer = window.setTimeout(() => void run(), 1000); return; }
-      inFlight = true;
-      try { await ref.current(); } catch { /* silent: next poll retries */ }
-      inFlight = false;
-      if (!stopped) timer = window.setTimeout(() => void run(), intervalMs);
-    };
-    timer = window.setTimeout(() => void run(), intervalMs);
-    const onVisible = () => {
-      if (!document.hidden && !inFlight) { window.clearTimeout(timer); void run(); }
-    };
+    const poller = createPoller(() => ref.current(), { intervalMs });
+    poller.start();
+    const onVisible = () => { if (!document.hidden) poller.trigger(); };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
-    return () => { stopped = true; window.clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("focus", onVisible); };
+    return () => {
+      poller.stop();
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
   }, [intervalMs, active]);
 }
 
@@ -140,6 +133,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   const [sendingDirect, setSendingDirect] = useState(false);
   const [directError, setDirectError] = useState<string | null>(null);
   const [liveError, setLiveError] = useState(false);
+  const [liveAt, setLiveAt] = useState<string | null>(null);
   const [mergePrimaryByGroup, setMergePrimaryByGroup] = useState<Record<string, string>>({});
   const [mergingGroup, setMergingGroup] = useState<string | null>(null);
 
@@ -159,6 +153,15 @@ export function TeacherDashboard({ userName }: { userName: string }) {
       (m) => m.recipient !== null && (m.sender.id === chatStudent.id || m.recipient.id === chatStudent.id),
     );
   }, [messages, chatStudent]);
+
+  const teacherThreadRef = useRef<HTMLUListElement | null>(null);
+  const teacherThreadLenRef = useRef(0);
+  useEffect(() => {
+    if (thread.length > teacherThreadLenRef.current) {
+      teacherThreadRef.current?.lastElementChild?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    teacherThreadLenRef.current = thread.length;
+  }, [thread.length]);
 
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selectedId;
@@ -196,32 +199,46 @@ export function TeacherDashboard({ userName }: { userName: string }) {
 
 
   const markedReadRef = useRef<Set<string>>(new Set());
-  // Silent background refresh: updates state only when data actually changed,
-  // so composer drafts, scroll position and open sections are untouched.
-  const refreshLive = useCallback(async () => {
+  const teacherMsgGenRef = useRef(0);
+  const teacherMsgAppliedRef = useRef(0);
+  // CP23: messages poll on their own fast lane. Previously one
+  // Promise.allSettled over batches/students/misconceptions/materials/
+  // messages meant a single hung call (several had no timeout) blocked
+  // message application and every later poll.
+  const refreshTeacherMessages = useCallback(async () => {
     if (!selectedId) return;
     const batchId = selectedId;
-    const [list, s, m, mat, msg] = await Promise.allSettled([
-      api.teacherBatches(), api.teacherStudents(batchId), api.teacherMisconceptions(batchId),
-      api.teacherMaterials(batchId), api.teacherMessages(batchId),
-    ]);
-    if (list.status === "fulfilled") setIfChanged(setBatches, list.value.batches);
-    if (selectedIdRef.current !== batchId) return;
-    if (s.status === "fulfilled") setIfChanged(setStudents, s.value.students);
-    if (m.status === "fulfilled") setIfChanged(setMistakes, m.value.misconceptions);
-    if (mat.status === "fulfilled") setIfChanged(setMaterials, mat.value.materials);
-    if (msg.status === "rejected") setLiveError(true);
-    if (msg.status === "fulfilled") {
+    const gen = ++teacherMsgGenRef.current;
+    try {
+      const { messages: incoming } = await api.teacherMessages(batchId);
+      if (selectedIdRef.current !== batchId || gen < teacherMsgAppliedRef.current) return;
+      teacherMsgAppliedRef.current = gen;
       setLiveError(false);
+      setLiveAt(new Date().toLocaleTimeString());
       setMessages((prev) => {
-        const merged = mergeMessages(msg.value.messages, prev);
+        const merged = mergeMessages(incoming, prev);
         return JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged;
       });
+    } catch {
+      if (selectedIdRef.current === batchId) setLiveError(true);
     }
   }, [selectedId]);
 
-  // 3s while reading messages, 10s elsewhere for unread/overview badges.
-  usePolling(refreshLive, section === "messages" ? 3000 : 10000, !!selectedId && !loading);
+  const refreshLive = useCallback(async () => {
+    if (!selectedId) return;
+    const batchId = selectedId;
+    const apply = <T,>(promise: Promise<T>, fn: (value: T) => void) =>
+      promise.then((value) => { if (selectedIdRef.current === batchId) fn(value); }).catch(() => undefined);
+    await Promise.allSettled([
+      api.teacherBatches().then(({ batches: list }) => setIfChanged(setBatches, list)).catch(() => undefined),
+      apply(api.teacherStudents(batchId), ({ students: list }) => setIfChanged(setStudents, list)),
+      apply(api.teacherMisconceptions(batchId), ({ misconceptions: list }) => setIfChanged(setMistakes, list)),
+      apply(api.teacherMaterials(batchId), ({ materials: list }) => setIfChanged(setMaterials, list)),
+    ]);
+  }, [selectedId]);
+
+  usePolling(refreshTeacherMessages, 1500, !!selectedId && !loading);
+  usePolling(refreshLive, section === "messages" ? 10000 : 10000, !!selectedId && !loading);
 
   // Auto-mark student messages read while the conversation is open.
   useEffect(() => {
@@ -810,7 +827,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
 
           {section === "messages" && selected && (
             <>
-              {liveError && <p role="alert" className="alert-error px-4 py-3 text-sm">{t("teacher.liveError")}</p>}
+              {liveError ? <p role="alert" className="alert-error px-4 py-3 text-sm">{t("teacher.liveError")}</p> : liveAt && <p role="status" className="px-1 text-xs font-medium text-[#65685c]"><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#5a7d4f] align-middle" />{t("teacher.liveUpdated", { time: liveAt })}</p>}
               <p className="text-sm font-semibold text-[#3c4f3a]">{selected.name} · {selected.code}</p>
               <section className={card} aria-labelledby="teacher-announce-title">
                 <h2 id="teacher-announce-title" className="flex items-center gap-2 font-semibold"><Megaphone className="h-4 w-4 text-[#3c4f3a]" />{t("teacher.announcements")}</h2>
@@ -851,7 +868,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
                     {detailLoading ? <Loading label={t("teacher.loading")} />
                     : thread.length === 0 ? <p className={`mt-4 ${muted}`}>{t("teacher.noMessages")}</p>
                     : (
-                      <ul className="mt-4 space-y-2.5" aria-live="polite">
+                      <ul ref={teacherThreadRef} className="mt-4 space-y-2.5" aria-live="polite">
                         {thread.map((m) => {
                           const mine = m.sender.role === "TEACHER";
                           return (
@@ -904,6 +921,7 @@ export function StudentBatchSection() {
   const [sending, setSending] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [liveError, setLiveError] = useState(false);
+  const [liveAt, setLiveAt] = useState<string | null>(null);
   const [mergePrimaryByGroup, setMergePrimaryByGroup] = useState<Record<string, string>>({});
   const [mergingGroup, setMergingGroup] = useState<string | null>(null);
 
@@ -916,6 +934,15 @@ export function StudentBatchSection() {
   const thread = useMemo(() => messages.filter((m) => m.recipient !== null), [messages]);
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(i18n.language === "bn" ? "bn-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric" });
   const fmtTime = (iso: string) => new Date(iso).toLocaleString(i18n.language === "bn" ? "bn-IN" : "en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+  const studentThreadRef = useRef<HTMLUListElement | null>(null);
+  const studentThreadLenRef = useRef(0);
+  useEffect(() => {
+    if (thread.length > studentThreadLenRef.current) {
+      studentThreadRef.current?.lastElementChild?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    studentThreadLenRef.current = thread.length;
+  }, [thread.length]);
 
   const loadBatches = useCallback(async (keepId?: string) => {
     let { batches: list } = await api.myBatches();
@@ -973,22 +1000,39 @@ export function StudentBatchSection() {
   }, [selected?.id, t, applyStudentMessages]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
-  // Live updates while My Batch is open: messages, announcements, mates, notes.
+  // CP23: fast independent message lane (see teacher note above).
+  const studentMsgGenRef = useRef(0);
+  const studentMsgAppliedRef = useRef(0);
+  const refreshStudentMessages = useCallback(async () => {
+    if (!selected) return;
+    const batchId = selected.id;
+    const gen = ++studentMsgGenRef.current;
+    try {
+      const { messages: incoming } = await api.batchMessages(batchId);
+      if (studentSelectedRef.current !== batchId || gen < studentMsgAppliedRef.current) return;
+      studentMsgAppliedRef.current = gen;
+      setLiveError(false);
+      setLiveAt(new Date().toLocaleTimeString());
+      applyStudentMessages(batchId, incoming);
+    } catch {
+      if (studentSelectedRef.current === batchId) setLiveError(true);
+    }
+  }, [selected, applyStudentMessages]);
+
   const refreshStudentLive = useCallback(async () => {
     if (!selected) return;
     const batchId = selected.id;
-    const [list, m, n, msg] = await Promise.allSettled([
-      api.myBatches(), api.batchMates(batchId), api.batchMaterials(batchId), api.batchMessages(batchId),
+    const apply = <T,>(promise: Promise<T>, fn: (value: T) => void) =>
+      promise.then((value) => { if (studentSelectedRef.current === batchId) fn(value); }).catch(() => undefined);
+    await Promise.allSettled([
+      api.myBatches().then(({ batches: list }) => { if (list.length > 0) setIfChanged(setBatches, list); }).catch(() => undefined),
+      apply(api.batchMates(batchId), ({ mates: list }) => setIfChanged(setMates, list)),
+      apply(api.batchMaterials(batchId), ({ materials: list }) => setIfChanged(setMaterials, list)),
     ]);
-    if (list.status === "fulfilled" && list.value.batches.length > 0) setIfChanged(setBatches, list.value.batches);
-    if (studentSelectedRef.current !== batchId) return;
-    if (m.status === "fulfilled") setIfChanged(setMates, m.value.mates);
-    if (n.status === "fulfilled") setIfChanged(setMaterials, n.value.materials);
-    if (msg.status === "rejected") setLiveError(true);
-    if (msg.status === "fulfilled") { setLiveError(false); applyStudentMessages(batchId, msg.value.messages); }
-  }, [selected, applyStudentMessages]);
+  }, [selected]);
 
-  usePolling(refreshStudentLive, 3000, !!selected && !loading);
+  usePolling(refreshStudentMessages, 1500, !!selected && !loading);
+  usePolling(refreshStudentLive, 10000, !!selected && !loading);
 
   async function join(e: React.FormEvent) {
     e.preventDefault();
@@ -1140,9 +1184,9 @@ export function StudentBatchSection() {
 
           <section className={`${card} lg:col-span-2`} aria-labelledby="messages-title">
             <h3 id="messages-title" className="flex items-center gap-2 font-semibold"><MessageCircle className="h-5 w-5 text-[#3c4f3a]" />{t("batches.messages")}</h3>
-            {liveError && <p role="alert" className="alert-error mt-3 px-4 py-3 text-sm">{t("batches.liveError")}</p>}
+            {liveError ? <p role="alert" className="alert-error mt-3 px-4 py-3 text-sm">{t("batches.liveError")}</p> : liveAt && <p role="status" className="mt-3 px-1 text-xs font-medium text-[#65685c]"><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#5a7d4f] align-middle" />{t("batches.liveUpdated", { time: liveAt })}</p>}
             {thread.length === 0 ? <p className={`mt-3 ${muted}`}>{t("batches.messagesNone")}</p> : (
-              <ul className="mt-4 space-y-2.5" aria-live="polite">
+              <ul ref={studentThreadRef} className="mt-4 space-y-2.5" aria-live="polite">
                 {thread.map((m) => {
                   const mine = m.sender.role === "STUDENT";
                   return (

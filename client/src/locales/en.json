@@ -161,7 +161,8 @@
     "merging": "Merging…",
     "mergeConfirm": "Merge {{codes}} into {{name}} ({{code}})? Students, messages, notes and subjects will move, and the duplicate batch will be deleted.",
     "mergeDone": "Duplicates merged into {{name}} ({{code}}). Messages are together now.",
-    "mergeError": "Could not merge those batches. Please try again."
+    "mergeError": "Could not merge those batches. Please try again.",
+    "liveUpdated": "Live · updated {{time}}"
   },
   "nav": {
     "home": "Home",
@@ -998,7 +999,8 @@
     "joinAnother": "Join another batch",
     "detailLoading": "Loading your batch…",
     "detailError": "Could not load this batch. Please refresh.",
-    "duplicateWarning": "Duplicate batches named “{{name}}”: {{codes}}. Messages may be in the other batch — ask your teacher to merge them."
+    "duplicateWarning": "Duplicate batches named “{{name}}”: {{codes}}. Messages may be in the other batch — ask your teacher to merge them.",
+    "liveUpdated": "Live · updated {{time}}"
   },
   "revision": {
     "title": "Due today",
