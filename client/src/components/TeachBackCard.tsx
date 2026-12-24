@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MathText } from "./MathText";
 import { useTranslation } from "react-i18next";
 import { Loader2, MessagesSquare, Mic, Square } from "lucide-react";
@@ -17,7 +17,7 @@ export function TeachBackCard({ misconceptionId, onDone }: { misconceptionId: st
   const recognitionRef = useRef<{ stop: () => void } | null>(null);
   type SpeechRecognitionCtor = new () => {
     lang: string; interimResults: boolean; continuous: boolean;
-    onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+    onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
     onerror: (() => void) | null; onend: (() => void) | null; start: () => void; stop: () => void;
   };
   function toggleVoice() {
@@ -29,7 +29,7 @@ export function TeachBackCard({ misconceptionId, onDone }: { misconceptionId: st
     rec.lang = lang === "bn" ? "bn-IN" : "en-IN"; rec.interimResults = true; rec.continuous = true;
     rec.onresult = (e) => {
       let finalText = "";
-      for (let i = 0; i < e.results.length; i++) if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+      for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
       if (finalText) setExplanation(prev => `${prev}${prev && !prev.endsWith(" ") ? " " : ""}${finalText}`.slice(0,3000));
     };
     rec.onerror = () => { setVoiceError(t("teachBack.voiceError")); setListening(false); };
@@ -38,7 +38,10 @@ export function TeachBackCard({ misconceptionId, onDone }: { misconceptionId: st
     try { rec.start(); } catch { setVoiceError(t("teachBack.voiceError")); setListening(false); }
   }
 
+  useEffect(() => () => { try { recognitionRef.current?.stop(); } catch { /* already stopped */ } }, []);
   async function submit() {
+    try { recognitionRef.current?.stop(); } catch { /* already stopped */ }
+    setListening(false);
     if (explanation.trim().length < 20) {
       setError(t("teachBack.tooShort"));
       return;
@@ -50,7 +53,7 @@ export function TeachBackCard({ misconceptionId, onDone }: { misconceptionId: st
       setResult(res);
       onDone?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("teachBack.tooShort"));
+      setError(t("teachBack.submitError"));
     } finally {
       setSubmitting(false);
     }

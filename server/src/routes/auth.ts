@@ -31,11 +31,11 @@ const registerSchema = z.object({
   password: z.string().min(8).max(128),
   preferredLang: z.enum(["en", "bn"]).optional().default("en"),
   role: z.enum(["STUDENT", "TEACHER"]).optional().default("STUDENT"),
-  batchCode: z.string().trim().min(1).max(64).optional(),
+  batchCode: z.string().trim().min(1).max(64).transform((v) => v.toUpperCase()).optional(),
 });
 
 const joinBatchSchema = z.object({
-  batchCode: z.string().trim().min(1).max(64),
+  batchCode: z.string().trim().min(1).max(64).transform((v) => v.toUpperCase()),
 });
 
 const loginSchema = z.object({

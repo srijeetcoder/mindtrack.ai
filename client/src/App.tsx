@@ -16,7 +16,7 @@ import { useToast } from "./components/Toast";
 import { TopicQuickAdd } from "./components/TopicQuickAdd";
 import { SmoothExpand } from "./components/SmoothExpand";
 import { MemoryJourney } from "./components/MemoryJourney";
-import { getStoredLanguage, setLanguage } from "./i18n";
+import { setLanguage } from "./i18n";
 import { reloadOnceForChunkError } from "./lib/resilience";
 
 // Heavy views load on demand so the landing page ships a small bundle.
@@ -128,6 +128,7 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     if (userRef.current?.role === "TEACHER") return;
+    const tokenAtStart = getStoredToken();
     const language = asLanguage(i18n.language);
     setDashboardLoading(true);
     try {
@@ -136,6 +137,7 @@ export default function App() {
       const [subjectsResult, dashboardResult] = await Promise.allSettled([
         api.listSubjects(), api.getDashboard(language),
       ]);
+      if (getStoredToken() !== tokenAtStart) return; // account switched mid-refresh
       if (subjectsResult.status === "fulfilled") {
         const nextSubjects = subjectsResult.value;
         setSubjects(nextSubjects);
@@ -162,14 +164,11 @@ export default function App() {
     try {
       const { user: nextUser } = await api.me();
       setUser(nextUser);
-      const storedLanguage = getStoredLanguage();
+      // Account preference wins: shared storage may hold another tab's /
+      // account's language and must not overwrite this user's preference.
       const preferredLanguage = asLanguage(nextUser.preferredLang);
-      const targetLanguage = storedLanguage ?? preferredLanguage;
-      if (asLanguage(i18n.language) !== targetLanguage) {
-        await setLanguage(targetLanguage).catch(() => undefined);
-      }
-      if (storedLanguage && storedLanguage !== preferredLanguage) {
-        void api.updatePreferences({ preferredLang: storedLanguage }).catch(() => undefined);
+      if (asLanguage(i18n.language) !== preferredLanguage) {
+        await setLanguage(preferredLanguage).catch(() => undefined);
       }
       // Dashboard data loads in the background — never block first paint on it.
       if (nextUser.role !== "TEACHER") void refresh();
@@ -268,19 +267,17 @@ export default function App() {
     }
     setUser(nextUser);
     userRef.current = nextUser;
-    const current = asLanguage(i18n.language);
-    if (asLanguage(nextUser.preferredLang) !== current) {
-      try {
-        await api.updatePreferences({ preferredLang: current });
-        setUser((existing) => existing ? { ...existing, preferredLang: current } : existing);
-      } catch {
-        // The interface keeps the selected language even if preference sync is unavailable.
-      }
+    const preferred = asLanguage(nextUser.preferredLang);
+    if (preferred !== asLanguage(i18n.language)) {
+      await setLanguage(preferred).catch(() => undefined);
     }
     if (nextUser.role !== "TEACHER") await refresh();
   }
 
   function logout() {
+    subjectRequestRef.current += 1;
+    setPreferredTopic(null);
+    setSetupPreset(undefined);
     setStoredToken(null);
     setUser(null);
     setDashboard(null);
@@ -294,6 +291,23 @@ export default function App() {
     setTutorVisited(false);
     tutorScrollRef.current = 0;
   }
+
+  // Cross-tab logout + global 401: a revoked/expired session or a logout in
+  // another tab must not leave this tab rendering a stale account.
+  useEffect(() => {
+    const onExpired = () => { if (userRef.current) logout(); };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "mindtrack_token" && !e.newValue && userRef.current) logout();
+    };
+    window.addEventListener("mindtrack:session-expired", onExpired);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("mindtrack:session-expired", onExpired);
+      window.removeEventListener("storage", onStorage);
+    };
+    // logout is stable enough (reads refs/setters only).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function selectSubject(subject: Subject) {
     const requestId = ++subjectRequestRef.current;
@@ -341,7 +355,7 @@ export default function App() {
     const next = i18n.language === "bn" ? "en" : "bn";
     setDashboard(null);
     setDashboardLoading(true);
-    await setLanguage(next);
+    try { await setLanguage(next); } catch { setDashboardLoading(false); toast.notify(t("common.refreshError"), "error"); if (userRef.current?.role !== "TEACHER") await refresh(); return; }
     try {
       await api.updatePreferences({ preferredLang: next });
       setUser((current) => current ? { ...current, preferredLang: next } : current);
@@ -451,7 +465,7 @@ export default function App() {
         </header>
         <main className="relative z-10">
           <Suspense fallback={<ViewFallback />}>
-            <BatchNetworkTeacher userName={user.name} />
+            <BatchNetworkTeacher key={user.id} userName={user.name} />
           </Suspense>
         </main>
       </div>
@@ -678,12 +692,12 @@ export default function App() {
             />
           )}
 
-          {screen === "progress" && <Suspense fallback={<ViewFallback />}><HistoryPanel dashboard={dashboard} loading={dashboardLoading} onRefresh={() => void refresh()} /></Suspense>}
-          {screen === "memory" && <Suspense fallback={<ViewFallback />}><MemoryPanel onForgotten={logout} /></Suspense>}
-          {screen === "plan" && <Suspense fallback={<ViewFallback />}><StudyPlanView subjects={subjects} /></Suspense>}
+          {screen === "progress" && <Suspense fallback={<ViewFallback />}><HistoryPanel key={user.id} dashboard={dashboard} loading={dashboardLoading} onRefresh={() => void refresh()} /></Suspense>}
+          {screen === "memory" && <Suspense fallback={<ViewFallback />}><MemoryPanel key={user.id} onForgotten={logout} /></Suspense>}
+          {screen === "plan" && <Suspense fallback={<ViewFallback />}><StudyPlanView key={user.id} subjects={subjects} /></Suspense>}
           {screen === "mock" && (
             <Suspense fallback={<ViewFallback />}>
-              <MockExamsView
+              <MockExamsView key={user.id}
                 subjects={subjects}
                 onStudyPlan={() => navigate("plan")}
                 onPracticeTopic={(subjectName, topicTitle) => {
@@ -704,7 +718,7 @@ export default function App() {
           </div>
           {tutorVisited && (
             <div
-              key="tutor-keepalive"
+              key={`tutor-${user.id}`}
               hidden={screen !== "tutor"}
               aria-hidden={screen !== "tutor"}
               className={screen === "tutor" ? "view-enter" : "hidden"}

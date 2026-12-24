@@ -11,7 +11,10 @@ const TOKEN_KEY = "mindtrack_token";
 export function getStoredToken(): string | null {
   try {
     const tabToken = sessionStorage.getItem(TOKEN_KEY);
-    if (tabToken) return tabToken;
+    // Empty string is an explicit logged-out marker for this tab: without
+    // it, signing in in another tab would silently re-authenticate a tab
+    // the user deliberately signed out of.
+    if (tabToken !== null) return tabToken || null;
     const persisted = localStorage.getItem(TOKEN_KEY);
     if (persisted) sessionStorage.setItem(TOKEN_KEY, persisted);
     return persisted;
@@ -26,8 +29,13 @@ export function setStoredToken(token: string | null): void {
       sessionStorage.setItem(TOKEN_KEY, token);
       localStorage.setItem(TOKEN_KEY, token);
     } else {
-      sessionStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(TOKEN_KEY);
+      const tabToken = sessionStorage.getItem(TOKEN_KEY);
+      sessionStorage.setItem(TOKEN_KEY, "");
+      // Only clear the persistent copy if it is this tab's account; another
+      // tab may have signed in as someone else since.
+      if (tabToken && localStorage.getItem(TOKEN_KEY) === tabToken) {
+        localStorage.removeItem(TOKEN_KEY);
+      }
     }
   } catch {
     if (token) localStorage.setItem(TOKEN_KEY, token);
@@ -330,6 +338,9 @@ async function apiFetchOnce<T>(path: string, init: RequestInit = {}, timeoutMs?:
   }
 
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && token && !path.startsWith("/api/auth/")) {
+    window.dispatchEvent(new CustomEvent("mindtrack:session-expired"));
+  }
   if (!res.ok) {
     throw new ApiError(
       typeof data.error === "string" ? data.error : `Request failed (${res.status})`,

@@ -5,18 +5,29 @@ export const b64 = (buf: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Ar
 export const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 export async function ensurePeerKey(userId: string): Promise<{ privateKey: CryptoKey; publicKeyB64: string }> {
-  const storeKey = `mindtrack_peer_private_${userId}`;
-  const saved = localStorage.getItem(storeKey);
-  if (saved) {
-    const jwk = JSON.parse(saved) as JsonWebKey;
-    const privateKey = await crypto.subtle.importKey("jwk", jwk, { name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]);
-    const { d: _d, ...pub } = jwk;
-    const publicKey = await crypto.subtle.importKey("jwk", pub, { name: "ECDH", namedCurve: "P-256" }, true, []);
-    return { privateKey, publicKeyB64: b64(await crypto.subtle.exportKey("spki", publicKey)) };
-  }
-  const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]);
-  localStorage.setItem(storeKey, JSON.stringify(await crypto.subtle.exportKey("jwk", pair.privateKey)));
-  return { privateKey: pair.privateKey, publicKeyB64: b64(await crypto.subtle.exportKey("spki", pair.publicKey)) };
+  const run = async () => {
+    const storeKey = `mindtrack_peer_private_${userId}`;
+    const saved = localStorage.getItem(storeKey);
+    if (saved) {
+      try {
+        const jwk = JSON.parse(saved) as JsonWebKey;
+        const privateKey = await crypto.subtle.importKey("jwk", jwk, { name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]);
+        const { d: _d, ...pub } = jwk;
+        const publicKey = await crypto.subtle.importKey("jwk", pub, { name: "ECDH", namedCurve: "P-256" }, true, []);
+        return { privateKey, publicKeyB64: b64(await crypto.subtle.exportKey("spki", publicKey)) };
+      } catch {
+        // Corrupted stored key: regenerate instead of bricking peer chat.
+        localStorage.removeItem(storeKey);
+      }
+    }
+    const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]);
+    localStorage.setItem(storeKey, JSON.stringify(await crypto.subtle.exportKey("jwk", pair.privateKey)));
+    return { privateKey: pair.privateKey, publicKeyB64: b64(await crypto.subtle.exportKey("spki", pair.publicKey)) };
+  };
+  // Serialize across tabs: two first-opens must not generate different pairs
+  // and publish a public key that matches nobody's private key.
+  const locks = (navigator as Navigator & { locks?: { request<T>(name: string, cb: () => Promise<T>): Promise<T> } }).locks;
+  return locks ? locks.request(`mindtrack-peer-key-${userId}`, run) : run();
 }
 
 async function sharedKey(privateKey: CryptoKey, peerPublicB64: string) {

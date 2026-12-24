@@ -28,6 +28,8 @@ function createMockPrisma() {
     subject: { deleteMany: genericDeleteMany() },
     batch: { deleteMany: genericDeleteMany() },
     batchMessage: { deleteMany: genericDeleteMany() },
+    peerMessage: { deleteMany: genericDeleteMany() },
+    userKey: { deleteMany: genericDeleteMany() },
     authOtp: { deleteMany: genericDeleteMany() },
     authState: { deleteMany: genericDeleteMany() },
     $transaction,

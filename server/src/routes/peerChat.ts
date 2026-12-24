@@ -70,9 +70,9 @@ router.get("/messages/:batchId/:peerId", async (req, res) => {
       { senderId: peerId, recipientId: req.user!.id },
     ]},
     select: { id: true, batchId: true, senderId: true, recipientId: true, ciphertext: true, iv: true, createdAt: true, readAt: true },
-    orderBy: { createdAt: "asc" }, take: 500,
+    orderBy: { createdAt: "desc" }, take: 500,
   });
-  res.json({ messages });
+  res.json({ messages: messages.reverse() });
 });
 
 router.post("/messages/:batchId/:peerId", async (req, res) => {

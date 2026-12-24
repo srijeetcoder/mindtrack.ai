@@ -885,6 +885,7 @@
     "voiceStop": "Stop listening",
     "voiceListening": "Listening… speak now",
     "voiceUnsupported": "Voice input is not supported in this browser. Please type instead.",
+    "submitError": "Could not check your explanation. Please retry.",
     "voiceError": "Voice input stopped. Please try again or type."
   },
   "video": {

@@ -13,7 +13,7 @@ const subjectSchema = z.object({
   academicLevel: z.string().trim().max(100).optional(),
   preferredLang: z.enum(["en", "bn"]).optional().default("en"),
   learningGoal: z.string().trim().max(2000).optional(),
-  batchId: z.string().cuid().optional(),
+  batchId: z.string().trim().min(1).max(64).optional(),
 });
 const createSubjectSchema = subjectSchema.extend({
   topics: z.array(z.object({ title: z.string().trim().min(1).max(200), learningOrder: z.number().int().nonnegative().optional() })).max(100).optional(),
@@ -44,7 +44,7 @@ const resourceSchema = z.object({
   type: z.enum(["PDF", "DOCX", "TXT", "NOTE", "LINK"]),
   title: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000).optional(),
-  fileUrl: z.string().url().optional(),
+  fileUrl: z.string().url().refine((u) => /^https?:\/\//i.test(u), "Only http(s) URLs are allowed").optional(),
   content: z.string().max(100000).optional(),
   originalFilename: z.string().max(255).optional(),
   fileSize: z.number().int().positive().optional(),
@@ -218,6 +218,10 @@ router.post("/", async (req, res) => {
   const parsed = createSubjectSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid subject data", details: parsed.error.flatten() });
   const { topics = [], ...subjectData } = parsed.data;
+  if (subjectData.batchId) {
+    const enrolled = await prisma.enrollment.findFirst({ where: { batchId: subjectData.batchId, studentId: req.user!.id } });
+    if (!enrolled) return res.status(403).json({ error: "You are not enrolled in that batch" });
+  }
   // Atomic: subject + manual topics in one transaction. Previously the
   // client made sequential calls and a topic failure left an orphan subject
   // behind a generic error (the Add Subject screenshot bug).
@@ -316,6 +320,7 @@ router.patch("/:subjectId/topics/:topicId", async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Invalid topic data", details: parsed.error.flatten() });
   const topic = await prisma.topic.findFirst({ where: { id: req.params.topicId, subjectId: req.params.subjectId, subject: { studentId: req.user!.id, archivedAt: null } } });
   if (!topic) return res.status(404).json({ error: "Topic not found" });
+  if (parsed.data.parentTopicId === topic.id) return res.status(400).json({ error: "A topic cannot be its own parent" });
   if (parsed.data.parentTopicId && !(await prisma.topic.findFirst({ where: { id: parsed.data.parentTopicId, subjectId: req.params.subjectId } }))) {
     return res.status(400).json({ error: "Parent topic not found" });
   }

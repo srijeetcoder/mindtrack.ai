@@ -18,6 +18,8 @@ export function PeerChat({ userId }: { userId: string }) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const privRef = useRef<CryptoKey | null>(null);
+  const refreshGenRef = useRef(0);
+  const refreshInFlightRef = useRef(false);
   const selected = peers.find((p) => `${p.batchId}:${p.id}` === selectedKey) ?? peers[0] ?? null;
   const fmt = (iso: string) => new Date(iso).toLocaleString(i18n.language === "bn" ? "bn-IN" : "en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -30,13 +32,19 @@ export function PeerChat({ userId }: { userId: string }) {
   }, [t]);
 
   const refresh = useCallback(async () => {
+    if (refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
+    const gen = ++refreshGenRef.current;
+    try {
     const data = await api.peers();
+    if (gen !== refreshGenRef.current) return;
     setBatches(data.batches);
     setPeers((prev) => JSON.stringify(prev) === JSON.stringify(data.peers) ? prev : data.peers);
     const peer = data.peers.find((p) => `${p.batchId}:${p.id}` === selectedKey) ?? data.peers[0];
     if (peer) {
       const { messages: list } = await api.peerMessages(peer.batchId, peer.id);
       const plain = await decryptAll(peer, list);
+      if (gen !== refreshGenRef.current) return;
       setMessages((prev) => {
         const pending = prev.filter((m) => m.id.startsWith("temp-"));
         const merged = [...plain, ...pending.filter((p) => !plain.some((m) => m.text === p.text && m.senderId === p.senderId))];
@@ -45,6 +53,7 @@ export function PeerChat({ userId }: { userId: string }) {
       list.filter((m) => m.recipientId === userId && !m.readAt)
         .forEach((m) => void api.markPeerRead(m.id).catch(() => {}));
     } else setMessages([]);
+    } finally { refreshInFlightRef.current = false; }
   }, [decryptAll, selectedKey, userId]);
 
   useEffect(() => {
@@ -99,12 +108,12 @@ export function PeerChat({ userId }: { userId: string }) {
         : peers.length === 0 ? <p className="mt-4 text-sm text-[#65685c]">{t("peerChat.noPeers")}</p>
         : (
           <>
-            <label htmlFor="peer-select" className="mt-4 block text-[13px] font-semibold">{t("peerChat.choosePeer")}</label>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <p id="peer-select-label" className="mt-4 block text-[13px] font-semibold">{t("peerChat.choosePeer")}</p>
+            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-labelledby="peer-select-label">
               {peers.map((p) => {
                 const key = `${p.batchId}:${p.id}`;
                 return (
-                  <button key={key} type="button" onClick={() => setSelectedKey(key)}
+                  <button key={key} type="button" onClick={() => { refreshGenRef.current++; refreshInFlightRef.current = false; setMessages([]); setDraft(""); setSelectedKey(key); }}
                     className={`min-h-11 rounded-full px-4 text-sm font-semibold ${selected && key === `${selected.batchId}:${selected.id}` ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6]"}`}>
                     <Users className="mr-1.5 inline h-4 w-4" />{p.name} · {p.batchName}
                     {p.unread > 0 && <span className="ml-2 rounded-full bg-[#b45309] px-2 py-0.5 text-[11px] text-white">{p.unread} {t("peerChat.unread")}</span>}
@@ -130,7 +139,7 @@ export function PeerChat({ userId }: { userId: string }) {
                 return (
                   <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                     <div className={`max-w-[85%] rounded-2xl px-4 py-3 sm:max-w-[70%] ${mine ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6]"}`}>
-                      <p className="whitespace-pre-wrap text-sm leading-relaxed">{m.text}</p>
+                      <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed">{m.text}</p>
                       <p className={`mt-1 text-[11px] ${mine ? "text-white/70" : "text-[#65685c]"}`}>{mine ? t("peerChat.you") : selected.name} · {fmt(m.createdAt)}</p>
                     </div>
                   </li>
@@ -139,7 +148,7 @@ export function PeerChat({ userId }: { userId: string }) {
             </ul>
           )}
           <form onSubmit={send} className="mt-5 flex flex-col gap-2.5 sm:flex-row">
-            <input data-allow-paste value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("peerChat.placeholder")}
+            <input aria-label={t("peerChat.placeholder")} data-allow-paste value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("peerChat.placeholder")}
               className="input-field min-h-11 flex-1 px-3.5 py-2.5 text-sm" maxLength={2000} disabled={!selected.publicKey} />
             <button type="submit" disabled={sending || !draft.trim() || !selected.publicKey}
               className="btn-primary btn-pill min-h-11 shrink-0 px-4 text-sm disabled:opacity-50">

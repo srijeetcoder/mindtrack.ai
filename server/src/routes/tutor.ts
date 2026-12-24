@@ -24,8 +24,7 @@ router.get("/dashboard", async (req, res) => {
     const result = await getStudentDashboard(req.user!.id, language);
     res.json(result);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to load dashboard";
-    res.status(400).json({ error: message });
+    res.status(400).json({ error: "Failed to load dashboard" });
   }
 });
 
@@ -54,8 +53,7 @@ router.get("/replay", async (req, res) => {
   try {
     res.json(await getMistakeReplay(req.user!.id));
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to load mistake replay";
-    res.status(400).json({ error: message });
+    res.status(400).json({ error: "Failed to load mistake replay" });
   }
 });
 
@@ -83,8 +81,7 @@ router.get("/next-question", async (req, res) => {
       res.status(err.statusCode).json({ error: err.message });
       return;
     }
-    const message = err instanceof Error ? err.message : "Failed to generate question";
-    res.status(400).json({ error: message });
+    res.status(400).json({ error: "Failed to generate question" });
   }
 });
 
@@ -103,8 +100,7 @@ router.post("/submit", async (req, res) => {
       res.status(err.statusCode).json({ error: err.message });
       return;
     }
-    const message = err instanceof Error ? err.message : "Failed to evaluate attempt";
-    res.status(400).json({ error: message });
+    res.status(400).json({ error: "Failed to evaluate attempt" });
   }
 });
 
@@ -128,8 +124,7 @@ router.post("/teach-back", async (req, res) => {
       res.status(err.statusCode).json({ error: err.message });
       return;
     }
-    const message = err instanceof Error ? err.message : "Failed to evaluate teach-back";
-    res.status(400).json({ error: message });
+    res.status(400).json({ error: "Failed to evaluate teach-back" });
   }
 });
 

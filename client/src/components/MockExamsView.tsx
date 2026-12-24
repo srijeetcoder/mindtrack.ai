@@ -545,7 +545,7 @@ export function MockExamsView({
       const submitted = await api.submitMockExam(exam.id);
       setResult(submitted);
       setExam(null);
-      setHistory(await api.listMockExams());
+      void api.listMockExams().then(setHistory).catch(() => undefined);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("mock.error"));
     } finally {
@@ -599,12 +599,15 @@ export function MockExamsView({
         selectedAnswer: value ?? response?.selectedAnswer ?? undefined,
         markedForReview: markedForReview ?? response?.markedForReview ?? false,
       });
-      const responses = exam.responses ?? [];
-      setExam({
-        ...exam,
-        responses: responses.some((r) => r.questionId === saved.questionId)
-          ? responses.map((r) => (r.questionId === saved.questionId ? saved : r))
-          : [...responses, saved],
+      setExam((prev) => {
+        if (!prev || prev.id !== exam.id) return prev;
+        const responses = prev.responses ?? [];
+        return {
+          ...prev,
+          responses: responses.some((r) => r.questionId === saved.questionId)
+            ? responses.map((r) => (r.questionId === saved.questionId ? saved : r))
+            : [...responses, saved],
+        };
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : t("mock.error"));

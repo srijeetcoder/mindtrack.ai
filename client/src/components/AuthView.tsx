@@ -244,7 +244,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (loading) return;
+    if (loading || judgeLoading) return;
     setEmailTouched(true);
     if (!emailValid) return;
     if ((mode === "verify" || mode === "reset") && otp.length !== 6) {

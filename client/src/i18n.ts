@@ -6,7 +6,7 @@ const LANGUAGE_KEY = "mindtrack_lang";
 
 export function getStoredLanguage(): "en" | "bn" | null {
   try {
-    const stored = globalThis.localStorage?.getItem(LANGUAGE_KEY);
+    const stored = globalThis.sessionStorage?.getItem(LANGUAGE_KEY) ?? globalThis.localStorage?.getItem(LANGUAGE_KEY);
     if (stored === "bn" || stored === "en") return stored;
     return null;
   } catch {
@@ -19,6 +19,7 @@ const initialLanguage = getStoredLanguage() ?? "en";
 function persistLanguage(language: string): void {
   const normalized = language === "bn" ? "bn" : "en";
   try {
+    globalThis.sessionStorage?.setItem(LANGUAGE_KEY, normalized);
     globalThis.localStorage?.setItem(LANGUAGE_KEY, normalized);
   } catch {
     // Storage can be unavailable in privacy-restricted contexts.
@@ -33,7 +34,7 @@ function persistLanguage(language: string): void {
 let bnLoading: Promise<void> | null = null;
 function loadBengali(): Promise<void> {
   if (i18n.hasResourceBundle("bn", "translation")) return Promise.resolve();
-  bnLoading ??= import("./locales/bn.json").then((mod) => {
+  bnLoading ??= import("./locales/bn.json").catch((err) => { bnLoading = null; throw err; }).then((mod) => {
     i18n.addResourceBundle("bn", "translation", mod.default, true, true);
     if (typeof document !== "undefined" && !document.querySelector('link[data-bn-font]')) {
       const link = document.createElement("link");

@@ -96,6 +96,9 @@ const HEALTH_PATHS = new Set(["/healthz", "/readyz", "/api/health"]);
 
 function isAiEndpoint(req: Request): boolean {
   if (req.path.startsWith("/api/tutor")) return true;
+  if (req.path.startsWith("/api/memory") || req.path.startsWith("/api/videos")) return true;
+  if (req.method === "POST" && /^\/api\/subjects\/[^/]+\/analyze/.test(req.path)) return true;
+  if (req.method === "POST" && /^\/api\/teacher\/batches\/[^/]+\/materials$/.test(req.path)) return true;
   if (req.method === "POST" && req.path.startsWith("/api/mock-exams")) return true;
   if (
     req.method === "POST" &&
@@ -136,6 +139,24 @@ app.get("/readyz", async (_req, res) => {
   }
 });
 
+// Express 4 does not forward async handler rejections to error middleware;
+// wrap every route handler so a throw becomes a mapped error, not a hang/crash.
+function wrapAsyncRoutes(router: { stack?: Array<{ route?: { stack: Array<{ handle: Function }> } }> }) {
+  for (const layer of router.stack ?? []) {
+    for (const item of layer.route?.stack ?? []) {
+      const original = item.handle as (req: Request, res: Response, next: NextFunction) => unknown;
+      if ((original as { __asyncWrapped?: boolean }).__asyncWrapped) continue;
+      const wrapped = (req: Request, res: Response, next: NextFunction) => {
+        Promise.resolve(original(req, res, next)).catch(next);
+      };
+      (wrapped as { __asyncWrapped?: boolean }).__asyncWrapped = true;
+      item.handle = wrapped;
+    }
+  }
+}
+[authRouter, tutorRouter, memoryRouter, teacherRouter, peerChatRouter, subjectRouter, studyPlanRouter, mockExamRouter, videosRouter, accountRouter, adminRouter]
+  .forEach((r) => wrapAsyncRoutes(r as never));
+
 app.use(blockJudgeMutations);
 app.use("/api/auth", authRouter);
 app.use("/api/tutor", tutorRouter);
@@ -160,7 +181,12 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
     res.status(400).json({ error: "Invalid JSON body" });
     return;
   }
-  console.error("Unhandled request error:", error instanceof Error ? error.message : "unknown error");
+  const code = (error as { code?: string } | null)?.code;
+  if (code === "P2002") { res.status(409).json({ error: "Already exists" }); return; }
+  if (code === "P2025") { res.status(404).json({ error: "Not found" }); return; }
+  if (code === "P2003") { res.status(400).json({ error: "Invalid reference" }); return; }
+  if ((error as { name?: string } | null)?.name === "ZodError") { res.status(400).json({ error: "Invalid request data" }); return; }
+  console.error("Unhandled request error:", error instanceof Error ? error.name : "unknown error");
   res.status(500).json({ error: "Internal server error" });
 });
 

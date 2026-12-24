@@ -40,22 +40,28 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
   const [result, setResult] = useState<SubmitAttemptResponse | null>(null);
   const [loadingQuestion, setLoadingQuestion] = useState(false);
   const [readingPhoto, setReadingPhoto] = useState(false);
+  const photoRequestRef = useRef(0);
+  const requestSeqRef = useRef(0);
   async function handlePhoto(file: File | undefined) {
     if (!file || !subjectId || !topicId) return;
     if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 3*1024*1024) { setError(t("quiz.photoError")); return; }
+    const requestId = ++photoRequestRef.current;
+    const snapshot = `${subjectId}:${topicId}:${lang}`;
     setReadingPhoto(true); setError(null);
     try {
       const dataUrl = await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(file)});
       const imageBase64 = dataUrl.split(",")[1] ?? "";
       const data = await api.extractPhotoQuestion({subjectId,topicId,mimeType:file.type,imageBase64,language:lang});
+      if (requestId !== photoRequestRef.current || snapshot !== `${subjectId}:${topicId}:${lang}`) return;
       setQuestion(data); setResult(null); setStudentAnswer(""); setStudentReasoning(""); setConfidence(null);
-    } catch { setError(t("quiz.photoError")); } finally { setReadingPhoto(false); }
+    } catch { if (requestId === photoRequestRef.current) setError(t("quiz.photoError")); } finally { if (requestId === photoRequestRef.current) setReadingPhoto(false); }
   }
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const topicSignature = topics.map((item) => `${item.id}:${item.title}`).join("|");
 
   useEffect(() => {
+    photoRequestRef.current++;
     const current = topics.find((item) => item.id === topicId);
     const nextTopicId = current?.id ?? topics[0]?.id ?? "";
     setTopicId(nextTopicId);
@@ -96,6 +102,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
   }, [preferredTopic, topicSignature]);
 
   function selectTopic(nextTopicId: string) {
+    requestSeqRef.current += 1;
     setTopicId(nextTopicId);
     setQuestion(null);
     setResult(null);
@@ -113,6 +120,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
       setError(t("quiz.selectTopic"));
       return;
     }
+    const seq = ++requestSeqRef.current;
     setLoadingQuestion(true);
     setError(null);
     setResult(null);
@@ -128,17 +136,19 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
         topicId: selectedTopic.id,
         language: lang,
       });
-      setQuestion(data);
+      if (seq === requestSeqRef.current) setQuestion(data);
     } catch {
-      setError(t("quiz.loadError"));
+      if (seq === requestSeqRef.current) setError(t("quiz.loadError"));
     } finally {
-      setLoadingQuestion(false);
+      if (seq === requestSeqRef.current) setLoadingQuestion(false);
     }
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!question || submitting) return;
+    const seq = requestSeqRef.current;
+    const submittedQuestionId = question.questionId;
     setSubmitting(true);
     setError(null);
 
@@ -150,11 +160,13 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
         ...(confidence ? { confidence } : {}),
         language: lang,
       });
-      setResult(res);
-      setShowOriginalBriefing(false);
+      if (seq === requestSeqRef.current) {
+        setResult(res);
+        setShowOriginalBriefing(false);
+      }
       onAttemptCompleted();
     } catch {
-      setError(t("quiz.submitError"));
+      if (seq === requestSeqRef.current) setError(t("quiz.submitError"));
     } finally {
       setSubmitting(false);
     }
@@ -218,7 +230,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
           <label className={`btn-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 px-5 py-2.5 text-sm ${!subjectId||!topicId||readingPhoto?"pointer-events-none opacity-50":""}`}>
             {readingPhoto ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
             {readingPhoto ? t("quiz.photoReading") : t("quiz.photo")}
-            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" disabled={!subjectId||!topicId||readingPhoto} onChange={e=>{void handlePhoto(e.target.files?.[0]);e.target.value=""}} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={!subjectId||!topicId||readingPhoto} onChange={e=>{void handlePhoto(e.target.files?.[0]);e.target.value=""}} />
           </label>
         </div>
         <p className="mt-3 text-xs text-[#65685c]">{t("quiz.photoHint")}</p>

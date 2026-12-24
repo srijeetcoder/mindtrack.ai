@@ -87,8 +87,8 @@ router.get("/", async (req, res) => {
       },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to retrieve memories";
-    res.status(502).json({ error: message });
+    console.warn("[memory] inspect failed:", err instanceof Error ? err.name : "unknown");
+    res.status(502).json({ error: "Failed to retrieve memories" });
   }
 });
 
@@ -102,8 +102,8 @@ router.delete("/forget-me", async (req, res) => {
     const result = await executeForgetMe(prisma, req.user!.id);
     res.json(result);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Forget me erasure failed";
-    res.status(502).json({ error: message });
+    console.warn("[memory] forget-me failed:", err instanceof Error ? err.name : "unknown");
+    res.status(502).json({ error: "Forget me erasure failed" });
   }
 });
 
@@ -122,8 +122,8 @@ router.delete("/:id", async (req, res) => {
     await forget(req.user!.id, { memoryId: parsedId.data });
     res.json({ deleted: true, memoryId: parsedId.data });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to delete memory";
-    res.status(502).json({ error: message });
+    console.warn("[memory] delete failed:", err instanceof Error ? err.name : "unknown");
+    res.status(502).json({ error: "Failed to delete memory" });
   }
 });
 
@@ -140,8 +140,8 @@ router.post("/sync/:attemptId", async (req, res) => {
       res.status(err.statusCode).json({ error: err.message });
       return;
     }
-    const message = err instanceof Error ? err.message : "Failed to synchronize attempt memory";
-    res.status(502).json({ error: message });
+    console.warn("[memory] sync failed:", err instanceof Error ? err.name : "unknown");
+    res.status(502).json({ error: "Failed to synchronize attempt memory" });
   }
 });
 

@@ -59,8 +59,8 @@ router.delete("/", async (req, res) => {
     const result = await executeDeleteAccount(prisma, user.id);
     res.json({ deleted: true, geniffyErased: result.geniffyErased });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Account deletion failed";
-    res.status(502).json({ error: message });
+    console.warn("[account] deletion failed:", err instanceof Error ? err.name : "unknown");
+    res.status(502).json({ error: "Account deletion failed" });
   }
 });
 

@@ -29,8 +29,16 @@ export async function executeForgetMe(
     data: { isDeleting: true },
   });
 
-  // Step 2: Erase Geniffy space. Propagate any error without deleting SQLite rows.
-  await forget(studentId);
+  // Step 2: Erase Geniffy space. On failure roll the lock back so the
+  // account is not bricked until a server restart; data stays intact and
+  // the user can retry. (Crash mid-erasure still leaves isDeleting for
+  // recoverPendingDeletions on boot.)
+  try {
+    await forget(studentId);
+  } catch (err) {
+    await prisma.user.update({ where: { id: studentId }, data: { isDeleting: false } }).catch(() => undefined);
+    throw err;
+  }
 
   // Step 3: Atomically purge every record owned by this account. Explicit
   // deleteMany calls (not just FK cascades) so behaviour is identical on

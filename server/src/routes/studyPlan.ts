@@ -35,7 +35,7 @@ router.post("/generate", async (req, res) => {
     });
     res.status(201).json(plan);
   } catch (error) {
-    res.status(502).json({ error: error instanceof Error ? error.message : "Study plan generation failed" });
+    console.warn("[study-plan] generation failed:", error instanceof Error ? error.name : "unknown"); res.status(502).json({ error: "Study plan generation failed. Please retry." });
   }
 });
 
@@ -73,7 +73,7 @@ router.post("/:id/regenerate", async (req, res) => {
       await tx.studySession.createMany({ data: additions.map((session) => ({ studyPlanId: current.id, sessionDate: calendarDateToUtc(session.date), title: session.title, topic: session.topic, objectives: JSON.stringify(session.objectives), durationMinutes: session.durationMinutes, sessionType: session.sessionType, instructions: session.instructions, activities: JSON.stringify(session.activities) })) });
     });
     res.json(await serializeStudyPlan(plan.id, req.user!.id));
-  } catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Study plan regeneration failed" }); }
+  } catch (error) { console.warn("[study-plan] regeneration failed:", error instanceof Error ? error.name : "unknown"); res.status(502).json({ error: "Study plan regeneration failed. Please retry." }); }
 });
 
 router.patch("/:id/sessions/:sessionId", async (req, res) => {

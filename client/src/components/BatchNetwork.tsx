@@ -129,6 +129,8 @@ export function TeacherDashboard({ userName }: { userName: string }) {
     );
   }, [messages, chatStudent]);
 
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selectedId;
   const loadDetail = useCallback(async (batchId: string) => {
     setDetailLoading(true);
     try {
@@ -136,6 +138,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
         api.teacherStudents(batchId), api.teacherMisconceptions(batchId),
         api.teacherMaterials(batchId), api.teacherMessages(batchId),
       ]);
+      if (selectedIdRef.current !== batchId) return;
       if (s.status === "fulfilled") setStudents(s.value.students);
       if (m.status === "fulfilled") setMistakes(m.value.misconceptions);
       if (mat.status === "fulfilled") setMaterials(mat.value.materials);
@@ -146,7 +149,10 @@ export function TeacherDashboard({ userName }: { userName: string }) {
     }
   }, [t]);
 
+  const teacherInitRef = useRef(false);
   useEffect(() => {
+    if (teacherInitRef.current) return;
+    teacherInitRef.current = true;
     let alive = true;
     api.teacherBatches()
       .then(({ batches: list }) => {
@@ -171,6 +177,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
       api.teacherMaterials(batchId), api.teacherMessages(batchId),
     ]);
     if (list.status === "fulfilled") setIfChanged(setBatches, list.value.batches);
+    if (selectedIdRef.current !== batchId) return;
     if (s.status === "fulfilled") setIfChanged(setStudents, s.value.students);
     if (m.status === "fulfilled") setIfChanged(setMistakes, m.value.misconceptions);
     if (mat.status === "fulfilled") setIfChanged(setMaterials, mat.value.materials);
@@ -227,8 +234,9 @@ export function TeacherDashboard({ userName }: { userName: string }) {
     if (!selected || !addEmail.trim() || adding) return;
     setAdding(true); setAddError(null); setNotice(null);
     try {
-      const { student } = await api.addBatchStudent(selected.id, addEmail.trim());
-      setStudents((cur) => [...cur, student]);
+      const batchId = selected.id;
+      const { student } = await api.addBatchStudent(batchId, addEmail.trim());
+      if (selectedIdRef.current === batchId) setStudents((cur) => cur.some((x) => x.id === student.id) ? cur : [...cur, student]);
       setBatches((cur) => cur.map((b) => b.id === selected.id ? { ...b, studentCount: b.studentCount + 1 } : b));
       setAddEmail("");
       setNotice(t("teacher.studentAdded"));
@@ -262,8 +270,9 @@ export function TeacherDashboard({ userName }: { userName: string }) {
     if (!selected || !noteTitle.trim() || !noteContent.trim() || addingNote) return;
     setAddingNote(true); setNoteError(null); setNotice(null);
     try {
-      const { material, geniffyStatus } = await api.addBatchMaterial(selected.id, noteTitle.trim(), noteContent.trim(), noteKind);
-      setMaterials((cur) => [material, ...cur]);
+      const batchId = selected.id;
+      const { material, geniffyStatus } = await api.addBatchMaterial(batchId, noteTitle.trim(), noteContent.trim(), noteKind);
+      if (selectedIdRef.current === batchId) setMaterials((cur) => [material, ...cur.filter((m) => m.id !== material.id)]);
       setNoteTitle(""); setNoteContent("");
       setNotice(t(geniffyStatus === "unavailable" ? "teacher.noteAddedOffline" : "teacher.noteAdded"));
     } catch (err) {
@@ -301,12 +310,13 @@ export function TeacherDashboard({ userName }: { userName: string }) {
     }]);
     setAnnouncement("");
     try {
-      const { message } = await api.postAnnouncement(selected.id, body);
-      setMessages((cur) => mergeMessages([...cur.filter((m) => m.id !== tempId && m.id !== message.id), message], []));
+      const batchId = selected.id;
+      const { message } = await api.postAnnouncement(batchId, body);
+      if (selectedIdRef.current === batchId) setMessages((cur) => mergeMessages([...cur.filter((m) => m.id !== tempId && m.id !== message.id), message], []));
       setNotice(t("teacher.announcePosted"));
     } catch (err) {
       setMessages((cur) => cur.filter((m) => m.id !== tempId));
-      setAnnouncement(body);
+      setAnnouncement((cur) => cur || body);
       setAnnounceError(teacherErrText(err, t("teacher.announceError"), t("teacher.sessionChanged")));
     } finally { setPostingAnnouncement(false); }
   }
@@ -324,12 +334,13 @@ export function TeacherDashboard({ userName }: { userName: string }) {
     }]);
     setDirectBody("");
     try {
-      const { message } = await api.sendStudentMessage(selected.id, chatStudent.id, body);
-      setMessages((cur) => mergeMessages([...cur.filter((m) => m.id !== tempId && m.id !== message.id), message], []));
+      const batchId = selected.id;
+      const { message } = await api.sendStudentMessage(batchId, chatStudent.id, body);
+      if (selectedIdRef.current === batchId) setMessages((cur) => mergeMessages([...cur.filter((m) => m.id !== tempId && m.id !== message.id), message], []));
       setNotice(t("teacher.messageSent"));
     } catch (err) {
       setMessages((cur) => cur.filter((m) => m.id !== tempId));
-      setDirectBody(body);
+      setDirectBody((cur) => cur || body);
       setDirectError(teacherErrText(err, t("teacher.messageError"), t("teacher.sessionChanged")));
     } finally { setSendingDirect(false); }
   }
@@ -733,7 +744,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
                           return (
                             <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                               <div className={`max-w-[85%] rounded-2xl px-4 py-3 sm:max-w-[70%] ${mine ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6] text-[#2a2d24]"}`}>
-                                <p className="whitespace-pre-wrap text-sm leading-relaxed">{m.body}</p>
+                                <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed">{m.body}</p>
                                 <p className={`mt-1.5 text-[11px] ${mine ? "text-white/70" : "text-[#65685c]"}`}>
                                   {mine ? t("teacher.you") : m.sender.name} · {new Date(m.createdAt).toLocaleString()}
                                   {!mine && !m.readAt ? ` · ${t("teacher.unread")}` : ""}
@@ -806,6 +817,8 @@ export function StudentBatchSection() {
   }, [loadBatches, t]);
 
   const studentMarkedRef = useRef<Set<string>>(new Set());
+  const studentSelectedRef = useRef<string | null>(null);
+  studentSelectedRef.current = selected?.id ?? null;
   const applyStudentMessages = useCallback((batchId: string, incoming: BatchMessage[]) => {
     const unreadMsgs = incoming.filter((x) => x.recipient !== null && x.sender.role === "TEACHER" && !x.readAt);
     unreadMsgs.forEach((x) => {
@@ -848,6 +861,7 @@ export function StudentBatchSection() {
       api.myBatches(), api.batchMates(batchId), api.batchMaterials(batchId), api.batchMessages(batchId),
     ]);
     if (list.status === "fulfilled" && list.value.batches.length > 0) setIfChanged(setBatches, list.value.batches);
+    if (studentSelectedRef.current !== batchId) return;
     if (m.status === "fulfilled") setIfChanged(setMates, m.value.mates);
     if (n.status === "fulfilled") setIfChanged(setMaterials, n.value.materials);
     if (msg.status === "fulfilled") applyStudentMessages(batchId, msg.value.messages);
@@ -949,7 +963,7 @@ export function StudentBatchSection() {
               <ul className="mt-4 space-y-3">
                 {[...announcements].reverse().map((m) => (
                   <li key={m.id} className="rounded-2xl border border-[#D8DFC9] bg-[#F2F5EA] px-4 py-3">
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed">{m.body}</p>
+                    <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed">{m.body}</p>
                     <p className="mt-1.5 text-xs text-[#65685c]">{m.sender.name} · {fmtTime(m.createdAt)}</p>
                   </li>
                 ))}
@@ -980,7 +994,7 @@ export function StudentBatchSection() {
                         </a>
                       ) : mat.content ? (
                         <>
-                          <p className={`mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#4c5044] ${long && !open ? "line-clamp-4" : ""}`}>{mat.content}</p>
+                          <p className={`mt-2 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-[#4c5044] ${long && !open ? "line-clamp-4" : ""}`}>{mat.content}</p>
                           {long && (
                             <button type="button" onClick={() => setExpanded(open ? null : mat.id)} aria-expanded={open}
                               className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3c4f3a]">
@@ -1007,7 +1021,7 @@ export function StudentBatchSection() {
                     <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                       <div className={`max-w-[85%] rounded-2xl px-4 py-3 sm:max-w-[70%] ${mine ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6]"}`}>
                         {!mine && <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-[#3c4f3a]">{m.sender.name} · {t("batches.teacherLabel")}</p>}
-                        <p className="whitespace-pre-wrap text-sm leading-relaxed">{m.body}</p>
+                        <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed">{m.body}</p>
                         <p className={`mt-1 text-[11px] ${mine ? "text-white/70" : "text-[#65685c]"}`}>{fmtTime(m.createdAt)}</p>
                       </div>
                     </li>

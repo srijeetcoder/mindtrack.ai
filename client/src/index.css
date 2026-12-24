@@ -26,7 +26,6 @@
 }
 
 body {
-  min-width: 320px;
   min-height: 100dvh;
   margin: 0;
   background: radial-gradient(ellipse 90% 55% at 50% -10%, rgb(255 252 240 / 95%), transparent 60%),
