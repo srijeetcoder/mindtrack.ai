@@ -368,4 +368,14 @@ router.get("/batches/:batchId/students/:studentId/messages", async (req, res) =>
   res.json({ messages });
 });
 
+router.patch("/batches/:batchId/messages/:messageId/read", async (req, res) => {
+  const batch = await getOwnedBatch(req.params.batchId, req.user!.id, res);
+  if (!batch) return;
+  const { count } = await prisma.batchMessage.updateMany({
+    where: { id: req.params.messageId, batchId: batch.id, recipientId: req.user!.id, readAt: null },
+    data: { readAt: new Date() },
+  });
+  res.json({ ok: true, updated: count });
+});
+
 export default router;

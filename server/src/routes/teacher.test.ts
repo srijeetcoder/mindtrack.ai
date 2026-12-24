@@ -322,6 +322,10 @@ describe("Teacher network (CP1)", () => {
       .get(`/api/teacher/batches/${batchId}/students/${student!.id}/messages`)
       .set("Authorization", `Bearer ${teacherToken}`);
     expect(convo.body.messages).toHaveLength(2);
+    const teacherRead = await request(testApp)
+      .patch(`/api/teacher/batches/${batchId}/messages/${reply.body.message.id}/read`)
+      .set("Authorization", `Bearer ${teacherToken}`);
+    expect(teacherRead.body.updated).toBe(1);
   });
 
   it("manual subject create with topics is atomic (Add Subject regression)", async () => {

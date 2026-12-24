@@ -197,8 +197,19 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
         </form>
 
         {error && (
-          <div role="alert" className="alert-error mt-4 px-4 py-3 text-sm">
-            {error}
+          <div role="alert" className="alert-error mt-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+            <span>{error}</span>
+            <button type="button" onClick={() => void loadMemories(query)} disabled={loading} className="btn-secondary btn-pill min-h-11 px-4 text-sm font-semibold">
+              <RefreshCw className="h-4 w-4" />{t("memory.retryBtn")}
+            </button>
+          </div>
+        )}
+        {data?.memoryStatus === "unavailable" && !loading && (
+          <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EAD9AD] bg-[#FFF8E6] px-4 py-3 text-sm text-[#6B4A12]">
+            <span>{t("memory.unavailableHint")}</span>
+            <button type="button" onClick={() => void loadMemories(query)} className="btn-secondary btn-pill min-h-11 px-4 text-sm font-semibold">
+              <RefreshCw className="h-4 w-4" />{t("memory.retryBtn")}
+            </button>
           </div>
         )}
       </section>

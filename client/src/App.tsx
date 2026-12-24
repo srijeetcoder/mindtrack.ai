@@ -129,16 +129,24 @@ export default function App() {
     const language = asLanguage(i18n.language);
     setDashboardLoading(true);
     try {
-      const [nextSubjects, nextDashboard] = await Promise.all([api.listSubjects(), api.getDashboard(language)]);
-      setSubjects(nextSubjects);
-      setDashboard(nextDashboard);
-      setSelectedSubject((current) => {
-        if (!current) return current;
-        const fresh = nextSubjects.find((subject) => subject.id === current.id);
-        return fresh ? { ...current, ...fresh, topics: current.topics } : current;
-      });
-    } catch {
-      toast.notify(t("common.refreshError"), "error");
+      // Partial success keeps the dashboard usable on a fresh account;
+      // only toast when everything failed.
+      const [subjectsResult, dashboardResult] = await Promise.allSettled([
+        api.listSubjects(), api.getDashboard(language),
+      ]);
+      if (subjectsResult.status === "fulfilled") {
+        const nextSubjects = subjectsResult.value;
+        setSubjects(nextSubjects);
+        setSelectedSubject((current) => {
+          if (!current) return current;
+          const fresh = nextSubjects.find((subject) => subject.id === current.id);
+          return fresh ? { ...current, ...fresh, topics: current.topics } : current;
+        });
+      }
+      if (dashboardResult.status === "fulfilled") setDashboard(dashboardResult.value);
+      if (subjectsResult.status === "rejected" && dashboardResult.status === "rejected") {
+        toast.notify(t("common.refreshError"), "error");
+      }
     } finally {
       setDashboardLoading(false);
     }

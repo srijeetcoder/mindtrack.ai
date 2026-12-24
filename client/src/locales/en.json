@@ -678,7 +678,7 @@
     "hideOriginalText": "Hide original source text",
     "masteryEvent": "Mastery event",
     "correction": "Correction",
-    "loadError": "Failed to load memory records.",
+    "loadError": "We could not load your memory records. Please try again.",
     "deleteError": "Failed to delete memory.",
     "eraseError": "Forget-me erasure failed.",
     "kindDetail": "detail",
@@ -705,7 +705,9 @@
     "translationLoadingHint": "Your stored context and memories are being prepared.",
     "loading": "Loading your memory...",
     "loadingHint": "Your stored context and memories are being prepared.",
-    "originalTextLabel": "Original English text"
+    "originalTextLabel": "Original English text",
+    "unavailableHint": "Memory service is unavailable right now. Your local learning status below is still up to date — try again in a moment.",
+    "retryBtn": "Retry"
   },
   "mock": {
     "title": "Mock Exams",

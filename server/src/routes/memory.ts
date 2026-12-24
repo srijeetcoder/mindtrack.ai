@@ -28,10 +28,31 @@ router.get("/", async (req, res) => {
 
   try {
     const language = req.query.language === "bn" ? "bn" : "en";
-    const [result, dashboard] = await Promise.all([
+    // Fail-soft: a fresh student may have no Geniffy space yet, or Geniffy
+    // may be unavailable locally (missing key / network). Never 502 the
+    // whole page — return local learning status with an explicit status.
+    const [recallResult, dashboardResult] = await Promise.allSettled([
       recall(req.user!.id, parsed.data.q, "inspect"),
       getStudentDashboard(req.user!.id, language),
     ]);
+    const sanitize = (err: unknown) =>
+      (err instanceof Error ? `${err.name}: ${err.message}` : "unknown error")
+        .replace(/[A-Za-z0-9_-]{24,}/g, "[redacted]").slice(0, 300);
+    let memoryStatus: "ok" | "empty" | "unavailable" = "ok";
+    if (recallResult.status === "rejected") {
+      memoryStatus = "unavailable";
+      console.warn("[memory] Geniffy inspect unavailable for student space:", sanitize(recallResult.reason));
+    }
+    if (dashboardResult.status === "rejected") {
+      console.warn("[memory] local dashboard unavailable:", sanitize(dashboardResult.reason));
+    }
+    const result = recallResult.status === "fulfilled"
+      ? recallResult.value
+      : { context: "", memories: [] };
+    if (memoryStatus === "ok" && result.memories.length === 0) memoryStatus = "empty";
+    const dashboard = dashboardResult.status === "fulfilled"
+      ? dashboardResult.value
+      : { misconceptions: [], timeline: [], translation: { status: "unavailable" as const, failedKeys: [] as string[] } };
     const outcome = await translateTextsWithStatus([
       { key: "context", recordKey: `memory-context:${req.user!.id}`, text: result.context },
       ...result.memories.map((memory) => ({
@@ -57,6 +78,7 @@ router.get("/", async (req, res) => {
         originalText: memory.text,
         provenance: parseMemoryProvenance(memory.text ?? ""),
       })),
+      memoryStatus,
       currentLearningStatus: dashboard.misconceptions,
       learningTimeline: dashboard.timeline,
       translation: {

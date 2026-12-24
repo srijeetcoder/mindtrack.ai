@@ -143,6 +143,7 @@ export interface DashboardResponse {
 }
 
 export interface MemoryInspectResponse {
+  memoryStatus?: "ok" | "empty" | "unavailable";
   context: string;
   originalContext: string;
   memories: Array<{
@@ -437,6 +438,9 @@ export const api = {
     return apiFetch<{ message: BatchMessage }>(`/api/teacher/batches/${batchId}/students/${studentId}/messages`, {
       method: "POST", body: JSON.stringify({ body }),
     });
+  },
+  markTeacherMessageRead(batchId: string, messageId: string) {
+    return apiFetch<{ ok: boolean; updated: number }>(`/api/teacher/batches/${batchId}/messages/${messageId}/read`, { method: "PATCH" });
   },
   deleteBatchMaterial(batchId: string, materialId: string) {
     return apiFetch<{ ok: boolean }>(`/api/teacher/batches/${batchId}/materials/${materialId}`, { method: "DELETE" });

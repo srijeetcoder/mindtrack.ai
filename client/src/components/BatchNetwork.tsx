@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle, BookOpen, Check, Compass, Copy, Inbox, Layers, Link2, Loader2,
@@ -18,6 +18,51 @@ type Section = "overview" | "batches" | "students" | "mistakes" | "notes" | "mes
 
 function errText(err: unknown, fallback: string) {
   return err instanceof ApiError ? err.message : fallback;
+}
+
+
+function setIfChanged<T>(setter: Dispatch<SetStateAction<T>>, next: T) {
+  setter((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+}
+
+/** Merge a server snapshot with still-pending optimistic messages. */
+function mergeMessages(server: BatchMessage[], local: BatchMessage[]): BatchMessage[] {
+  const serverIds = new Set(server.map((m) => m.id));
+  const pending = local.filter((m) =>
+    m.id.startsWith("temp-") && !serverIds.has(m.id) &&
+    !server.some((x) => x.body === m.body && x.sender.role === m.sender.role &&
+      (x.recipient?.id ?? null) === (m.recipient?.id ?? null) &&
+      Math.abs(Date.parse(x.createdAt) - Date.parse(m.createdAt)) < 120_000));
+  return [...server, ...pending].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+}
+
+/**
+ * Silent polling: no overlap (next run scheduled after completion),
+ * pauses while the tab is hidden, refreshes immediately on return.
+ */
+function usePolling(fn: () => Promise<void>, intervalMs: number, active: boolean) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  useEffect(() => {
+    if (!active) return;
+    let stopped = false;
+    let inFlight = false;
+    let timer: number | undefined;
+    const run = async () => {
+      if (stopped || inFlight) return;
+      if (document.hidden) { timer = window.setTimeout(() => void run(), 1000); return; }
+      inFlight = true;
+      try { await ref.current(); } catch { /* silent: next poll retries */ }
+      inFlight = false;
+      if (!stopped) timer = window.setTimeout(() => void run(), intervalMs);
+    };
+    timer = window.setTimeout(() => void run(), intervalMs);
+    const onVisible = () => {
+      if (!document.hidden && !inFlight) { window.clearTimeout(timer); void run(); }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { stopped = true; window.clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [intervalMs, active]);
 }
 
 function Loading({ label }: { label: string }) {
@@ -104,6 +149,45 @@ export function TeacherDashboard({ userName }: { userName: string }) {
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [loadDetail, t]);
+
+
+  const markedReadRef = useRef<Set<string>>(new Set());
+  // Silent background refresh: updates state only when data actually changed,
+  // so composer drafts, scroll position and open sections are untouched.
+  const refreshLive = useCallback(async () => {
+    if (!selectedId) return;
+    const batchId = selectedId;
+    const [list, s, m, mat, msg] = await Promise.allSettled([
+      api.teacherBatches(), api.teacherStudents(batchId), api.teacherMisconceptions(batchId),
+      api.teacherMaterials(batchId), api.teacherMessages(batchId),
+    ]);
+    if (list.status === "fulfilled") setIfChanged(setBatches, list.value.batches);
+    if (s.status === "fulfilled") setIfChanged(setStudents, s.value.students);
+    if (m.status === "fulfilled") setIfChanged(setMistakes, m.value.misconceptions);
+    if (mat.status === "fulfilled") setIfChanged(setMaterials, mat.value.materials);
+    if (msg.status === "fulfilled") {
+      setMessages((prev) => {
+        const merged = mergeMessages(msg.value.messages, prev);
+        return JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged;
+      });
+    }
+  }, [selectedId]);
+
+  // 3s while reading messages, 10s elsewhere for unread/overview badges.
+  usePolling(refreshLive, section === "messages" ? 3000 : 10000, !!selectedId && !loading);
+
+  // Auto-mark student messages read while the conversation is open.
+  useEffect(() => {
+    if (section !== "messages" || !selectedId || !chatStudent) return;
+    const unreadThread = thread.filter((m) => m.sender.role === "STUDENT" && !m.readAt && !markedReadRef.current.has(m.id));
+    if (!unreadThread.length) return;
+    unreadThread.forEach((m) => {
+      markedReadRef.current.add(m.id);
+      void api.markTeacherMessageRead(selectedId, m.id).catch(() => markedReadRef.current.delete(m.id));
+    });
+    const now = new Date().toISOString();
+    setMessages((prev) => prev.map((m) => unreadThread.some((u) => u.id === m.id) ? { ...m, readAt: now } : m));
+  }, [section, selectedId, chatStudent, thread]);
 
   function selectBatch(id: string) {
     setSelectedId(id);
@@ -199,13 +283,21 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   async function postAnnouncement(e: React.FormEvent) {
     e.preventDefault();
     if (!selected || !announcement.trim() || postingAnnouncement) return;
+    const body = announcement.trim();
+    const tempId = `temp-${Date.now()}`;
     setPostingAnnouncement(true); setAnnounceError(null); setNotice(null);
+    setMessages((cur) => [...cur, {
+      id: tempId, batchId: selected.id, body, createdAt: new Date().toISOString(), readAt: null,
+      sender: { id: "me", name: userName, role: "TEACHER" }, recipient: null,
+    }]);
+    setAnnouncement("");
     try {
-      const { message } = await api.postAnnouncement(selected.id, announcement.trim());
-      setMessages((cur) => [...cur, message]);
-      setAnnouncement("");
+      const { message } = await api.postAnnouncement(selected.id, body);
+      setMessages((cur) => mergeMessages([...cur.filter((m) => m.id !== tempId && m.id !== message.id), message], []));
       setNotice(t("teacher.announcePosted"));
     } catch (err) {
+      setMessages((cur) => cur.filter((m) => m.id !== tempId));
+      setAnnouncement(body);
       setAnnounceError(errText(err, t("teacher.announceError")));
     } finally { setPostingAnnouncement(false); }
   }
@@ -213,13 +305,22 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   async function sendDirect(e: React.FormEvent) {
     e.preventDefault();
     if (!selected || !chatStudent || !directBody.trim() || sendingDirect) return;
+    const body = directBody.trim();
+    const tempId = `temp-${Date.now()}`;
     setSendingDirect(true); setDirectError(null); setNotice(null);
+    setMessages((cur) => [...cur, {
+      id: tempId, batchId: selected.id, body, createdAt: new Date().toISOString(), readAt: null,
+      sender: { id: "me", name: userName, role: "TEACHER" },
+      recipient: { id: chatStudent.id, name: chatStudent.name, role: "STUDENT" },
+    }]);
+    setDirectBody("");
     try {
-      const { message } = await api.sendStudentMessage(selected.id, chatStudent.id, directBody.trim());
-      setMessages((cur) => [...cur, message]);
-      setDirectBody("");
+      const { message } = await api.sendStudentMessage(selected.id, chatStudent.id, body);
+      setMessages((cur) => mergeMessages([...cur.filter((m) => m.id !== tempId && m.id !== message.id), message], []));
       setNotice(t("teacher.messageSent"));
     } catch (err) {
+      setMessages((cur) => cur.filter((m) => m.id !== tempId));
+      setDirectBody(body);
       setDirectError(errText(err, t("teacher.messageError")));
     } finally { setSendingDirect(false); }
   }
@@ -591,7 +692,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
                     {detailLoading ? <Loading label={t("teacher.loading")} />
                     : thread.length === 0 ? <p className={`mt-4 ${muted}`}>{t("teacher.noMessages")}</p>
                     : (
-                      <ul className="mt-4 space-y-2.5">
+                      <ul className="mt-4 space-y-2.5" aria-live="polite">
                         {thread.map((m) => {
                           const mine = m.sender.role === "TEACHER";
                           return (
@@ -665,6 +766,24 @@ export function StudentBatchSection() {
     return () => { alive = false; };
   }, [loadBatches, t]);
 
+  const studentMarkedRef = useRef<Set<string>>(new Set());
+  const applyStudentMessages = useCallback((batchId: string, incoming: BatchMessage[]) => {
+    const unreadMsgs = incoming.filter((x) => x.recipient !== null && x.sender.role === "TEACHER" && !x.readAt);
+    unreadMsgs.forEach((x) => {
+      if (studentMarkedRef.current.has(x.id)) return;
+      studentMarkedRef.current.add(x.id);
+      void api.markBatchMessageRead(batchId, x.id).catch(() => studentMarkedRef.current.delete(x.id));
+    });
+    const now = new Date().toISOString();
+    const normalized = unreadMsgs.length
+      ? incoming.map((x) => unreadMsgs.some((u) => u.id === x.id) ? { ...x, readAt: now } : x)
+      : incoming;
+    setMessages((prev) => {
+      const merged = mergeMessages(normalized, prev);
+      return JSON.stringify(prev) === JSON.stringify(merged) ? prev : merged;
+    });
+  }, []);
+
   useEffect(() => {
     if (!selected) { setMates([]); setMaterials([]); setMessages([]); return; }
     let alive = true;
@@ -674,19 +793,28 @@ export function StudentBatchSection() {
         if (!alive) return;
         if (m.status === "fulfilled") setMates(m.value.mates);
         if (n.status === "fulfilled") setMaterials(n.value.materials);
-        if (msg.status === "fulfilled") {
-          setMessages(msg.value.messages);
-          const unreadMsgs = msg.value.messages.filter((x) => x.recipient !== null && x.sender.role === "TEACHER" && !x.readAt);
-          unreadMsgs.forEach((x) => { void api.markBatchMessageRead(selected.id, x.id).catch(() => undefined); });
-          if (unreadMsgs.length) {
-            setMessages((prev) => prev.map((x) => unreadMsgs.some((u) => u.id === x.id) ? { ...x, readAt: new Date().toISOString() } : x));
-          }
-        }
+        if (msg.status === "fulfilled") applyStudentMessages(selected.id, msg.value.messages);
         if (m.status === "rejected" && n.status === "rejected" && msg.status === "rejected") setError(t("batches.detailError"));
       })
       .finally(() => { if (alive) setDetailLoading(false); });
     return () => { alive = false; };
-  }, [selected?.id, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected?.id, t, applyStudentMessages]); // eslint-disable-line react-hooks/exhaustive-deps
+
+
+  // Live updates while My Batch is open: messages, announcements, mates, notes.
+  const refreshStudentLive = useCallback(async () => {
+    if (!selected) return;
+    const batchId = selected.id;
+    const [list, m, n, msg] = await Promise.allSettled([
+      api.myBatches(), api.batchMates(batchId), api.batchMaterials(batchId), api.batchMessages(batchId),
+    ]);
+    if (list.status === "fulfilled") setIfChanged(setBatches, list.value.batches);
+    if (m.status === "fulfilled") setIfChanged(setMates, m.value.mates);
+    if (n.status === "fulfilled") setIfChanged(setMaterials, n.value.materials);
+    if (msg.status === "fulfilled") applyStudentMessages(batchId, msg.value.messages);
+  }, [selected, applyStudentMessages]);
+
+  usePolling(refreshStudentLive, 3000, !!selected && !loading);
 
   async function join(e: React.FormEvent) {
     e.preventDefault();
@@ -704,13 +832,24 @@ export function StudentBatchSection() {
   async function sendReply(e: React.FormEvent) {
     e.preventDefault();
     if (!selected || !reply.trim() || sending) return;
+    const body = reply.trim();
+    const tempId = `temp-${Date.now()}`;
+    const me = mates.find((m) => m.isYou);
     setSending(true); setError(null);
+    setMessages((prev) => [...prev, {
+      id: tempId, batchId: selected.id, body, createdAt: new Date().toISOString(), readAt: null,
+      sender: { id: me?.id ?? "me", name: me?.name ?? t("batches.you"), role: "STUDENT" },
+      recipient: { id: selected.teacher.id, name: selected.teacher.name, role: "TEACHER" },
+    }]);
+    setReply("");
     try {
-      const { message } = await api.sendBatchMessage(selected.id, reply.trim());
-      setMessages((prev) => [...prev, message]);
-      setReply("");
-    } catch (err) { setError(errText(err, t("batches.messageError"))); }
-    finally { setSending(false); }
+      const { message } = await api.sendBatchMessage(selected.id, body);
+      setMessages((prev) => mergeMessages([...prev.filter((m) => m.id !== tempId && m.id !== message.id), message], []));
+    } catch (err) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setReply(body);
+      setError(errText(err, t("batches.messageError")));
+    } finally { setSending(false); }
   }
 
   return (
