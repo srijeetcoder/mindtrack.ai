@@ -143,6 +143,7 @@
     "sendBtn": "Send",
     "messageSent": "Message sent.",
     "messageError": "Could not send the message.",
+    "sessionChanged": "Your session changed in another tab. Sign in again as the teacher and retry.",
     "noMessages": "No messages yet. Start the conversation.",
     "you": "You",
     "unread": "Unread",

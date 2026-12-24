@@ -1,15 +1,37 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
 const TOKEN_KEY = "mindtrack_token";
 
+// Tab-scoped session token: localStorage is shared by every tab/window of
+// the same browser profile, so signing in as a student in a second window
+// used to silently replace the teacher tab's token (teacher UI stayed
+// mounted, polling failed silently, sends hit requireRole -> 403
+// "Insufficient permissions"). sessionStorage is per-tab, so teacher and
+// student can sit side by side. localStorage remains the persistent copy a
+// fresh tab inherits on first load.
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  try {
+    const tabToken = sessionStorage.getItem(TOKEN_KEY);
+    if (tabToken) return tabToken;
+    const persisted = localStorage.getItem(TOKEN_KEY);
+    if (persisted) sessionStorage.setItem(TOKEN_KEY, persisted);
+    return persisted;
+  } catch {
+    return localStorage.getItem(TOKEN_KEY);
+  }
 }
 
 export function setStoredToken(token: string | null): void {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
+  try {
+    if (token) {
+      sessionStorage.setItem(TOKEN_KEY, token);
+      localStorage.setItem(TOKEN_KEY, token);
+    } else {
+      sessionStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(TOKEN_KEY);
+    }
+  } catch {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
   }
 }
 

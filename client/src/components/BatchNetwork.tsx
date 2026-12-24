@@ -20,6 +20,14 @@ function errText(err: unknown, fallback: string) {
   return err instanceof ApiError ? err.message : fallback;
 }
 
+// A 401/403 on a teacher action almost always means this tab's session was
+// replaced by another account sign-in; say that instead of the raw
+// "Insufficient permissions" from requireRole.
+function teacherErrText(err: unknown, fallback: string, sessionChanged: string) {
+  if (err instanceof ApiError && (err.status === 401 || err.status === 403)) return sessionChanged;
+  return errText(err, fallback);
+}
+
 
 function setIfChanged<T>(setter: Dispatch<SetStateAction<T>>, next: T) {
   setter((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
@@ -299,7 +307,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
     } catch (err) {
       setMessages((cur) => cur.filter((m) => m.id !== tempId));
       setAnnouncement(body);
-      setAnnounceError(errText(err, t("teacher.announceError")));
+      setAnnounceError(teacherErrText(err, t("teacher.announceError"), t("teacher.sessionChanged")));
     } finally { setPostingAnnouncement(false); }
   }
 
@@ -322,7 +330,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
     } catch (err) {
       setMessages((cur) => cur.filter((m) => m.id !== tempId));
       setDirectBody(body);
-      setDirectError(errText(err, t("teacher.messageError")));
+      setDirectError(teacherErrText(err, t("teacher.messageError"), t("teacher.sessionChanged")));
     } finally { setSendingDirect(false); }
   }
 

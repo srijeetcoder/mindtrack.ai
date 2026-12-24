@@ -328,6 +328,47 @@ describe("Teacher network (CP1)", () => {
     expect(teacherRead.body.updated).toBe(1);
   });
 
+  it("CP19: teacher replies after student message; student token cannot hijack teacher send", async () => {
+    const student = await prisma.user.findUnique({ where: { email: studentEmail } });
+    // Student -> teacher (works live in the bug report).
+    const hi = await request(testApp).post(`/api/auth/my-batches/${batchId}/messages`)
+      .set("Authorization", `Bearer ${studentToken}`).send({ body: "hi" });
+    expect(hi.status).toBe(201);
+    // Teacher polling GET + auto mark-read.
+    const poll = await request(testApp).get(`/api/teacher/batches/${batchId}/messages`)
+      .set("Authorization", `Bearer ${teacherToken}`);
+    expect(poll.status).toBe(200);
+    expect(poll.body.messages.some((m: { id: string }) => m.id === hi.body.message.id)).toBe(true);
+    const read = await request(testApp)
+      .patch(`/api/teacher/batches/${batchId}/messages/${hi.body.message.id}/read`)
+      .set("Authorization", `Bearer ${teacherToken}`);
+    expect(read.status).toBe(200);
+    expect(read.body.updated).toBe(1);
+    // Exact screenshot action: teacher sends "sir" to the selected student.
+    const sir = await request(testApp)
+      .post(`/api/teacher/batches/${batchId}/students/${student!.id}/messages`)
+      .set("Authorization", `Bearer ${teacherToken}`).send({ body: "sir" });
+    expect(sir.status).toBe(201);
+    expect(sir.body.message.sender.role).toBe("TEACHER");
+    expect(sir.body.message.recipient.id).toBe(student!.id);
+    // Announcement path also fine for the owning teacher.
+    const ann = await request(testApp).post(`/api/teacher/batches/${batchId}/announcements`)
+      .set("Authorization", `Bearer ${teacherToken}`).send({ body: "Class tomorrow" });
+    expect(ann.status).toBe(201);
+    // Root cause repro: if the student token replaces the teacher tab's
+    // token (shared localStorage), the same send is requireRole's 403.
+    const hijacked = await request(testApp)
+      .post(`/api/teacher/batches/${batchId}/students/${student!.id}/messages`)
+      .set("Authorization", `Bearer ${studentToken}`).send({ body: "sir" });
+    expect(hijacked.status).toBe(403);
+    expect(hijacked.body.error).toBe("Insufficient permissions");
+    // Teacher token itself was never broken.
+    const again = await request(testApp)
+      .post(`/api/teacher/batches/${batchId}/students/${student!.id}/messages`)
+      .set("Authorization", `Bearer ${teacherToken}`).send({ body: "again" });
+    expect(again.status).toBe(201);
+  });
+
   it("manual subject create with topics is atomic (Add Subject regression)", async () => {
     const res = await request(testApp).post("/api/subjects")
       .set("Authorization", `Bearer ${studentToken}`)
