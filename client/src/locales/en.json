@@ -591,7 +591,11 @@
     "hintsUnavailable": "Hints are currently unavailable.",
     "nextQuestionLoading": "Loading next question...",
     "whyQuestion": "Why this question?",
-    "whyHint": "Geniffy recalled this before choosing your question"
+    "whyHint": "Geniffy recalled this before choosing your question",
+    "photo": "Photo question",
+    "photoReading": "Reading photo…",
+    "photoError": "Could not read that photo. Use a clear JPEG, PNG or WebP under 3 MB.",
+    "photoHint": "Upload a photo of a question and answer it here."
   },
   "status": {
     "ACTIVE": "Active Misconception (0/2)",
@@ -872,7 +876,12 @@
     "remembered": "Remembered in your Geniffy memory",
     "tooShort": "Write at least a sentence or two (20+ characters).",
     "landingTitle": "Teach it back, to make it yours",
-    "landingBody": "After a mistake, MindTrack asks you to explain the idea in your own words — the Feynman way. A clear teach-back counts toward mastery, and Geniffy remembers how you explained it."
+    "landingBody": "After a mistake, MindTrack asks you to explain the idea in your own words — the Feynman way. A clear teach-back counts toward mastery, and Geniffy remembers how you explained it.",
+    "voiceStart": "Speak instead",
+    "voiceStop": "Stop listening",
+    "voiceListening": "Listening… speak now",
+    "voiceUnsupported": "Voice input is not supported in this browser. Please type instead.",
+    "voiceError": "Voice input stopped. Please try again or type."
   },
   "video": {
     "title": "Watch a short lesson",
@@ -972,5 +981,21 @@
     "joinAnother": "Join another batch",
     "detailLoading": "Loading your batch…",
     "detailError": "Could not load this batch. Please refresh."
+  },
+  "revision": {
+    "title": "Due today",
+    "empty": "Nothing due. Your spaced revision is clear.",
+    "practice": "Practice",
+    "overdue": "{{count}}d overdue",
+    "due": "Due now"
+  },
+  "report": {
+    "title": "Progress report",
+    "download": "Download HTML",
+    "print": "Print / Save PDF",
+    "accuracy": "Attempt accuracy",
+    "subjects": "Subjects",
+    "mocks": "Mock exams",
+    "generated": "Generated"
   }
 }

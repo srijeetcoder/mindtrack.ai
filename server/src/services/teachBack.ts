@@ -14,6 +14,7 @@ export interface TeachBackResult {
     correctTargetedStreak: number;
   };
   memorySaved: boolean;
+  sandbox?: boolean;
 }
 
 /**
@@ -28,7 +29,7 @@ export interface TeachBackResult {
  */
 export async function submitTeachBack(
   studentId: string,
-  input: { misconceptionId: string; explanation: string; language: "en" | "bn" }
+  input: { misconceptionId: string; explanation: string; language: "en" | "bn"; sandbox?: boolean }
 ): Promise<TeachBackResult> {
   const record = await prisma.misconceptionRecord.findFirst({
     where: { id: input.misconceptionId, studentId },
@@ -52,6 +53,10 @@ export async function submitTeachBack(
 
   const now = new Date();
   const strong = evaluation.verdict === "STRONG";
+  if (input.sandbox) {
+    const streak = strong ? record.correctTargetedStreak + 1 : record.correctTargetedStreak;
+    return { attemptId:`sandbox-${randomUUID()}`, evaluation, misconception:{id:record.id,misconceptionKey:record.misconceptionKey,status:strong?(streak>=2?"MASTERED":"REINFORCING"):record.status,correctTargetedStreak:streak}, memorySaved:false, sandbox:true };
+  }
   const attempt = await prisma.attempt.create({
     data: {
       studentId,

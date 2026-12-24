@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MathText } from "./MathText";
 import { useTranslation } from "react-i18next";
 import { Award, CheckCircle2, Clock, Flame, Languages, Loader2, RefreshCw, XCircle } from "lucide-react";
-import { api, type DashboardResponse } from "../lib/api";
+import { api, type DashboardResponse, type ProgressReportResponse } from "../lib/api";
 import { asLanguage, formatDateTime } from "../lib/format";
 import { SectionNav } from "./SectionNav";
 import { MemoryJourney } from "./MemoryJourney";
@@ -19,6 +19,15 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
   const toast = useToast();
   const [showOriginal, setShowOriginal] = useState<Record<string, boolean>>({});
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [report, setReport] = useState<ProgressReportResponse | null>(null);
+  useEffect(()=>{let c=false;api.getProgressReport().then(d=>{if(!c)setReport(d)}).catch(()=>{});return()=>{c=true}},[dashboard?.stats.totalAttempts]);
+  function downloadReport(){
+    if(!report)return;
+    const esc=(v:unknown)=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]!));
+    const rows=(items:Array<{topic:string;description:string}>)=>items.map(m=>`<li><b>${esc(m.topic)}</b>: ${esc(m.description)}</li>`).join("")||"<li>—</li>";
+    const html=`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(t("report.title"))}</title><style>body{font-family:Georgia,serif;max-width:800px;margin:40px auto;color:#2a2d24;line-height:1.6}h1{color:#3c4f3a}</style></head><body><h1>${esc(t("report.title"))} — ${esc(report.student?.name)}</h1><p>${esc(t("report.generated"))}: ${esc(new Date(report.generatedAt).toLocaleString())}</p><p>${esc(t("report.accuracy"))}: ${report.attempts.accuracy??"—"}% (${report.attempts.correct}/${report.attempts.total})</p><h2>${esc(t("report.subjects"))}</h2><ul>${report.subjects.map(x=>`<li>${esc(x.name)} (${x.topics.length})</li>`).join("")}</ul><h2>ACTIVE</h2><ul>${rows(report.misconceptions.active)}</ul><h2>REINFORCING</h2><ul>${rows(report.misconceptions.reinforcing)}</ul><h2>MASTERED</h2><ul>${rows(report.misconceptions.mastered)}</ul><h2>${esc(t("report.mocks"))}</h2><ul>${report.mockExams.map(m=>`<li>${esc(m.subject)}: ${m.percentage??"—"}%</li>`).join("")||"<li>—</li>"}</ul></body></html>`;
+    const url=URL.createObjectURL(new Blob([html],{type:"text/html"}));const a=document.createElement("a");a.href=url;a.download="mindtrack-progress-report.html";a.click();URL.revokeObjectURL(url);
+  }
   const lang = asLanguage(i18n.language);
   const isBn = lang === "bn";
 
@@ -118,6 +127,15 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
   return (
     <div className="mx-auto max-w-[1100px] space-y-6">
       <SectionNav items={navigate} ariaLabel={t("history.checkpoints.label")} />
+      {report && <section id="progress-report" className="rounded-[20px] border border-[#e3dfd2] bg-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-[#2a2d24]">{t("report.title")} — {report.student?.name}</h2><p className="text-xs text-[#65685c]">{t("report.generated")}: {new Date(report.generatedAt).toLocaleString(lang==="bn"?"bn-IN":"en-IN")} · {t("report.accuracy")}: {report.attempts.accuracy ?? "—"}% ({report.attempts.correct}/{report.attempts.total})</p></div>
+        <div className="report-actions flex gap-2"><button type="button" onClick={downloadReport} className="btn-secondary min-h-10 px-4 text-sm">{t("report.download")}</button><button type="button" onClick={()=>window.print()} className="btn-primary min-h-10 px-4 text-sm">{t("report.print")}</button></div></div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3 text-sm">
+          <div><h3 className="font-semibold">{t("report.subjects")}</h3><ul className="mt-2 space-y-1 text-[#65685c]">{report.subjects.map(x=><li key={x.id}>{x.name} ({x.topics.length})</li>)}</ul></div>
+          <div><h3 className="font-semibold">ACTIVE {report.misconceptions.active.length} · REINFORCING {report.misconceptions.reinforcing.length} · MASTERED {report.misconceptions.mastered.length}</h3><ul className="mt-2 space-y-1 text-[#65685c]">{[...report.misconceptions.active,...report.misconceptions.reinforcing,...report.misconceptions.mastered].slice(0,8).map((m,i)=><li key={i}>{m.topic}: {m.description}</li>)}</ul></div>
+          <div><h3 className="font-semibold">{t("report.mocks")}</h3><ul className="mt-2 space-y-1 text-[#65685c]">{report.mockExams.map((m,i)=><li key={i}>{m.subject}: {m.percentage ?? "—"}%</li>)}</ul></div>
+        </div>
+      </section>}
       <MemoryJourney dashboard={dashboard} />
 
       {loading && isBn && (

@@ -82,6 +82,8 @@ export interface TeachBackResponse {
   memorySaved: boolean;
 }
 
+export interface RevisionQueueResponse { dueToday:number; items:Array<{id:string;topic:string;misconceptionKey:string;description:string;status:string;dueAt:string;overdueDays:number}> }
+export interface ProgressReportResponse { generatedAt:string; student:{name:string;email:string}|null; subjects:Array<{id:string;name:string;academicLevel:string|null;topics:Array<{title:string;status:string}>}>; attempts:{total:number;correct:number;accuracy:number|null}; misconceptions:Record<"active"|"reinforcing"|"mastered",Array<{topic:string;description:string;status:string}>>; mockExams:Array<{subject:string;score:number|null;correctCount:number|null;questionCount:number;percentage:number|null;submittedAt:string|null}> }
 export interface DashboardResponse {
   stats: {
     totalAttempts: number;
@@ -452,6 +454,9 @@ export const api = {
     const params = new URLSearchParams({ subjectId: input.subjectId, topicId: input.topicId, language: input.language });
     return apiFetch<NextQuestionResponse>(`/api/tutor/next-question?${params}`);
   },
+  getProgressReport() { return apiFetch<ProgressReportResponse>("/api/tutor/progress-report"); },
+  getRevisionQueue() { return apiFetch<RevisionQueueResponse>("/api/tutor/revision-queue"); },
+  extractPhotoQuestion(payload:{subjectId:string;topicId:string;mimeType:string;imageBase64:string;language:"en"|"bn"}){return apiFetch<NextQuestionResponse>("/api/tutor/extract-question",{method:"POST",body:JSON.stringify(payload)});},
   getMistakeReplay() {
     return apiFetch<MistakeReplayResponse>("/api/tutor/replay");
   },

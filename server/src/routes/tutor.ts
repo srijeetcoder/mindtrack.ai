@@ -7,8 +7,12 @@ import {
   getMistakeReplay,
   getStudentDashboard,
   submitAttempt,
+  getRevisionQueue,
+  getProgressReport,
+  createPhotoQuestion,
 } from "../services/tutor.js";
 import { submitTeachBack } from "../services/teachBack.js";
+import { isJudgeDemoEmail } from "../services/judgeDemo.js";
 
 const router = Router();
 
@@ -44,6 +48,8 @@ const submitBodySchema = z.object({
   language: z.enum(["en", "bn"]).optional().default("en"),
 });
 
+router.get("/progress-report", async (req,res)=>{try{res.json(await getProgressReport(req.user!.id))}catch{res.status(400).json({error:"Failed to load progress report"})}});
+router.get("/revision-queue", async (req,res)=>{try{res.json(await getRevisionQueue(req.user!.id))}catch{res.status(400).json({error:"Failed to load revision queue"})}});
 router.get("/replay", async (req, res) => {
   try {
     res.json(await getMistakeReplay(req.user!.id));
@@ -68,6 +74,7 @@ router.get("/next-question", async (req, res) => {
         subjectId: parsed.data.subjectId,
         topicId: parsed.data.topicId,
         language: parsed.data.language,
+        sandbox: isJudgeDemoEmail(req.user!.email),
       }
     );
     res.json(result);
@@ -89,7 +96,7 @@ router.post("/submit", async (req, res) => {
   }
 
   try {
-    const result = await submitAttempt(req.user!.id, parsed.data);
+    const result = await submitAttempt(req.user!.id, {...parsed.data, sandbox: isJudgeDemoEmail(req.user!.email)});
     res.status(201).json(result);
   } catch (err) {
     if (err instanceof TutorError) {
@@ -114,7 +121,7 @@ router.post("/teach-back", async (req, res) => {
     return;
   }
   try {
-    const result = await submitTeachBack(req.user!.id, parsed.data);
+    const result = await submitTeachBack(req.user!.id, {...parsed.data, sandbox: isJudgeDemoEmail(req.user!.email)});
     res.status(201).json(result);
   } catch (err) {
     if (err instanceof TutorError) {
@@ -126,4 +133,12 @@ router.post("/teach-back", async (req, res) => {
   }
 });
 
+
+const photoSchema=z.object({subjectId:z.string().cuid(),topicId:z.string().cuid(),mimeType:z.enum(["image/jpeg","image/png","image/webp"]),imageBase64:z.string().min(100).max(4_200_000).regex(/^[A-Za-z0-9+/=]+$/),language:z.enum(["en","bn"]).optional().default("en")});
+router.post("/extract-question",async(req,res)=>{
+ const parsed=photoSchema.safeParse(req.body);
+ if(!parsed.success){res.status(400).json({error:"Invalid image upload. Use a JPEG, PNG or WebP photo under 3 MB."});return}
+ try{res.status(201).json(await createPhotoQuestion(req.user!.id,{...parsed.data,sandbox:isJudgeDemoEmail(req.user!.email)}))}
+ catch(err){if(err instanceof TutorError){res.status(err.statusCode).json({error:err.message});return}res.status(502).json({error:"Could not read a question from that photo. Try a clearer image."})}
+});
 export default router;

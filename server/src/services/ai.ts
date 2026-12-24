@@ -103,6 +103,7 @@ export interface AIProvider {
   evaluateAttempt(input: EvaluateAttemptInput): Promise<AttemptEvaluation>;
   evaluateTeachBack?(input: EvaluateTeachBackInput): Promise<TeachBackEvaluation>;
   translateContent?(input: TranslateContentInput): Promise<ContentTranslation[]>;
+  extractQuestionImage?(input:{mimeType:string;imageBase64:string;language:"en"|"bn"}):Promise<{questionText:string;topic:string}>;
 }
 
 const GENERATED_QUESTION_JSON_SCHEMA = {
@@ -296,6 +297,15 @@ export class GeminiProvider implements AIProvider {
     } catch (err) { this.handleApiError(err); }
   }
 
+  async extractQuestionImage(input:{mimeType:string;imageBase64:string;language:"en"|"bn"}):Promise<{questionText:string;topic:string}> {
+    const schema={type:"object",properties:{questionText:{type:"string"},topic:{type:"string"}},required:["questionText","topic"]};
+    try{
+      const response=await withRetry(async()=>this.client.models.generateContent({model:this.model,contents:[{text:`Extract the exact question text from this image. Do not solve it. Topic is a short label. Language: ${input.language}.`},{inlineData:{mimeType:input.mimeType,data:input.imageBase64}}],config:{responseMimeType:"application/json",responseSchema:schema as never}}),{label:"gemini-vision"});
+      const parsed=JSON.parse(response.text??"{}") as {questionText?:string;topic?:string};
+      if(!parsed.questionText?.trim()) throw new Error("No question text found in image");
+      return {questionText:parsed.questionText.trim(),topic:(parsed.topic||"Photo question").trim()};
+    }catch(err){this.handleApiError(err)}
+  }
   async generateQuestion(input: GenerateQuestionInput): Promise<GeneratedQuestion> {
     const langInstruction =
       input.language === "bn"

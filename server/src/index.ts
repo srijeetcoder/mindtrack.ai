@@ -18,6 +18,7 @@ import adminRouter from "./routes/admin.js";
 import { createRateLimiter, clientIp, rejectIfRateLimited } from "./services/rateLimit.js";
 import { ensureAuthTables } from "./services/authSecurity.js";
 import { ensureAuthEventTable } from "./services/authEvents.js";
+import { blockJudgeMutations } from "./middleware/judgeSandbox.js";
 
 
 const app = express();
@@ -79,6 +80,7 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization", "x-admin-log-token"],
   })
 );
+app.use("/api/tutor/extract-question", express.json({ limit: "5mb" }));
 app.use(express.json({ limit: "256kb" }));
 
 // Rate limits (in-memory sliding windows; see services/rateLimit.ts).
@@ -132,6 +134,7 @@ app.get("/readyz", async (_req, res) => {
   }
 });
 
+app.use(blockJudgeMutations);
 app.use("/api/auth", authRouter);
 app.use("/api/tutor", tutorRouter);
 app.use("/api/memory", memoryRouter);

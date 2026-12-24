@@ -1203,3 +1203,10 @@ html.tab-hidden .boot-loader__bar-fill {
 @media (prefers-reduced-data: reduce) {
   .dashboard-orb, .login-wave { animation: none !important; }
 }
+
+@media print {
+  body * { visibility: hidden !important; }
+  #progress-report, #progress-report * { visibility: visible !important; }
+  #progress-report { position: absolute; inset: 0; box-shadow: none !important; }
+  .report-actions { display: none !important; }
+}

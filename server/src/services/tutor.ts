@@ -3,7 +3,7 @@ import { getAIProvider, type AttemptEvaluation } from "./ai.js";
 import { collectMemories, recall, recall_batch_context, remember, recallBriefingAsContext, stripBriefingPromptHeader, space_for } from "./memory.js";
 import { withRetry } from "../lib/retry.js";
 import { translateTextsWithStatus } from "./translation.js";
-import { randomUUID } from "crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 
 const MAX_REGENERATION_ATTEMPTS = 3;
 const RECENT_QUESTION_LOOKBACK = 5;
@@ -818,6 +818,21 @@ export interface NextQuestionInput {
   subjectId?: string;
   topicId?: string;
   language?: "en" | "bn";
+  sandbox?: boolean;
+}
+interface SandboxQuestion { studentId:string; batchId:string|null; subjectId:string|null; topicId:string|null; topic:string; questionText:string; isTargeted:boolean; targetMisconceptionId:string|null; exp:number }
+function sandboxSecret(){return process.env.JWT_SECRET||"mindtrack-sandbox-dev-secret"}
+export function createSandboxQuestionId(q:Omit<SandboxQuestion,"exp">):string{
+ const payload=Buffer.from(JSON.stringify({...q,exp:Date.now()+2*60*60*1000})).toString("base64url");
+ const sig=createHmac("sha256",sandboxSecret()).update(payload).digest("base64url");
+ return `sandbox.${payload}.${sig}`;
+}
+export function parseSandboxQuestionId(id:string):SandboxQuestion|null{
+ const parts=id.split("."); if(parts.length!==3||parts[0]!=="sandbox")return null;
+ const expected=createHmac("sha256",sandboxSecret()).update(parts[1]).digest("base64url");
+ const a=Buffer.from(parts[2]),b=Buffer.from(expected);
+ if(a.length!==b.length||!timingSafeEqual(a,b))return null;
+ try{const q=JSON.parse(Buffer.from(parts[1],"base64url").toString()) as SandboxQuestion; return q.exp>Date.now()?q:null}catch{return null}
 }
 
 async function resolveTutoringContext(
@@ -976,18 +991,12 @@ export async function getNextQuestion(
   }
 
   // Persist generated question server-side so submission derives targeting exclusively from DB.
-  const savedQuestion = await prisma.generatedQuestion.create({
-    data: {
-      studentId,
-      batchId,
-      subjectId: context.subjectId,
-      topicId: context.topicId,
-      topic: generated.topic,
-      questionText: generated.questionText,
-      isTargeted,
-      targetMisconceptionId,
-    },
-  });
+  // Judge sandbox: signed ephemeral id, nothing persisted.
+  const savedQuestion = request.sandbox
+    ? { id: createSandboxQuestionId({studentId,batchId,subjectId:context.subjectId,topicId:context.topicId,topic:generated.topic,questionText:generated.questionText,isTargeted,targetMisconceptionId}), topic: generated.topic, questionText: generated.questionText }
+    : await prisma.generatedQuestion.create({
+      data: { studentId, batchId, subjectId: context.subjectId, topicId: context.topicId, topic: generated.topic, questionText: generated.questionText, isTargeted, targetMisconceptionId },
+    });
 
   const briefingKey = "briefingUsed";
   // The leading English system note is prompt context for the LLM, not display
@@ -1041,6 +1050,7 @@ export function confidenceQuadrant(
 }
 
 export interface SubmitAttemptInput {
+  sandbox?: boolean;
   questionId: string;
   studentAnswer: string;
   studentReasoning: string;
@@ -1059,6 +1069,7 @@ export interface SubmitAttemptResult {
     status: string;
     correctTargetedStreak: number;
   } | null;
+  sandbox?: boolean;
 }
 
 export async function retryAttemptMemory(
@@ -1191,7 +1202,23 @@ export async function submitAttempt(
   input: SubmitAttemptInput
 ): Promise<SubmitAttemptResult> {
   const language = input.language ?? "en";
-
+  if (input.sandbox) {
+    const q = parseSandboxQuestionId(input.questionId);
+    if (!q || q.studentId !== studentId) throw new TutorError(404, "Question not found");
+    const evaluation = await getAIProvider().evaluateAttempt({topic:q.topic,questionText:q.questionText,studentAnswer:input.studentAnswer,studentReasoning:input.studentReasoning,language});
+    let misconception: SubmitAttemptResult["misconception"] = null;
+    if (q.targetMisconceptionId) {
+      const rec = await prisma.misconceptionRecord.findFirst({where:{id:q.targetMisconceptionId,studentId}});
+      if (rec) {
+        const ok=evaluation.isCorrect&&evaluation.reasoningValid;
+        const streak=ok?rec.correctTargetedStreak+1:0;
+        misconception={id:rec.id,misconceptionKey:rec.misconceptionKey,status:ok?(streak>=2?"MASTERED":"REINFORCING"):"ACTIVE",correctTargetedStreak:streak};
+      }
+    } else if ((!evaluation.isCorrect||!evaluation.reasoningValid)&&evaluation.misconceptionKey) {
+      misconception={id:`sandbox-${evaluation.misconceptionKey}`,misconceptionKey:evaluation.misconceptionKey,status:"ACTIVE",correctTargetedStreak:0};
+    }
+    return {attemptId:`sandbox-${randomUUID()}`,confidence:input.confidence??null,quadrant:confidenceQuadrant(input.confidence,evaluation.isCorrect,evaluation.reasoningValid),evaluation,misconception,sandbox:true};
+  }
   const storedQuestion = await prisma.generatedQuestion.findUnique({
     where: { id: input.questionId },
   });
@@ -1557,4 +1584,44 @@ export async function getMistakeReplay(studentId: string): Promise<MistakeReplay
       createdAt: attempt.createdAt.toISOString(),
     },
   };
+}
+
+export interface RevisionQueueItem { id:string; topic:string; misconceptionKey:string; description:string; status:string; dueAt:string; overdueDays:number }
+export function revisionDueAt(status:string,lastSeenAt:Date,masteredAt:Date|null):Date{
+ const base=status==="MASTERED"&&masteredAt?masteredAt:lastSeenAt;
+ const days=status==="ACTIVE"?0:status==="REINFORCING"?1:7;
+ return new Date(base.getTime()+days*86400000);
+}
+export async function getRevisionQueue(studentId:string,now=new Date()):Promise<{items:RevisionQueueItem[];dueToday:number}>{
+ const records=await prisma.misconceptionRecord.findMany({where:{studentId},orderBy:{lastSeenAt:"asc"}});
+ const rank:Record<string,number>={ACTIVE:0,REINFORCING:1,MASTERED:2};
+ const items=records.map(r=>{const due=revisionDueAt(r.status,r.lastSeenAt,r.masteredAt);return{id:r.id,topic:r.topic,misconceptionKey:r.misconceptionKey,description:r.description,status:r.status,dueAt:due.toISOString(),overdueDays:Math.max(0,Math.floor((now.getTime()-due.getTime())/86400000))}})
+  .filter(i=>new Date(i.dueAt)<=now)
+  .sort((a,b)=>rank[a.status]-rank[b.status]||b.overdueDays-a.overdueDays);
+ return{items,dueToday:items.length};
+}
+
+export async function getProgressReport(studentId:string){
+ const [user,subjects,attempts,misconceptions,mocks]=await Promise.all([
+  prisma.user.findUnique({where:{id:studentId},select:{name:true,email:true,preferredLang:true,createdAt:true}}),
+  prisma.subject.findMany({where:{studentId,archivedAt:null},select:{id:true,name:true,academicLevel:true,topics:{select:{title:true,status:true}}},orderBy:{createdAt:"asc"}}),
+  prisma.attempt.findMany({where:{studentId},select:{isCorrect:true,reasoningValid:true,topic:true,createdAt:true}}),
+  prisma.misconceptionRecord.findMany({where:{studentId},select:{topic:true,misconceptionKey:true,description:true,status:true,correctTargetedStreak:true,lastSeenAt:true,masteredAt:true},orderBy:{lastSeenAt:"desc"}}),
+  prisma.mockExam.findMany({where:{studentId,status:"SUBMITTED"},select:{score:true,correctCount:true,questionCount:true,submittedAt:true,subject:{select:{name:true}}},orderBy:{submittedAt:"desc"}}),
+ ]);
+ const correct=attempts.filter(a=>a.isCorrect&&a.reasoningValid).length;
+ return {generatedAt:new Date().toISOString(),student:user,subjects,
+  attempts:{total:attempts.length,correct,accuracy:attempts.length?Math.round(correct/attempts.length*100):null},
+  misconceptions:{active:misconceptions.filter(m=>m.status==="ACTIVE"),reinforcing:misconceptions.filter(m=>m.status==="REINFORCING"),mastered:misconceptions.filter(m=>m.status==="MASTERED")},
+  mockExams:mocks.map(m=>({subject:m.subject.name,score:m.score,correctCount:m.correctCount,questionCount:m.questionCount,percentage:m.questionCount&&m.correctCount!==null?Math.round(m.correctCount/m.questionCount*100):null,submittedAt:m.submittedAt}))};
+}
+
+export async function createPhotoQuestion(studentId:string,input:{subjectId:string;topicId:string;mimeType:string;imageBase64:string;language:"en"|"bn";sandbox?:boolean}):Promise<NextQuestionResult>{
+ const context=await resolveTutoringContext(studentId,{subjectId:input.subjectId,topicId:input.topicId,language:input.language});
+ const ai=getAIProvider(); if(!ai.extractQuestionImage) throw new TutorError(503,"Photo question extraction is unavailable");
+ const extracted=await ai.extractQuestionImage({mimeType:input.mimeType,imageBase64:input.imageBase64,language:input.language});
+ const questionText=extracted.questionText.slice(0,3000);
+ const saved=input.sandbox?{id:createSandboxQuestionId({studentId,batchId:context.batchId,subjectId:context.subjectId,topicId:context.topicId,topic:context.topic,questionText,isTargeted:false,targetMisconceptionId:null})}
+  :await prisma.generatedQuestion.create({data:{studentId,batchId:context.batchId,subjectId:context.subjectId,topicId:context.topicId,topic:context.topic,questionText,isTargeted:false,targetMisconceptionId:null}});
+ return {questionId:saved.id,questionText,topic:context.topic,hints:[],isTargeted:false,targetMisconceptionId:null,targetMisconceptionKey:null,briefingUsed:"",originalBriefingUsed:"",briefingTranslationFailed:false};
 }

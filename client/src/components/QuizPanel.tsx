@@ -9,6 +9,7 @@ import {
   Lightbulb,
   Loader2,
   Target,
+  Camera,
 } from "lucide-react";
 import { api, type AttemptConfidence, type NextQuestionResponse, type SubmitAttemptResponse } from "../lib/api";
 import { asLanguage } from "../lib/format";
@@ -38,6 +39,18 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
   const [confidence, setConfidence] = useState<AttemptConfidence | null>(null);
   const [result, setResult] = useState<SubmitAttemptResponse | null>(null);
   const [loadingQuestion, setLoadingQuestion] = useState(false);
+  const [readingPhoto, setReadingPhoto] = useState(false);
+  async function handlePhoto(file: File | undefined) {
+    if (!file || !subjectId || !topicId) return;
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 3*1024*1024) { setError(t("quiz.photoError")); return; }
+    setReadingPhoto(true); setError(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(file)});
+      const imageBase64 = dataUrl.split(",")[1] ?? "";
+      const data = await api.extractPhotoQuestion({subjectId,topicId,mimeType:file.type,imageBase64,language:lang});
+      setQuestion(data); setResult(null); setStudentAnswer(""); setStudentReasoning(""); setConfidence(null);
+    } catch { setError(t("quiz.photoError")); } finally { setReadingPhoto(false); }
+  }
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const topicSignature = topics.map((item) => `${item.id}:${item.title}`).join("|");
@@ -202,7 +215,13 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
             {loadingQuestion && <Loader2 className="h-4 w-4 animate-spin" />}
             {loadingQuestion ? t("common.loadingShort") : t("quiz.getQuestion")}
           </button>
+          <label className={`btn-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 px-5 py-2.5 text-sm ${!subjectId||!topicId||readingPhoto?"pointer-events-none opacity-50":""}`}>
+            {readingPhoto ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+            {readingPhoto ? t("quiz.photoReading") : t("quiz.photo")}
+            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" disabled={!subjectId||!topicId||readingPhoto} onChange={e=>{void handlePhoto(e.target.files?.[0]);e.target.value=""}} />
+          </label>
         </div>
+        <p className="mt-3 text-xs text-[#65685c]">{t("quiz.photoHint")}</p>
       </div>
 
       {error && (

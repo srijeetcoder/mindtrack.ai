@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MathText } from "./MathText";
 import { useTranslation } from "react-i18next";
-import { Loader2, MessagesSquare } from "lucide-react";
+import { Loader2, MessagesSquare, Mic, Square } from "lucide-react";
 import { api, type TeachBackResponse } from "../lib/api";
 import { asLanguage } from "../lib/format";
 
@@ -12,6 +12,31 @@ export function TeachBackCard({ misconceptionId, onDone }: { misconceptionId: st
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TeachBackResponse | null>(null);
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
+  type SpeechRecognitionCtor = new () => {
+    lang: string; interimResults: boolean; continuous: boolean;
+    onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+    onerror: (() => void) | null; onend: (() => void) | null; start: () => void; stop: () => void;
+  };
+  function toggleVoice() {
+    if (listening) { recognitionRef.current?.stop(); return; }
+    const w = window as unknown as { SpeechRecognition?: SpeechRecognitionCtor; webkitSpeechRecognition?: SpeechRecognitionCtor };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) { setVoiceError(t("teachBack.voiceUnsupported")); return; }
+    const rec = new Ctor();
+    rec.lang = lang === "bn" ? "bn-IN" : "en-IN"; rec.interimResults = true; rec.continuous = true;
+    rec.onresult = (e) => {
+      let finalText = "";
+      for (let i = 0; i < e.results.length; i++) if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+      if (finalText) setExplanation(prev => `${prev}${prev && !prev.endsWith(" ") ? " " : ""}${finalText}`.slice(0,3000));
+    };
+    rec.onerror = () => { setVoiceError(t("teachBack.voiceError")); setListening(false); };
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec; setVoiceError(null); setListening(true);
+    try { rec.start(); } catch { setVoiceError(t("teachBack.voiceError")); setListening(false); }
+  }
 
   async function submit() {
     if (explanation.trim().length < 20) {
@@ -51,6 +76,12 @@ export function TeachBackCard({ misconceptionId, onDone }: { misconceptionId: st
             aria-label={t("teachBack.title")}
           />
           {error && <p className="mt-2 text-sm text-[#A3392F]" role="alert">{error}</p>}
+          {voiceError && <p className="mt-2 text-sm text-[#A3392F]" role="alert">{voiceError}</p>}
+          <button type="button" onClick={toggleVoice} aria-pressed={listening} className="btn-secondary mt-3 mr-2 inline-flex min-h-11 items-center gap-2 px-4 py-2 text-xs">
+            {listening ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            {listening ? t("teachBack.voiceStop") : t("teachBack.voiceStart")}
+          </button>
+          {listening && <span className="text-xs font-medium text-[#3c4f3a]" aria-live="polite">{t("teachBack.voiceListening")}</span>}
           <button
             type="button"
             disabled={submitting}

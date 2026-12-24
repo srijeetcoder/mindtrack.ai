@@ -50,7 +50,7 @@ const TopicSuggestionPanel = lazyWithReload(() => import("./components/TopicSugg
 function ViewFallback() {
   return <div aria-busy="true" className="min-h-[40vh] animate-pulse rounded-[22px] border border-[#e3dfd2] bg-white/60" />;
 }
-import { api, ApiError, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type MistakeReplayResponse, type Subject } from "./lib/api";
+import { api, ApiError, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type MistakeReplayResponse, type RevisionQueueResponse, type Subject } from "./lib/api";
 import { asLanguage, formatDate, prefersReducedMotion, scrollToSection } from "./lib/format";
 
 type Screen = "home" | "subjects" | "tutor" | "plan" | "mock" | "progress" | "memory" | "batch" | "settings";
@@ -748,6 +748,8 @@ function HomeView({
   const { t, i18n } = useTranslation();
   const lang = asLanguage(i18n.language);
   const [replay, setReplay] = useState<MistakeReplayResponse["replay"]>(null);
+  const [revision, setRevision] = useState<RevisionQueueResponse | null>(null);
+  useEffect(()=>{let c=false;api.getRevisionQueue().then(d=>{if(!c)setRevision(d)}).catch(()=>{if(!c)setRevision(null)});return()=>{c=true}},[dashboard?.stats.totalAttempts]);
   useEffect(() => {
     let cancelled = false;
     api.getMistakeReplay()
@@ -803,6 +805,16 @@ function HomeView({
         <Metric icon={Target} label={t("history.totalAttempts")} value={totalAttempts} />
         <Metric icon={Sparkles} label={t("history.mastered")} value={dashboard?.stats.masteredMisconceptions ?? 0} />
       </div>
+
+      <Surface className="glass-card p-6 sm:p-7">
+        <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-[#2a2d24]">{t("revision.title")}</h2><span className="rounded-full bg-[#eef3e8] px-3 py-1 text-xs font-bold text-[#3c4f3a]">{revision?.dueToday ?? 0}</span></div>
+        {!revision || revision.items.length===0 ? <p className="mt-3 text-sm text-[#65685c]">{t("revision.empty")}</p> : (
+          <ul className="mt-4 space-y-3">{revision.items.slice(0,5).map(item=>(
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e7e2d4] bg-white/60 px-4 py-3">
+              <div><p className="text-sm font-semibold text-[#2a2d24]">{item.topic} · {item.status}</p><p className="text-xs text-[#65685c]">{item.description} · {item.overdueDays>0?t("revision.overdue",{count:item.overdueDays}):t("revision.due")}</p></div>
+              <button type="button" onClick={onTutor} className="btn-primary min-h-10 px-4 text-sm">{t("revision.practice")}</button>
+            </li>))}</ul>)}
+      </Surface>
 
       {replay && (
         <Surface className="glass-card relative overflow-hidden p-6 sm:p-7">
