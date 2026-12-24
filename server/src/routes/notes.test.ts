@@ -19,12 +19,20 @@ describe("CP29 notes AI + flashcards + picture", () => {
   const password = "Password123!";
   const tok: Record<string, string> = {};
   let noteId = ""; let cardId = "";
-  const analyze = vi.fn(async () => ({
+  const analyze = vi.fn(async (_input: { memoryContext?: string }) => ({
     summary: "Fractions need common denominators.", keyConcepts: ["LCM"],
     commonTraps: ["Adding denominators"], practiceQuestions: ["1/2+1/3?"],
     extractedText: "1/2 + 1/3", extractedQuestion: "1/2 + 1/3 = ?",
     hint: "Find a common denominator.", solutionSteps: ["LCM is 6", "3/6+2/6=5/6"],
+    aiProvider: "cerebras", aiModel: "cerebras-test-model",
   }));
+  const generateFlashcards = vi.fn(async ({ count }: { count: number; memoryContext?: string }) =>
+    Array.from({ length: count }, (_, i) => ({
+      front: `Q${i}`, back: `A${i}`, topic: "Fractions",
+      aiProvider: "groq", aiModel: "groq-test-model",
+    })));
+  const geniffyAdd = vi.fn(async () => ({ id: "src1" }));
+  const geniffyBriefing = vi.fn(async () => "Student previously added denominators directly.");
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
   afterAll(async () => {
@@ -36,11 +44,15 @@ describe("CP29 notes AI + flashcards + picture", () => {
   it("setup + mocked AI/Geniffy", async () => {
     _setAIProviderForTest({
       generateQuestion: vi.fn(), evaluateAttempt: vi.fn(), analyzeNotes: analyze,
-      generateFlashcards: vi.fn(async ({ count }: { count: number }) =>
-        Array.from({ length: count }, (_, i) => ({ front: `Q${i}`, back: `A${i}`, topic: "Fractions" }))),
+      generateFlashcards,
     } as unknown as AIProvider);
     _setGeniffyClientForTest({
-      space: () => ({ memories: { add: vi.fn(async () => ({ id: "src1" })) }, sources: { wait: vi.fn(async () => ({})) } }),
+      space: () => ({
+        briefing: geniffyBriefing,
+        context: vi.fn(async () => "Batch context: use LCD."),
+        memories: { add: geniffyAdd },
+        sources: { wait: vi.fn(async () => ({})) },
+      }),
     } as unknown as Geniffy);
     for (const [k, email] of Object.entries(emails)) {
       const res = await request(app).post("/api/auth/register").send({ email, name: k, password });
@@ -54,6 +66,11 @@ describe("CP29 notes AI + flashcards + picture", () => {
     expect(res.status).toBe(201); noteId = res.body.note.id;
     expect(res.body.note.summary).toContain("common denominators");
     expect(res.body.note.geniffyStatus).toBe("synced");
+    expect(analyze.mock.calls[0][0].memoryContext).toContain("previously added denominators");
+    expect(geniffyAdd).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining("AITask: notes_text | AIProvider: cerebras | AIModel: cerebras-test-model"),
+      labels: expect.objectContaining({ channel: "notes-analysis", provider: "cerebras" }),
+    }));
     const again = await request(app).post("/api/notes").set(auth(tok.a)).send(body);
     expect(again.body.cached).toBe(true); expect(analyze).toHaveBeenCalledTimes(1);
     const pdf = await request(app).post("/api/notes").set(auth(tok.a))
@@ -69,6 +86,14 @@ describe("CP29 notes AI + flashcards + picture", () => {
     expect(pic.body.note.solutionSteps.length).toBe(2);
     const cards = await request(app).post(`/api/notes/${noteId}/flashcards`).set(auth(tok.a)).send({});
     expect(cards.status).toBe(201); expect(cards.body.flashcards).toHaveLength(8);
+    expect(cards.body).toMatchObject({ aiProvider: "groq", aiModel: "groq-test-model" });
+    expect(generateFlashcards.mock.calls[0][0].memoryContext).toContain("previously added denominators");
+    await vi.waitFor(() => {
+      expect(geniffyAdd).toHaveBeenCalledWith(expect.objectContaining({
+        text: expect.stringContaining("AITask: flashcards | AIProvider: groq | AIModel: groq-test-model"),
+        labels: expect.objectContaining({ channel: "flashcards", provider: "groq" }),
+      }));
+    });
     cardId = cards.body.flashcards[0].id;
     const cached = await request(app).post(`/api/notes/${noteId}/flashcards`).set(auth(tok.a)).send({});
     expect(cached.body.cached).toBe(true);
@@ -83,6 +108,22 @@ describe("CP29 notes AI + flashcards + picture", () => {
   });
 
   it("fallback providers inactive without key+model env", () => {
-    expect(Array.isArray(fallbackProviders())).toBe(true);
+    const keys = [
+      "GROQ_API_KEY", "GROQ_MODEL", "GROQ_VISION_MODEL",
+      "CEREBRAS_API_KEY", "CEREBRAS_MODEL",
+      "OPENROUTER_API_KEY", "OPENROUTER_MODEL", "OPENROUTER_VISION_MODEL",
+      "MISTRAL_API_KEY", "MISTRAL_MODEL", "MISTRAL_VISION_MODEL",
+      "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_MODEL",
+      "GITHUB_MODELS_TOKEN", "GITHUB_MODELS_MODEL",
+    ] as const;
+    const previous = new Map(keys.map((key) => [key, process.env[key]]));
+    for (const key of keys) delete process.env[key];
+    try {
+      expect(fallbackProviders()).toEqual([]);
+    } finally {
+      for (const [key, value] of previous) {
+        if (value !== undefined) process.env[key] = value;
+      }
+    }
   });
 });

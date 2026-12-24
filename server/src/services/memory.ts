@@ -1,5 +1,5 @@
 import { Geniffy, type Memory } from "geniffy";
-import { withRetry } from "../lib/retry.js";
+import { withDeadline, withRetry } from "../lib/retry.js";
 
 let geniffyClient: Geniffy | null = null;
 
@@ -332,8 +332,74 @@ export async function recall_batch_context(
   return withRetry(() => batchMem.context(questionOrTopic), { label: "geniffy-context" });
 }
 
-export async function add_note_memory(ownerId: string, batchId: string | null, title: string, text: string): Promise<void> {
+export interface AIMemoryMetadata {
+  task?: string;
+  provider?: string;
+  model?: string;
+  channel?: string;
+}
+
+/**
+ * CP31 shared-memory recall for model workers. Student briefing and batch
+ * curriculum context are fetched in parallel with a short deadline; a slow
+ * or unavailable Geniffy call returns empty context instead of blocking the
+ * AI task. The database remains authoritative for current mastery state.
+ */
+export async function recall_ai_context(
+  ownerId: string,
+  batchId: string | null,
+  cue: string,
+): Promise<string> {
+  const configured = Number(process.env.AI_MEMORY_RECALL_DEADLINE_MS ?? 2500);
+  const deadline = Number.isFinite(configured) && configured > 0 ? configured : 2500;
+  const [studentBriefing, batchContext] = await Promise.all([
+    withDeadline(recallBriefingAsContext(ownerId, cue).catch(() => ""), deadline, ""),
+    batchId ? withDeadline(recall_batch_context(batchId, cue).catch(() => ""), deadline, "") : Promise.resolve(""),
+  ]);
+  return [
+    studentBriefing.trim() ? `Student briefing:\n${studentBriefing.trim()}` : "",
+    batchContext.trim() ? `Batch context:\n${batchContext.trim()}` : "",
+  ].filter(Boolean).join("\n\n");
+}
+
+/** Write a validated AI-worker outcome back to the shared Geniffy space. */
+export async function add_ai_memory(
+  ownerId: string,
+  batchId: string | null,
+  title: string,
+  text: string,
+  metadata: AIMemoryMetadata = {},
+): Promise<void> {
   const mem = batchId ? batch_space_for(batchId) : space_for(ownerId);
-  const source = await mem.memories.add({ text: `Study notes analysis: ${title}\n\n${text}`, title, labels: { channel: "notes-analysis" } });
+  const provenance = [
+    metadata.task ? `AITask: ${metadata.task}` : "",
+    metadata.provider ? `AIProvider: ${metadata.provider}` : "",
+    metadata.model ? `AIModel: ${metadata.model}` : "",
+  ].filter(Boolean).join(" | ");
+  const source = await mem.memories.add({
+    text: `${title}\n\n${text}${provenance ? `\n\n${provenance}` : ""}`,
+    title,
+    labels: {
+      channel: metadata.channel ?? "ai-worker",
+      ...(metadata.task ? { task: metadata.task } : {}),
+      ...(metadata.provider ? { provider: metadata.provider } : {}),
+      ...(metadata.model ? { model: metadata.model } : {}),
+    },
+  });
   await withRetry(() => mem.sources.wait(source.id), { label: "geniffy-wait" });
+}
+
+export async function add_note_memory(
+  ownerId: string,
+  batchId: string | null,
+  title: string,
+  text: string,
+  metadata: AIMemoryMetadata = {},
+): Promise<void> {
+  await add_ai_memory(ownerId, batchId, `Study notes analysis: ${title}`, text, {
+    channel: "notes-analysis",
+    task: metadata.task ?? "notes_text",
+    provider: metadata.provider,
+    model: metadata.model,
+  });
 }

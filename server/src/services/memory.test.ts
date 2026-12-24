@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Geniffy, Memory } from "geniffy";
 import {
   _setGeniffyClientForTest,
+  add_ai_memory,
   batch_space_for,
   forget,
   recall,
+  recall_ai_context,
   recall_batch_context,
   remember,
   parseMemoryProvenance,
@@ -181,6 +183,53 @@ describe("memory service (Geniffy wrapper)", () => {
     expect(inspected.context).toBe("Context: adds denominators");
     expect(inspected.memories).toHaveLength(1);
     expect(inspected.memories[0].id).toBe(42);
+  });
+
+  it("recalls student + batch shared context and writes AI provenance back", async () => {
+    const studentSpace = {
+      briefing: vi.fn().mockResolvedValue("Adds denominators directly."),
+      memories: { add: vi.fn().mockResolvedValue({ id: "src_ai_1" }) },
+      sources: { wait: vi.fn().mockResolvedValue({ id: "src_ai_1", status: "learned" }) },
+    };
+    const batchSpace = {
+      context: vi.fn().mockResolvedValue("Class syllabus: use LCD."),
+      memories: { add: vi.fn().mockResolvedValue({ id: "src_ai_batch" }) },
+      sources: { wait: vi.fn().mockResolvedValue({ id: "src_ai_batch", status: "learned" }) },
+    };
+    const spaceSpy = vi.fn((name: string) => name.startsWith("batch_") ? batchSpace : studentSpace);
+    _setGeniffyClientForTest({ space: spaceSpy } as unknown as Geniffy);
+
+    const context = await recall_ai_context("aarav_1", "batch_1", "Fractions");
+    expect(context).toContain("Student briefing:");
+    expect(context).toContain("Adds denominators directly.");
+    expect(context).toContain("Batch context:");
+    expect(context).toContain("Class syllabus: use LCD.");
+    expect(studentSpace.briefing).toHaveBeenCalledWith({ cue: "Fractions" });
+    expect(batchSpace.context).toHaveBeenCalledWith("Fractions");
+
+    await add_ai_memory("aarav_1", null, "Flashcards generated: Fractions", "Cards: Q1", {
+      channel: "flashcards",
+      task: "flashcards",
+      provider: "groq",
+      model: "groq-test-model",
+    });
+    expect(studentSpace.memories.add).toHaveBeenCalledWith(expect.objectContaining({
+      title: "Flashcards generated: Fractions",
+      text: expect.stringContaining("AITask: flashcards | AIProvider: groq | AIModel: groq-test-model"),
+      labels: expect.objectContaining({ channel: "flashcards", task: "flashcards", provider: "groq", model: "groq-test-model" }),
+    }));
+    expect(studentSpace.sources.wait).toHaveBeenCalledWith("src_ai_1");
+  });
+
+  it("shared AI recall is fail-soft when Geniffy is unavailable", async () => {
+    _setGeniffyClientForTest({
+      space: vi.fn().mockReturnValue({
+        briefing: vi.fn().mockRejectedValue(new Error("Geniffy unavailable")),
+        context: vi.fn().mockRejectedValue(new Error("Geniffy unavailable")),
+      }),
+    } as unknown as Geniffy);
+
+    await expect(recall_ai_context("aarav_1", "batch_1", "Fractions")).resolves.toBe("");
   });
 
   it("forget() deletes single integer memoryId or calls forgetSpace() for Forget me", async () => {

@@ -1330,6 +1330,9 @@ export async function submitAttempt(
   const confidenceText = input.confidence
     ? ` | Confidence: ${input.confidence}${input.confidence === "SURE" && (!evaluation.isCorrect || !evaluation.reasoningValid) ? " (confident misconception — prioritise this belief in revision)" : ""}`
     : "";
+  const aiProvenanceText = evaluation.aiProvider
+    ? ` | AITask: tutor_evaluate | AIProvider: ${evaluation.aiProvider}${evaluation.aiModel ? ` | AIModel: ${evaluation.aiModel}` : ""}`
+    : "";
   const attempt = await prisma.attempt.create({
     data: {
       studentId,
@@ -1469,7 +1472,7 @@ export async function submitAttempt(
           `Incorrect Answer: ${input.studentAnswer} | Reasoning: ${input.studentReasoning} | ` +
           `Misconception: ${targetRecord.misconceptionKey} (${targetRecord.description}) | ` +
           `AttemptId: ${attempt.id} | GeneratedQuestionId: ${storedQuestion.id} | ` +
-          `MisconceptionRecordId: ${targetRecord.id}${confidenceText}`;
+          `MisconceptionRecordId: ${targetRecord.id}${confidenceText}${aiProvenanceText}`;
 
         const savedMem = await rememberAttempt(memText);
 
@@ -1505,7 +1508,7 @@ export async function submitAttempt(
       `Date: ${attemptDate.toISOString()} | Topic: ${topic} | Question: ${questionText} | ` +
       `Incorrect Answer: ${input.studentAnswer} | Reasoning: ${input.studentReasoning} | ` +
       `Misconception: ${evaluation.misconceptionKey} (${description}) | ` +
-      `AttemptId: ${attempt.id} | GeneratedQuestionId: ${storedQuestion.id}${confidenceText}`;
+      `AttemptId: ${attempt.id} | GeneratedQuestionId: ${storedQuestion.id}${confidenceText}${aiProvenanceText}`;
 
     // CP25: existing-record lookup is independent of the Geniffy write.
     const [savedMem, existingMisconception] = await Promise.all([
@@ -1561,7 +1564,7 @@ export async function submitAttempt(
       `Result: ${evaluation.isCorrect && evaluation.reasoningValid ? "Correct" : "Needs review"} | ` +
       `Feedback: ${evaluation.feedback} | AttemptId: ${attempt.id} | ` +
       `GeneratedQuestionId: ${storedQuestion.id}` +
-      (resolvedTargetMisconceptionId ? ` | MisconceptionRecordId: ${resolvedTargetMisconceptionId}` : "") + confidenceText
+      (resolvedTargetMisconceptionId ? ` | MisconceptionRecordId: ${resolvedTargetMisconceptionId}` : "") + confidenceText + aiProvenanceText
     );
   }
 

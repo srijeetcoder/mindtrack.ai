@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   GeminiProvider,
+  _resetAIProviderHealthForTest,
   _setAIProviderForTest,
   attemptEvaluationSchema,
   contentTranslationSchema,
@@ -11,12 +12,19 @@ import {
 describe("Gemini AI service & Zod validation", () => {
   afterEach(() => {
     _setAIProviderForTest(null);
+    _resetAIProviderHealthForTest();
     delete process.env.LLM_PROVIDER;
     delete process.env.LLM_MODEL;
   });
 
   it("throws when GEMINI_API_KEY is missing and initializes GeminiProvider by default", () => {
     const prevKey = process.env.GEMINI_API_KEY;
+    const externalKeys = [
+      "GROQ_API_KEY", "CEREBRAS_API_KEY", "OPENROUTER_API_KEY", "MISTRAL_API_KEY",
+      "CLOUDFLARE_API_TOKEN", "GITHUB_MODELS_TOKEN",
+    ] as const;
+    const prevExternal = new Map(externalKeys.map((key) => [key, process.env[key]]));
+    for (const key of externalKeys) delete process.env[key];
     delete process.env.GEMINI_API_KEY;
 
     expect(() => new GeminiProvider()).toThrow("GEMINI_API_KEY is not configured");
@@ -32,6 +40,9 @@ describe("Gemini AI service & Zod validation", () => {
       process.env.GEMINI_API_KEY = prevKey;
     } else {
       delete process.env.GEMINI_API_KEY;
+    }
+    for (const [key, value] of prevExternal) {
+      if (value !== undefined) process.env[key] = value;
     }
   });
 
@@ -70,7 +81,7 @@ describe("Gemini AI service & Zod validation", () => {
       },
     });
 
-    expect(generatedQuestionSchema.parse(result)).toEqual(validQuestion);
+    expect(generatedQuestionSchema.parse(result)).toEqual({ ...validQuestion, aiProvider: "gemini", aiModel: "gemini-4-hydrogen" });
     const callArgs = createMock.mock.calls[0][0];
     expect(callArgs.model).toBe("gemini-4-hydrogen");
     expect(callArgs.system_instruction).toContain("Bengali (bn)");
@@ -153,7 +164,7 @@ describe("Gemini AI service & Zod validation", () => {
       language: "en",
     });
 
-    expect(attemptEvaluationSchema.parse(result)).toEqual(validResponse);
+    expect(attemptEvaluationSchema.parse(result)).toEqual({ ...validResponse, aiProvider: "gemini", aiModel: expect.any(String) });
     const callArgs = createMock.mock.calls[0][0];
     expect(callArgs.input).toContain("<student_answer>2/5</student_answer>");
     expect(callArgs.input).toContain(

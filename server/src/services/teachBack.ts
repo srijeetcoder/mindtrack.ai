@@ -125,7 +125,8 @@ export async function submitTeachBack(
         `Date: ${now.toISOString()} | TeachBack | Topic: ${record.topic} | ` +
         `Misconception: ${record.misconceptionKey} (${record.description}) | ` +
         `Student explanation: ${input.explanation} | Verdict: ${evaluation.verdict} | ` +
-        `Feedback: ${evaluation.feedback} | AttemptId: ${attempt.id} | MisconceptionRecordId: ${record.id}`,
+        `Feedback: ${evaluation.feedback} | AttemptId: ${attempt.id} | MisconceptionRecordId: ${record.id}` +
+        (evaluation.aiProvider ? ` | AITask: teach_back | AIProvider: ${evaluation.aiProvider}${evaluation.aiModel ? ` | AIModel: ${evaluation.aiModel}` : ""}` : ""),
       attemptDate: now,
       attemptId: attempt.id,
     });

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { prisma } from "../db.js";
 import { getAIProvider, syllabusAnalysisSchema } from "../services/ai.js";
+import { add_ai_memory, recall_ai_context } from "../services/memory.js";
 
 const router = Router();
 router.use(requireAuth, requireRole("STUDENT"));
@@ -179,7 +180,8 @@ router.post("/analyze", async (req, res) => {
     if (!("analyzeSyllabus" in provider) || typeof provider.analyzeSyllabus !== "function") {
       return res.status(503).json({ error: "Syllabus analysis is not available" });
     }
-    const result = await provider.analyzeSyllabus(parsed.data.text, parsed.data.language);
+    const memoryContext = await recall_ai_context(req.user!.id, null, parsed.data.text.slice(0, 120)).catch(() => "");
+    const result = await provider.analyzeSyllabus(parsed.data.text, parsed.data.language, { memoryContext });
     const validated = syllabusAnalysisSchema.safeParse(result);
     if (!validated.success) return res.status(502).json({ error: "AI curriculum output failed validation" });
     return res.json({ proposal: validated.data, requiresConfirmation: true });
@@ -211,6 +213,15 @@ router.post("/confirm", async (req, res) => {
     }
     return created;
   });
+  void add_ai_memory(
+      req.user!.id,
+      null,
+      `Curriculum confirmed: ${subject.name}`,
+      `Topics: ${parsed.data.topics.map((topic) => topic.title).join(", ")}`,
+      { channel: "curriculum", task: "syllabus_analysis" },
+    ).catch(() => {
+      // Subject/topics are persisted; Geniffy write-back is fail-soft.
+    });
   return res.status(201).json(subject);
 });
 

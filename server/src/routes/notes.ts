@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { prisma } from "../db.js";
 import { requireAuth } from "../middleware/auth.js";
 import { getAIProvider } from "../services/ai.js";
-import { add_note_memory } from "../services/memory.js";
+import { add_ai_memory, add_note_memory, recall_ai_context } from "../services/memory.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -30,6 +30,29 @@ async function canAccessBatch(userId: string, batchId: string) {
   if (batch.teacherId === userId) return true;
   return Boolean(await prisma.enrollment.findUnique({ where: { studentId_batchId: { studentId: userId, batchId } } }));
 }
+async function safeMemoryContext(userId: string, batchId: string | null, cue: string): Promise<string> {
+  try { return await recall_ai_context(userId, batchId, cue); } catch { return ""; }
+}
+
+async function writeFlashcardMemory(
+  userId: string,
+  topic: string,
+  source: string,
+  cards: Array<{ front: string; topic: string; aiProvider?: string; aiModel?: string }>,
+): Promise<void> {
+  try {
+    await add_ai_memory(
+      userId,
+      null,
+      `Flashcards generated: ${topic}`,
+      `Source: ${source}. Cards: ${cards.map((card) => `${card.topic}: ${card.front}`).join("; ")}`,
+      { channel: "flashcards", task: "flashcards", provider: cards[0]?.aiProvider, model: cards[0]?.aiModel },
+    );
+  } catch {
+    // Flashcards are already persisted; Geniffy write-back is fail-soft.
+  }
+}
+
 async function visibleNote(userId: string, id: string) {
   const note = await prisma.note.findUnique({ where: { id } });
   if (!note) return null;
@@ -53,7 +76,8 @@ router.post("/", async (req, res) => {
   const ai = getAIProvider();
   if (!ai.analyzeNotes) { res.status(502).json({ error: "Notes analysis is unavailable right now." }); return; }
   let analysis;
-  try { analysis = await ai.analyzeNotes({ text, mimeType, imageBase64, language }); }
+  const memoryContext = await safeMemoryContext(req.user!.id, batchId ?? null, title);
+  try { analysis = await ai.analyzeNotes({ text, mimeType, imageBase64, language, memoryContext }); }
   catch { res.status(502).json({ error: "Could not analyze those notes. Try clearer text or photo." }); return; }
   const contentText = text ?? analysis.extractedText ?? "";
   const note = await prisma.note.create({ data: {
@@ -66,7 +90,15 @@ router.post("/", async (req, res) => {
   } });
   // Geniffy grounding fail-soft: note survives memory outage.
   let geniffyStatus = "synced";
-  try { await add_note_memory(req.user!.id, batchId ?? null, title, `${analysis.summary}\nConcepts: ${analysis.keyConcepts.join(", ")}\nTraps: ${analysis.commonTraps.join("; ")}`); }
+  try {
+    await add_note_memory(
+      req.user!.id,
+      batchId ?? null,
+      title,
+      `${analysis.summary}\nConcepts: ${analysis.keyConcepts.join(", ")}\nTraps: ${analysis.commonTraps.join("; ")}\nPractice: ${analysis.practiceQuestions.join("; ")}`,
+      { task: imageBase64 ? "notes_image" : "notes_text", provider: analysis.aiProvider, model: analysis.aiModel },
+    );
+  }
   catch { geniffyStatus = "unavailable"; }
   const saved = await prisma.note.update({ where: { id: note.id }, data: { geniffyStatus } });
   res.status(201).json({ note: present(saved), cached: false });
@@ -90,14 +122,19 @@ router.post("/:id/flashcards", async (req, res) => {
   if (existing.length) { res.json({ flashcards: existing, cached: true }); return; }
   const ai = getAIProvider();
   if (!ai.generateFlashcards) { res.status(502).json({ error: "Flashcards unavailable right now." }); return; }
-  const cards = await ai.generateFlashcards({
-    sourceText: `${note.summary}\n${note.contentText}`.slice(0, 12000),
-    topic: note.title, count: 8, language: req.body?.language === "bn" ? "bn" : "en",
-  });
+  const memoryContext = await safeMemoryContext(req.user!.id, note.batchId, note.title);
+  let cards;
+  try {
+    cards = await ai.generateFlashcards({
+      sourceText: `${note.summary}\n${note.contentText}`.slice(0, 12000),
+      topic: note.title, count: 8, language: req.body?.language === "bn" ? "bn" : "en", memoryContext,
+    });
+  } catch { res.status(502).json({ error: "Could not generate flashcards right now. Please retry." }); return; }
   const created = await prisma.$transaction(cards.map((c) => prisma.flashcard.create({
     data: { ownerId: req.user!.id, noteId: note.id, front: c.front, back: c.back, topic: c.topic || note.title, source: "note" },
   })));
-  res.status(201).json({ flashcards: created, cached: false });
+  void writeFlashcardMemory(req.user!.id, note.title, "note", cards);
+  res.status(201).json({ flashcards: created, cached: false, aiProvider: cards[0]?.aiProvider, aiModel: cards[0]?.aiModel });
 });
 
 // Flashcards
@@ -132,11 +169,16 @@ router.post("/flashcards/generate", async (req, res) => {
   }
   const ai = getAIProvider();
   if (!ai.generateFlashcards) { res.status(502).json({ error: "Flashcards unavailable right now." }); return; }
-  const cards = await ai.generateFlashcards({ sourceText, topic, count: 8, language: parsed.data.language });
+  const memoryContext = await safeMemoryContext(req.user!.id, null, topic);
+  let cards;
+  try {
+    cards = await ai.generateFlashcards({ sourceText, topic, count: 8, language: parsed.data.language, memoryContext });
+  } catch { res.status(502).json({ error: "Could not generate flashcards right now. Please retry." }); return; }
   const created = await prisma.$transaction(cards.map((c) => prisma.flashcard.create({
     data: { ownerId: req.user!.id, front: c.front, back: c.back, topic: c.topic || topic, source: parsed.data.source },
   })));
-  res.status(201).json({ flashcards: created });
+  void writeFlashcardMemory(req.user!.id, topic, parsed.data.source, cards);
+  res.status(201).json({ flashcards: created, aiProvider: cards[0]?.aiProvider, aiModel: cards[0]?.aiModel });
 });
 
 router.patch("/flashcards/:id/review", async (req, res) => {
@@ -154,6 +196,17 @@ router.patch("/flashcards/:id/review", async (req, res) => {
     where: { id: card.id },
     data: { intervalDays, dueAt, reviews: { increment: 1 }, lapses: result === "learning" ? { increment: 1 } : card.lapses, lastReviewedAt: new Date() },
   });
+  // Shared-memory write-back for meaningful review signals only, so routine
+  // reviews do not spam Geniffy. Fire-and-forget: review latency stays local.
+  if (result === "learning" || intervalDays >= 7) {
+    void add_ai_memory(
+      req.user!.id,
+      null,
+      `Flashcard review: ${updated.topic}`,
+      `Result: ${result}. Next interval: ${intervalDays} day(s). Card: ${updated.front}`,
+      { channel: "flashcard-review", task: "flashcards" },
+    ).catch(() => {});
+  }
   res.json({ flashcard: updated });
 });
 

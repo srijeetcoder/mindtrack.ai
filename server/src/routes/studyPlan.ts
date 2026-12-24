@@ -3,6 +3,25 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { generateStudyPlan, serializeStudyPlan, dailySessionMinutes, validateRescheduleDate, calendarDateToUtc, dateOnly } from "../services/studyPlan.js";
+import { add_ai_memory, recall_ai_context } from "../services/memory.js";
+
+async function safeMemoryContext(userId: string, cue: string): Promise<string> {
+  try { return await recall_ai_context(userId, null, cue); } catch { return ""; }
+}
+
+async function writePlanMemory(userId: string, subjectName: string, output: Awaited<ReturnType<typeof generateStudyPlan>>): Promise<void> {
+  try {
+    await add_ai_memory(
+      userId,
+      null,
+      `Study plan generated: ${output.title}`,
+      `Subject: ${subjectName}. Exam: ${output.examDate}. Sessions: ${output.sessions.length}. Topics: ${[...new Set(output.sessions.map((session) => session.topic))].join(", ")}`,
+      { channel: "study-plan", task: "study_plan", provider: output.aiProvider, model: output.aiModel },
+    );
+  } catch {
+    // Plan is persisted in Prisma; Geniffy write-back is fail-soft.
+  }
+}
 
 const router = Router();
 router.use(requireAuth, requireRole("STUDENT"));
@@ -23,7 +42,8 @@ router.post("/generate", async (req, res) => {
   const subject = await prisma.subject.findFirst({ where: { id: parsed.data.subjectId, studentId: req.user!.id, archivedAt: null }, include: { topics: true } });
   if (!subject) return res.status(404).json({ error: "Subject not found" });
   try {
-    const output = await generateStudyPlan({ ...parsed.data, subjectName: subject.name, academicLevel: subject.academicLevel });
+    const memoryContext = await safeMemoryContext(req.user!.id, subject.name);
+    const output = await generateStudyPlan({ ...parsed.data, subjectName: subject.name, academicLevel: subject.academicLevel, memoryContext });
     const plan = await prisma.studyPlan.create({
       data: {
         studentId: req.user!.id, subjectId: subject.id, name: output.title, examDate: parsed.data.examDate,
@@ -33,6 +53,7 @@ router.post("/generate", async (req, res) => {
       },
       include: { subject: true, sessions: { orderBy: { sessionDate: "asc" } } },
     });
+    void writePlanMemory(req.user!.id, subject.name, output);
     res.status(201).json(plan);
   } catch (error) {
     console.warn("[study-plan] generation failed:", error instanceof Error ? error.name : "unknown"); res.status(502).json({ error: "Study plan generation failed. Please retry." });
@@ -54,7 +75,8 @@ router.post("/:id/regenerate", async (req, res) => {
   if (!plan || !plan.examDate) return res.status(404).json({ error: "Study plan not found" });
   const outstanding = (plan.topicsText ?? "").split(",").map((topic) => topic.trim()).filter(Boolean);
   try {
-    const output = await generateStudyPlan({ subjectName: plan.subject.name, academicLevel: plan.subject.academicLevel, examDate: plan.examDate, topics: outstanding, dailyHours: plan.dailyHours ?? 2, notes: plan.notes ?? undefined });
+    const memoryContext = await safeMemoryContext(req.user!.id, plan.subject.name);
+    const output = await generateStudyPlan({ subjectName: plan.subject.name, academicLevel: plan.subject.academicLevel, examDate: plan.examDate, topics: outstanding, dailyHours: plan.dailyHours ?? 2, notes: plan.notes ?? undefined, memoryContext });
     await prisma.$transaction(async (tx) => {
       const current = await tx.studyPlan.findFirst({ where: { id: plan.id, studentId: req.user!.id }, include: { sessions: true } });
       if (!current) throw new Error("Study plan was removed during regeneration");
@@ -72,6 +94,7 @@ router.post("/:id/regenerate", async (req, res) => {
       for (const minutes of totals.values()) if (minutes > (current.dailyHours ?? 2) * 60) throw new Error("Regenerated plan exceeds the daily study-hours limit");
       await tx.studySession.createMany({ data: additions.map((session) => ({ studyPlanId: current.id, sessionDate: calendarDateToUtc(session.date), title: session.title, topic: session.topic, objectives: JSON.stringify(session.objectives), durationMinutes: session.durationMinutes, sessionType: session.sessionType, instructions: session.instructions, activities: JSON.stringify(session.activities) })) });
     });
+    void writePlanMemory(req.user!.id, plan.subject.name, output);
     res.json(await serializeStudyPlan(plan.id, req.user!.id));
   } catch (error) { console.warn("[study-plan] regeneration failed:", error instanceof Error ? error.name : "unknown"); res.status(502).json({ error: "Study plan regeneration failed. Please retry." }); }
 });
