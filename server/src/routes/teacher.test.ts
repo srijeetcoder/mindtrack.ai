@@ -1,4 +1,6 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import type { Geniffy } from "geniffy";
+import { _setGeniffyClientForTest } from "../services/memory.js";
 import express from "express";
 import request from "supertest";
 import { prisma } from "../db.js";
@@ -188,5 +190,82 @@ describe("Teacher network (CP1)", () => {
     expect(res.body.misconceptions).toHaveLength(1);
     expect(res.body.misconceptions[0].activeCount).toBe(1);
     expect(res.body.misconceptions[0].totalStudents).toBe(1);
+  });
+
+  it("syllabus materials: create syncs to batch Geniffy space, list, ownership, delete", async () => {
+    const addMock = vi.fn().mockResolvedValue({ id: "src_syllabus_1" });
+    const waitMock = vi.fn().mockResolvedValue({ id: "src_syllabus_1", status: "learned" });
+    const deleteMock = vi.fn().mockResolvedValue(undefined);
+    const spaceSpy = vi.fn().mockReturnValue({
+      memories: { add: addMock },
+      sources: { wait: waitMock, delete: deleteMock },
+    });
+    _setGeniffyClientForTest({ space: spaceSpy } as unknown as Geniffy);
+    try {
+      const create = await request(testApp)
+        .post(`/api/teacher/batches/${batchId}/materials`)
+        .set("Authorization", `Bearer ${teacherToken}`)
+        .send({ title: "Class 10 Maths syllabus", content: "Fractions, percentages, algebra basics." });
+      expect(create.status).toBe(201);
+      expect(create.body.geniffyStatus).toBe("synced");
+      expect(create.body.material.geniffySourceId).toBe("src_syllabus_1");
+      expect(spaceSpy).toHaveBeenCalledWith(`batch_${batchId}`);
+      expect(addMock.mock.calls[0][0].text).toContain("Fractions, percentages");
+      const materialId = create.body.material.id;
+
+      const list = await request(testApp)
+        .get(`/api/teacher/batches/${batchId}/materials`)
+        .set("Authorization", `Bearer ${teacherToken}`);
+      expect(list.status).toBe(200);
+      expect(list.body.materials).toHaveLength(1);
+      expect(list.body.materials[0].filename).toBe("Class 10 Maths syllabus");
+
+      const otherList = await request(testApp)
+        .get(`/api/teacher/batches/${batchId}/materials`)
+        .set("Authorization", `Bearer ${otherTeacherToken}`);
+      expect(otherList.status).toBe(403);
+      const otherCreate = await request(testApp)
+        .post(`/api/teacher/batches/${batchId}/materials`)
+        .set("Authorization", `Bearer ${otherTeacherToken}`)
+        .send({ title: "Nope", content: "Nope" });
+      expect(otherCreate.status).toBe(403);
+
+      const del = await request(testApp)
+        .delete(`/api/teacher/batches/${batchId}/materials/${materialId}`)
+        .set("Authorization", `Bearer ${teacherToken}`);
+      expect(del.status).toBe(200);
+      expect(deleteMock).toHaveBeenCalledWith("src_syllabus_1");
+      expect(await prisma.batchMaterial.count({ where: { batchId } })).toBe(0);
+    } finally {
+      _setGeniffyClientForTest(null);
+    }
+  });
+
+  it("syllabus material record is kept when Geniffy is unavailable", async () => {
+    _setGeniffyClientForTest({
+      space: vi.fn().mockReturnValue({
+        memories: { add: vi.fn().mockRejectedValue(new Error("geniffy down")) },
+        sources: { wait: vi.fn(), delete: vi.fn() },
+      }),
+    } as unknown as Geniffy);
+    try {
+      const create = await request(testApp)
+        .post(`/api/teacher/batches/${batchId}/materials`)
+        .set("Authorization", `Bearer ${teacherToken}`)
+        .send({ title: "Offline syllabus", content: "Geometry basics." });
+      expect(create.status).toBe(201);
+      expect(create.body.geniffyStatus).toBe("unavailable");
+      expect(create.body.material.geniffySourceId).toBeNull();
+      const list = await request(testApp)
+        .get(`/api/teacher/batches/${batchId}/materials`)
+        .set("Authorization", `Bearer ${teacherToken}`);
+      expect(list.body.materials).toHaveLength(1);
+      const del = await request(testApp)
+        .delete(`/api/teacher/batches/${batchId}/materials/${create.body.material.id}`)
+        .set("Authorization", `Bearer ${teacherToken}`);
+      expect(del.status).toBe(200);
+    } finally {
+      _setGeniffyClientForTest(null);
+    }
   });
 });

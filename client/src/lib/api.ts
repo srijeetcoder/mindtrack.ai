@@ -245,6 +245,7 @@ export class ApiError extends Error {
 export interface Batch { id: string; name: string; code: string; createdAt: string; studentCount: number }
 export interface BatchStudent { id: string; name: string; email: string; joinedAt: string }
 export interface CommonMisconception { misconceptionKey: string; topic: string; description: string; totalStudents: number; activeCount: number; reinforcingCount: number; masteredCount: number }
+export interface BatchMaterial { id: string; filename: string; geniffySourceId: string | null; uploadedAt: string }
 export interface MyBatch { id: string; name: string; code: string; teacher: { id: string; name: string }; joinedAt: string }
 
 export interface AuthResponse { token: string; user: AuthUser }
@@ -389,6 +390,17 @@ export const api = {
   },
   removeBatchStudent(batchId: string, studentId: string) {
     return apiFetch<{ ok: boolean }>(`/api/teacher/batches/${batchId}/students/${studentId}`, { method: "DELETE" });
+  },
+  teacherMaterials(batchId: string) {
+    return apiFetch<{ materials: BatchMaterial[] }>(`/api/teacher/batches/${batchId}/materials`);
+  },
+  addBatchMaterial(batchId: string, title: string, content: string) {
+    return apiFetch<{ material: BatchMaterial; geniffyStatus: "synced" | "unavailable" }>(`/api/teacher/batches/${batchId}/materials`, {
+      method: "POST", body: JSON.stringify({ title, content }),
+    });
+  },
+  deleteBatchMaterial(batchId: string, materialId: string) {
+    return apiFetch<{ ok: boolean }>(`/api/teacher/batches/${batchId}/materials/${materialId}`, { method: "DELETE" });
   },
   teacherMisconceptions(batchId: string) {
     return apiFetch<{ misconceptions: CommonMisconception[] }>(`/api/teacher/batches/${batchId}/misconceptions`);

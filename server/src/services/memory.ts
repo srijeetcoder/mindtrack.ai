@@ -290,6 +290,29 @@ export async function upload_batch_material(
   return { geniffySourceId: source.id };
 }
 
+export async function add_batch_material_text(
+  batchId: string,
+  title: string,
+  content: string
+): Promise<{ geniffySourceId: string }> {
+  const batchMem = batch_space_for(batchId);
+  const source = await batchMem.memories.add({
+    text: `Batch syllabus material: ${title}\n\n${content}`,
+    title,
+    labels: { channel: "batch-syllabus" },
+  });
+  await withRetry(() => batchMem.sources.wait(source.id), { label: "geniffy-wait" });
+  return { geniffySourceId: source.id };
+}
+
+export async function delete_batch_material_source(
+  batchId: string,
+  geniffySourceId: string
+): Promise<void> {
+  const batchMem = batch_space_for(batchId);
+  await withRetry(() => batchMem.sources.delete(geniffySourceId), { label: "geniffy-delete" });
+}
+
 export async function recall_batch_context(
   batchId: string,
   questionOrTopic: string

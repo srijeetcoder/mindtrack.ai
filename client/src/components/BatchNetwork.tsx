@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Copy, Loader2, Plus, Trash2, Users } from "lucide-react";
-import { api, ApiError, type Batch, type BatchStudent, type CommonMisconception, type MyBatch } from "../lib/api";
+import { BookOpen, Check, Copy, Loader2, Plus, Trash2, Users } from "lucide-react";
+import { api, ApiError, type Batch, type BatchMaterial, type BatchStudent, type CommonMisconception, type MyBatch } from "../lib/api";
 
 const card = "rounded-[22px] border border-[#e3dfd2] bg-white/80 p-5 shadow-[0_8px_28px_rgba(42,45,36,.045)] backdrop-blur-[14px] sm:p-6";
 const input = "input-field min-h-11 w-full px-3.5 py-2.5 text-sm";
@@ -25,15 +25,20 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   const [addEmail, setAddEmail] = useState("");
   const [adding, setAdding] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  const [materials, setMaterials] = useState<BatchMaterial[]>([]);
+  const [syllabusTitle, setSyllabusTitle] = useState("");
+  const [syllabusContent, setSyllabusContent] = useState("");
+  const [addingSyllabus, setAddingSyllabus] = useState(false);
 
   const selected = batches.find((b) => b.id === selectedId) ?? null;
 
   const loadDetail = useCallback(async (batchId: string) => {
     setDetailLoading(true);
     try {
-      const [s, m] = await Promise.all([api.teacherStudents(batchId), api.teacherMisconceptions(batchId)]);
+      const [s, m, mat] = await Promise.all([api.teacherStudents(batchId), api.teacherMisconceptions(batchId), api.teacherMaterials(batchId)]);
       setStudents(s.students);
       setMistakes(m.misconceptions);
+      setMaterials(mat.materials);
     } catch (err) {
       setError(errText(err, t("teacher.loadError")));
     } finally {
@@ -62,7 +67,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
       const { batch } = await api.createBatch(newName.trim());
       setBatches((cur) => [...cur, batch]);
       setSelectedId(batch.id);
-      setStudents([]); setMistakes([]);
+      setStudents([]); setMistakes([]); setMaterials([]);
       setNewName("");
       setNotice(t("teacher.batchCreated", { code: batch.code }));
     } catch (err) {
@@ -94,6 +99,38 @@ export function TeacherDashboard({ userName }: { userName: string }) {
       setBatches((cur) => cur.map((b) => b.id === selected.id ? { ...b, studentCount: Math.max(0, b.studentCount - 1) } : b));
     } catch (err) {
       setError(errText(err, t("teacher.removeError")));
+    }
+  }
+
+  async function addSyllabus(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected || !syllabusTitle.trim() || !syllabusContent.trim() || addingSyllabus) return;
+    setAddingSyllabus(true); setError(null); setNotice(null);
+    try {
+      const { material, geniffyStatus } = await api.addBatchMaterial(selected.id, syllabusTitle.trim(), syllabusContent.trim());
+      setMaterials((cur) => [material, ...cur]);
+      setSyllabusTitle(""); setSyllabusContent("");
+      setNotice(t(geniffyStatus === "synced" ? "teacher.syllabusAdded" : "teacher.syllabusAddedOffline"));
+    } catch (err) {
+      setError(errText(err, t("teacher.syllabusError")));
+    } finally { setAddingSyllabus(false); }
+  }
+
+  async function onSyllabusFile(file: File | undefined) {
+    if (!file) return;
+    const text = await file.text();
+    setSyllabusContent(text.slice(0, 100_000));
+    if (!syllabusTitle.trim()) setSyllabusTitle(file.name.replace(/\.(txt|md)$/i, ""));
+  }
+
+  async function deleteMaterial(material: BatchMaterial) {
+    if (!selected) return;
+    setError(null);
+    try {
+      await api.deleteBatchMaterial(selected.id, material.id);
+      setMaterials((cur) => cur.filter((m) => m.id !== material.id));
+    } catch (err) {
+      setError(errText(err, t("teacher.syllabusDeleteError")));
     }
   }
 
@@ -198,6 +235,41 @@ export function TeacherDashboard({ userName }: { userName: string }) {
                   <input id="add-student-email" data-allow-paste type="email" value={addEmail} onChange={(e) => setAddEmail(e.target.value)} placeholder={t("teacher.addByEmail")} className={`${input} flex-1`} />
                   <button type="submit" disabled={adding || !addEmail.trim()} className="btn-primary btn-pill min-h-11 shrink-0 px-4 text-sm disabled:opacity-50">
                     {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{t("teacher.addBtn")}
+                  </button>
+                </form>
+              </section>
+
+              <section className={card} aria-labelledby="teacher-syllabus-title">
+                <h2 id="teacher-syllabus-title" className="flex items-center gap-2 font-semibold"><BookOpen className="h-4 w-4 text-[#3c4f3a]" />{t("teacher.syllabus")}</h2>
+                <p className="mt-1 text-xs text-[#65685c]">{t("teacher.syllabusCopy")}</p>
+                {detailLoading ? (
+                  <p className="mt-4 flex items-center gap-2 text-sm text-[#65685c]"><Loader2 className="h-4 w-4 animate-spin" />{t("teacher.loading")}</p>
+                ) : materials.length === 0 ? (
+                  <p className="mt-3 text-sm text-[#65685c]">{t("teacher.noSyllabus")}</p>
+                ) : (
+                  <ul className="mt-4 divide-y divide-[#EFEEE8]">
+                    {materials.map((material) => (
+                      <li key={material.id} className="flex min-h-11 items-center justify-between gap-3 py-2.5">
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold">{material.filename}</span>
+                          <span className="block text-xs text-[#65685c]">{new Date(material.uploadedAt).toLocaleDateString()} · {material.geniffySourceId ? t("teacher.syllabusSynced") : t("teacher.syllabusUnsynced")}</span>
+                        </span>
+                        <button type="button" onClick={() => void deleteMaterial(material)} aria-label={t("teacher.deleteSyllabus", { name: material.filename })} className="btn-destructive grid h-11 w-11 shrink-0 place-items-center rounded-xl">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <form onSubmit={addSyllabus} className="mt-5 space-y-2.5">
+                  <label htmlFor="syllabus-title" className="block text-[13px] font-semibold">{t("teacher.syllabusTitle")}</label>
+                  <input id="syllabus-title" data-allow-paste value={syllabusTitle} onChange={(e) => setSyllabusTitle(e.target.value)} placeholder={t("teacher.syllabusTitlePlaceholder")} className={input} maxLength={200} />
+                  <label htmlFor="syllabus-content" className="block text-[13px] font-semibold">{t("teacher.syllabusContent")}</label>
+                  <textarea id="syllabus-content" data-allow-paste value={syllabusContent} onChange={(e) => setSyllabusContent(e.target.value)} placeholder={t("teacher.syllabusContentPlaceholder")} className={`${input} min-h-28 resize-y`} maxLength={100000} />
+                  <label htmlFor="syllabus-file" className="block text-[13px] font-semibold">{t("teacher.syllabusFile")}</label>
+                  <input id="syllabus-file" type="file" accept=".txt,.md,text/plain,text/markdown" onChange={(e) => void onSyllabusFile(e.target.files?.[0])} className="block w-full text-sm text-[#65685c] file:mr-3 file:min-h-11 file:rounded-full file:border file:border-[#e3dfd2] file:bg-white file:px-4 file:text-sm file:font-semibold" />
+                  <button type="submit" disabled={addingSyllabus || !syllabusTitle.trim() || !syllabusContent.trim()} className="btn-primary btn-pill min-h-11 w-full px-4 text-sm disabled:opacity-50 sm:w-auto">
+                    {addingSyllabus ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{addingSyllabus ? t("teacher.syllabusAdding") : t("teacher.syllabusAdd")}
                   </button>
                 </form>
               </section>

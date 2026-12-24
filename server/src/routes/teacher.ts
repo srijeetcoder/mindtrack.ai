@@ -3,6 +3,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import { add_batch_material_text, delete_batch_material_source } from "../services/memory.js";
 
 const router = Router();
 
@@ -14,6 +15,11 @@ const createBatchSchema = z.object({
 
 const addStudentSchema = z.object({
   email: z.string().trim().email().max(255),
+});
+
+const materialSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  content: z.string().trim().min(1).max(100_000),
 });
 
 // Readable join code, unambiguous characters only (no 0/O, 1/I/L).
@@ -222,6 +228,66 @@ router.get("/batches/:batchId/misconceptions", async (req, res) => {
       (a, b) => b.totalStudents - a.totalStudents
     ),
   });
+});
+
+// Syllabus materials: text is stored as a BatchMaterial record and learned
+// into the shared batch Geniffy space so tutor questions recall it via
+// recall_batch_context. Geniffy failure never loses the record.
+router.post("/batches/:batchId/materials", async (req, res) => {
+  const batch = await getOwnedBatch(req.params.batchId, req.user!.id, res);
+  if (!batch) return;
+  const parsed = materialSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Title and syllabus content are required" });
+    return;
+  }
+  const material = await prisma.batchMaterial.create({
+    data: { batchId: batch.id, filename: parsed.data.title },
+    select: { id: true, filename: true, geniffySourceId: true, uploadedAt: true },
+  });
+  let geniffyStatus: "synced" | "unavailable" = "unavailable";
+  try {
+    const { geniffySourceId } = await add_batch_material_text(batch.id, parsed.data.title, parsed.data.content);
+    await prisma.batchMaterial.update({ where: { id: material.id }, data: { geniffySourceId } });
+    material.geniffySourceId = geniffySourceId;
+    geniffyStatus = "synced";
+  } catch (err) {
+    console.warn("[teacher] Geniffy syllabus sync failed; material record kept", err instanceof Error ? err.message : err);
+  }
+  res.status(201).json({ material, geniffyStatus });
+});
+
+router.get("/batches/:batchId/materials", async (req, res) => {
+  const batch = await getOwnedBatch(req.params.batchId, req.user!.id, res);
+  if (!batch) return;
+  const materials = await prisma.batchMaterial.findMany({
+    where: { batchId: batch.id },
+    select: { id: true, filename: true, geniffySourceId: true, uploadedAt: true },
+    orderBy: { uploadedAt: "desc" },
+  });
+  res.json({ materials });
+});
+
+router.delete("/batches/:batchId/materials/:materialId", async (req, res) => {
+  const batch = await getOwnedBatch(req.params.batchId, req.user!.id, res);
+  if (!batch) return;
+  const material = await prisma.batchMaterial.findFirst({
+    where: { id: req.params.materialId, batchId: batch.id },
+    select: { id: true, geniffySourceId: true },
+  });
+  if (!material) {
+    res.status(404).json({ error: "Material not found" });
+    return;
+  }
+  if (material.geniffySourceId) {
+    try {
+      await delete_batch_material_source(batch.id, material.geniffySourceId);
+    } catch (err) {
+      console.warn("[teacher] Geniffy syllabus delete failed; removing record anyway", err instanceof Error ? err.message : err);
+    }
+  }
+  await prisma.batchMaterial.delete({ where: { id: material.id } });
+  res.json({ ok: true });
 });
 
 export default router;
