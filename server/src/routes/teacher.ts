@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { add_batch_material_text, delete_batch_material_source } from "../services/memory.js";
+import { publishBatchMessage, streamBatchEvents } from "../lib/batchEvents.js";
 
 const router = Router();
 
@@ -510,6 +511,7 @@ router.post("/batches/:batchId/announcements", async (req, res) => {
     data: { batchId: batch.id, senderId: req.user!.id, recipientId: null, body: parsed.data.body },
     select: messageSelect,
   });
+  publishBatchMessage(message);
   res.status(201).json({ message });
 });
 
@@ -526,6 +528,7 @@ router.post("/batches/:batchId/students/:studentId/messages", async (req, res) =
     data: { batchId: batch.id, senderId: req.user!.id, recipientId: req.params.studentId, body: parsed.data.body },
     select: messageSelect,
   });
+  publishBatchMessage(message);
   res.status(201).json({ message });
 });
 
@@ -562,6 +565,12 @@ router.patch("/batches/:batchId/messages/:messageId/read", async (req, res) => {
     data: { readAt: new Date() },
   });
   res.json({ ok: true, updated: count });
+});
+
+router.get("/batches/:batchId/events", async (req, res) => {
+  const batch = await getOwnedBatch(req.params.batchId, req.user!.id, res);
+  if (!batch) return;
+  streamBatchEvents(req, res, batch.id);
 });
 
 export default router;

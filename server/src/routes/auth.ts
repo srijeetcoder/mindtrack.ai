@@ -4,6 +4,7 @@ import type { Role } from "@prisma/client";
 import { prisma } from "../db.js";
 import { hashPassword, signAuthToken, verifyPassword } from "../lib/auth.js";
 import { requireAuth } from "../middleware/auth.js";
+import { publishBatchMessage, streamBatchEvents } from "../lib/batchEvents.js";
 import {
   bumpTokenVersion,
   consumeOtp,
@@ -642,7 +643,14 @@ router.post("/my-batches/:batchId/messages", requireAuth, async (req, res) => {
     data: { batchId: batch.id, senderId: req.user!.id, recipientId: batch.teacherId, body: parsed.data.body },
     select: studentMessageSelect,
   });
+  publishBatchMessage(message);
   res.status(201).json({ message });
+});
+
+router.get("/my-batches/:batchId/events", requireAuth, async (req, res) => {
+  const batch = await enrolledBatch(String(req.params.batchId), req.user!.id, res);
+  if (!batch) return;
+  streamBatchEvents(req, res, batch.id);
 });
 
 router.patch("/my-batches/:batchId/messages/:messageId/read", requireAuth, async (req, res) => {

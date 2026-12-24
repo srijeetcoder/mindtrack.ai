@@ -366,6 +366,63 @@ export interface VideoSuggestion {
   url: string;
 }
 
+/**
+ * CP24: live batch messages over SSE (fetch streaming so the tab-scoped
+ * Authorization header is sent; EventSource cannot set headers).
+ * Reconnects with backoff until unsubscribed. Polling remains as fallback.
+ */
+export function subscribeBatchEvents(
+  path: string,
+  onMessage: (message: BatchMessage) => void,
+  onLive?: () => void,
+): () => void {
+  const controller = new AbortController();
+  let stopped = false;
+  void (async () => {
+    let delay = 1000;
+    while (!stopped) {
+      try {
+        const token = getStoredToken();
+        const res = await fetch(`${API_BASE}${path}`, {
+          cache: "no-store",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) throw new Error(`events ${res.status}`);
+        onLive?.();
+        delay = 1000;
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let idx;
+          while ((idx = buffer.indexOf("\n\n")) >= 0) {
+            const chunk = buffer.slice(0, idx);
+            buffer = buffer.slice(idx + 2);
+            for (const line of chunk.split("\n")) {
+              if (!line.startsWith("data:")) continue;
+              try {
+                const parsed = JSON.parse(line.slice(5).trim()) as { message?: BatchMessage };
+                if (parsed.message) onMessage(parsed.message);
+              } catch { /* heartbeat / partial */ }
+            }
+          }
+        }
+      } catch {
+        if (stopped) return;
+      }
+      if (!stopped) {
+        await new Promise((r) => setTimeout(r, delay));
+        delay = Math.min(delay * 2, 10_000);
+      }
+    }
+  })();
+  return () => { stopped = true; controller.abort(); };
+}
+
 export const api = {
   suggestVideos(q: string) {
     return apiFetch<{ videos: VideoSuggestion[] }>(`/api/videos/suggest?q=${encodeURIComponent(q)}`);

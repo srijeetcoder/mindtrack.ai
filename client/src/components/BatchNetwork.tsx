@@ -10,6 +10,7 @@ import {
   type BatchMate, type BatchStudent, type CommonMisconception, type MyBatch,
 } from "../lib/api";
 import { createPoller } from "../lib/polling";
+import { subscribeBatchEvents } from "../lib/api";
 
 const card = "rounded-[22px] border border-[#e3dfd2] bg-white/80 p-5 shadow-[0_8px_28px_rgba(42,45,36,.045)] backdrop-blur-[14px] sm:p-6";
 const input = "input-field min-h-11 w-full px-3.5 py-2.5 text-sm";
@@ -43,6 +44,15 @@ function mergeMessages(server: BatchMessage[], local: BatchMessage[]): BatchMess
       (x.recipient?.id ?? null) === (m.recipient?.id ?? null) &&
       Math.abs(Date.parse(x.createdAt) - Date.parse(m.createdAt)) < 120_000));
   return [...server, ...pending].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+}
+
+/** CP24: append one pushed message, deduping optimistic temp copies. */
+function appendMessage(prev: BatchMessage[], message: BatchMessage): BatchMessage[] {
+  if (prev.some((m) => m.id === message.id)) return prev;
+  const withoutTemp = prev.filter((m) => !(
+    m.id.startsWith("temp-") && m.body === message.body &&
+    (m.recipient?.id ?? null) === (message.recipient?.id ?? null)));
+  return [...withoutTemp, message].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 }
 
 /** CP21: default to the batch with unread/latest messages, not the oldest.
@@ -238,6 +248,17 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   }, [selectedId]);
 
   usePolling(refreshTeacherMessages, 1500, !!selectedId && !loading);
+  // CP24: server push; polling above stays as fallback.
+  useEffect(() => {
+    if (!selectedId || loading) return;
+    const batchId = selectedId;
+    return subscribeBatchEvents(`/api/teacher/batches/${batchId}/events`, (message) => {
+      if (selectedIdRef.current !== batchId) return;
+      setLiveError(false);
+      setLiveAt(new Date().toLocaleTimeString());
+      setMessages((prev) => appendMessage(prev, message));
+    }, () => { setLiveError(false); setLiveAt(new Date().toLocaleTimeString()); });
+  }, [selectedId, loading]);
   usePolling(refreshLive, section === "messages" ? 10000 : 10000, !!selectedId && !loading);
 
   // Auto-mark student messages read while the conversation is open.
@@ -1032,6 +1053,24 @@ export function StudentBatchSection() {
   }, [selected]);
 
   usePolling(refreshStudentMessages, 1500, !!selected && !loading);
+  // CP24: server push; polling above stays as fallback.
+  useEffect(() => {
+    if (!selected || loading) return;
+    const batchId = selected.id;
+    return subscribeBatchEvents(`/api/auth/my-batches/${batchId}/events`, (message) => {
+      if (studentSelectedRef.current !== batchId) return;
+      setLiveError(false);
+      setLiveAt(new Date().toLocaleTimeString());
+      if (message.sender.role === "TEACHER" && message.recipient !== null && !message.readAt
+          && !studentMarkedRef.current.has(message.id)) {
+        studentMarkedRef.current.add(message.id);
+        void api.markBatchMessageRead(batchId, message.id).catch(() => studentMarkedRef.current.delete(message.id));
+        message = { ...message, readAt: new Date().toISOString() };
+      }
+      setMessages((prev) => appendMessage(prev, message));
+    }, () => { setLiveError(false); setLiveAt(new Date().toLocaleTimeString()); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id, loading]);
   usePolling(refreshStudentLive, 10000, !!selected && !loading);
 
   async function join(e: React.FormEvent) {
