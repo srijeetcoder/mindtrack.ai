@@ -1,7 +1,7 @@
 import { prisma } from "../db.js";
 import { getAIProvider, type AttemptEvaluation } from "./ai.js";
 import { collectMemories, recall, recall_batch_context, remember, recallBriefingAsContext, stripBriefingPromptHeader, space_for } from "./memory.js";
-import { withRetry } from "../lib/retry.js";
+import { withDeadline, withRetry } from "../lib/retry.js";
 import { translateTextsWithStatus } from "./translation.js";
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 
@@ -563,6 +563,7 @@ async function getMisconceptionsByStatus(
   active: Array<{ misconceptionKey: string; description: string; correctTargetedStreak: number }>;
   reinforcing: Array<{ misconceptionKey: string; description: string; correctTargetedStreak: number }>;
   mastered: Array<{ misconceptionKey: string; description: string; correctTargetedStreak: number }>;
+  target: { id: string; misconceptionKey: string; description: string; status: string; correctTargetedStreak: number; lastSeenAt: Date } | null;
 }> {
   const records = await prisma.misconceptionRecord.findMany({
     where: {
@@ -571,14 +572,21 @@ async function getMisconceptionsByStatus(
       topic,
     },
     select: {
+      id: true,
       misconceptionKey: true,
       description: true,
       status: true,
       correctTargetedStreak: true,
+      lastSeenAt: true,
     },
   });
 
   return {
+    // Most recently seen ACTIVE/REINFORCING record: the targeting candidate.
+    // Computed here so getNextQuestion needs no second query after recall.
+    target: records
+      .filter((r) => r.status === "ACTIVE" || r.status === "REINFORCING")
+      .sort((a, b) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime())[0] ?? null,
     active: records
       .filter((r) => r.status === "ACTIVE")
       .map((r) => ({
@@ -601,6 +609,50 @@ async function getMisconceptionsByStatus(
         correctTargetedStreak: r.correctTargetedStreak,
       })),
   };
+}
+
+
+/** CP25 latency helpers -------------------------------------------------- */
+
+/** Opt-in phase timing (MINDTRACK_TIMING_LOG=1). Durations only, no ids/PII. */
+export function logTiming(event: string, phases: Record<string, number>): void {
+  if (process.env.MINDTRACK_TIMING_LOG !== "1") return;
+  const rounded = Object.fromEntries(Object.entries(phases).map(([k, v]) => [k, Math.round(v)]));
+  console.info(JSON.stringify({ event, ms: rounded }));
+}
+
+/**
+ * Batch syllabus context changes rarely (teacher uploads), so cache it
+ * briefly instead of paying a Geniffy context call on every question.
+ * Student briefing is deliberately NOT cached: it must reflect the attempt
+ * the student just submitted (memory proof). TTL env-tunable, 0 disables.
+ */
+const batchContextCache = new Map<string, { value: string; expiresAt: number }>();
+export function _clearBatchContextCacheForTest(): void { batchContextCache.clear(); }
+export async function recallBatchContextCached(batchId: string, topic: string): Promise<string> {
+  const ttlMs = Number(process.env.MINDTRACK_BATCH_CONTEXT_CACHE_MS ?? 60_000);
+  const key = `${batchId}:${topic}`;
+  if (Number.isFinite(ttlMs) && ttlMs > 0) {
+    const hit = batchContextCache.get(key);
+    if (hit && hit.expiresAt > Date.now()) return hit.value;
+  }
+  const value = await recall_batch_context(batchId, topic);
+  if (value && Number.isFinite(ttlMs) && ttlMs > 0) {
+    if (batchContextCache.size >= 200) batchContextCache.delete(batchContextCache.keys().next().value as string);
+    batchContextCache.set(key, { value, expiresAt: Date.now() + ttlMs });
+  }
+  return value;
+}
+
+/**
+ * Soft deadline for fail-soft Geniffy recall on the interactive path.
+ * SQLite misconceptions are authoritative for targeting, so after the
+ * deadline the question proceeds without historical briefing rather than
+ * blocking for the full retry budget. Env-tunable; 0 disables.
+ */
+export function recallDeadlineMs(): number {
+  const v = Number(process.env.MINDTRACK_RECALL_DEADLINE_MS ?? 10_000);
+  return Number.isFinite(v) && v >= 0 ? v : 10_000;
 }
 
 export class TutorError extends Error {
@@ -911,6 +963,7 @@ export async function getNextQuestion(
   input: NextQuestionInput | string,
   legacyLanguage: "en" | "bn" = "en"
 ): Promise<NextQuestionResult> {
+  const t0 = performance.now();
   const request = typeof input === "string"
     ? { topic: input, language: legacyLanguage }
     : input;
@@ -918,16 +971,20 @@ export async function getNextQuestion(
   const topic = context.topic;
   const batchId = context.batchId;
   const language = request.language ?? "en";
+  const tContext = performance.now();
 
-  // SQLite is authoritative: fetch all misconceptions grouped by status
-  const { active, reinforcing, mastered } = await getMisconceptionsByStatus(
-    studentId,
-    batchId,
-    topic
-  );
+  // CP25: misconceptions (SQLite, authoritative), student briefing and batch
+  // context are independent — fetch all three in parallel. Recalls are
+  // fail-soft with a soft deadline: Geniffy down/slow must not kill or hang
+  // the question (CP21.1). MASTERED records are excluded from targeting.
+  const deadline = recallDeadlineMs();
+  const [{ active, reinforcing, target: targetRecord }, studentBriefing, batchContext] = await Promise.all([
+    getMisconceptionsByStatus(studentId, batchId, topic),
+    withDeadline(recallBriefingAsContext(studentId, topic), deadline, ""),
+    batchId ? withDeadline(recallBatchContextCached(batchId, topic), deadline, "") : Promise.resolve(""),
+  ]);
+  const tRecall = performance.now();
 
-  // Build the authoritative activeMisconceptions list for the AI
-  // Only ACTIVE and REINFORCING are candidates for revision targeting
   const activeMisconceptions = [
     ...active.map((m) => ({
       misconceptionKey: m.misconceptionKey,
@@ -942,30 +999,27 @@ export async function getNextQuestion(
       correctTargetedStreak: m.correctTargetedStreak,
     })),
   ];
+  const isTargeted = Boolean(targetRecord);
+  const targetMisconceptionId = targetRecord?.id ?? null;
 
-  // Retrieve student memories via Geniffy briefing (historical context only).
-  // CP21.1: parallel + fail-soft both — Geniffy down must not kill the question.
-  const [briefingRes, batchRes] = await Promise.allSettled([
-    recallBriefingAsContext(studentId, topic),
-    batchId ? recall_batch_context(batchId, topic) : Promise.resolve(""),
-  ]);
-  const studentBriefing = briefingRes.status === "fulfilled" ? briefingRes.value : "";
-  const batchContext = batchRes.status === "fulfilled" ? batchRes.value : "";
-
-  // Find an active or reinforcing misconception on this topic to target.
-  // MASTERED misconceptions are explicitly excluded from targeting.
-  const targetRecord = await prisma.misconceptionRecord.findFirst({
-    where: {
-      studentId,
-      batchId,
-      topic,
-      status: { in: ["ACTIVE", "REINFORCING"] },
-    },
-    orderBy: { lastSeenAt: "desc" },
-  });
+  // CP25: briefing display translation (bn = another Gemini call) depends
+  // only on the briefing, so run it in parallel with question generation
+  // instead of serially after it. Fail-soft to the honest "unavailable"
+  // outcome the UI already handles.
+  const briefingKey = "briefingUsed";
+  const translatableBriefing = stripBriefingPromptHeader(studentBriefing);
+  const briefingOutcomePromise = translateTextsWithStatus(
+    [{ key: briefingKey, recordKey: `briefing:${studentId}:${topic}`, text: translatableBriefing }],
+    language
+  ).catch(() => ({
+    texts: new Map([[briefingKey, translatableBriefing]]),
+    translatedKeys: new Set<string>(),
+    failedKeys: new Set(language === "bn" && translatableBriefing.trim() ? [briefingKey] : []),
+    status: (language === "bn" ? "unavailable" : "not_needed") as "unavailable" | "not_needed",
+  }));
 
   const ai = getAIProvider();
-  let generated = await ai.generateQuestion({
+  const generateInput = {
     topic,
     language,
     studentBriefing,
@@ -979,10 +1033,8 @@ export async function getNextQuestion(
           correctTargetedStreak: targetRecord.correctTargetedStreak,
         }
       : null,
-  });
-
-  const isTargeted = Boolean(targetRecord);
-  const targetMisconceptionId = targetRecord?.id ?? null;
+  };
+  let generated = await ai.generateQuestion(generateInput);
 
   // Check for duplicate questions and regenerate if needed
   let attempts = 0;
@@ -991,50 +1043,31 @@ export async function getNextQuestion(
     (await isDuplicateQuestion(studentId, targetMisconceptionId, generated.questionText, topic))
   ) {
     attempts++;
-    generated = await ai.generateQuestion({
-      topic,
-      language,
-      studentBriefing,
-      batchContext,
-      activeMisconceptions,
-      targetMisconception: targetRecord
-        ? {
-            misconceptionKey: targetRecord.misconceptionKey,
-            description: targetRecord.description,
-            status: targetRecord.status as "ACTIVE" | "REINFORCING",
-            correctTargetedStreak: targetRecord.correctTargetedStreak,
-          }
-        : null,
-    });
+    generated = await ai.generateQuestion(generateInput);
   }
+  const tGenerate = performance.now();
 
-  // Persist generated question server-side so submission derives targeting exclusively from DB.
+  // Persist generated question server-side so submission derives targeting
+  // exclusively from DB. Topic is the authoritative requested topic, not the
+  // model's echo, so later misconception lookups by topic always match.
   // Judge sandbox: signed ephemeral id, nothing persisted.
   const savedQuestion = request.sandbox
-    ? { id: createSandboxQuestionId({studentId,batchId,subjectId:context.subjectId,topicId:context.topicId,topic:generated.topic,questionText:generated.questionText,isTargeted,targetMisconceptionId}), topic: generated.topic, questionText: generated.questionText }
+    ? { id: createSandboxQuestionId({studentId,batchId,subjectId:context.subjectId,topicId:context.topicId,topic,questionText:generated.questionText,isTargeted,targetMisconceptionId}), topic, questionText: generated.questionText }
     : await prisma.generatedQuestion.create({
-      data: { studentId, batchId, subjectId: context.subjectId, topicId: context.topicId, topic: generated.topic, questionText: generated.questionText, isTargeted, targetMisconceptionId },
+      data: { studentId, batchId, subjectId: context.subjectId, topicId: context.topicId, topic, questionText: generated.questionText, isTargeted, targetMisconceptionId },
     });
 
-  const briefingKey = "briefingUsed";
-  // The leading English system note is prompt context for the LLM, not display
-  // content. Strip it before translating so Bengali screens never show an
-  // untranslated English instruction block alongside translated briefing text.
-  const translatableBriefing = stripBriefingPromptHeader(studentBriefing);
-  const briefingOutcome = await translateTextsWithStatus(
-    [{
-      key: briefingKey,
-      recordKey: `briefing:${studentId}:${topic}`,
-      text: translatableBriefing,
-    }],
-    language
-  );
+  const briefingOutcome = await briefingOutcomePromise;
+  logTiming("tutor.next_question", {
+    context: tContext - t0, recall: tRecall - tContext,
+    generate: tGenerate - tRecall, total: performance.now() - t0,
+  });
 
   return {
     questionId: savedQuestion.id,
     questionText: savedQuestion.questionText,
     topic: savedQuestion.topic,
-    hints: generated.hints,
+    hints: generated.hints.slice(0, 2),
     isTargeted,
     targetMisconceptionId,
     targetMisconceptionKey: targetRecord?.misconceptionKey ?? generated.targetedMisconceptionKey,
@@ -1223,10 +1256,15 @@ export async function submitAttempt(
   if (input.sandbox) {
     const q = parseSandboxQuestionId(input.questionId);
     if (!q || q.studentId !== studentId) throw new TutorError(404, "Question not found");
-    const evaluation = await getAIProvider().evaluateAttempt({topic:q.topic,questionText:q.questionText,studentAnswer:input.studentAnswer,studentReasoning:input.studentReasoning,language});
+    const [evaluation, sandboxRec] = await Promise.all([
+      getAIProvider().evaluateAttempt({topic:q.topic,questionText:q.questionText,studentAnswer:input.studentAnswer,studentReasoning:input.studentReasoning,language}),
+      q.targetMisconceptionId
+        ? prisma.misconceptionRecord.findFirst({where:{id:q.targetMisconceptionId,studentId}})
+        : Promise.resolve(null),
+    ]);
     let misconception: SubmitAttemptResult["misconception"] = null;
     if (q.targetMisconceptionId) {
-      const rec = await prisma.misconceptionRecord.findFirst({where:{id:q.targetMisconceptionId,studentId}});
+      const rec = sandboxRec;
       if (rec) {
         const ok=evaluation.isCorrect&&evaluation.reasoningValid;
         const streak=ok?rec.correctTargetedStreak+1:0;
@@ -1270,14 +1308,23 @@ export async function submitAttempt(
   const { batchId, topic, questionText, isTargeted, targetMisconceptionId } =
     storedQuestion;
 
+  const tSubmit0 = performance.now();
   const ai = getAIProvider();
-  const evaluation = await ai.evaluateAttempt({
-    topic,
-    questionText,
-    studentAnswer: input.studentAnswer,
-    studentReasoning: input.studentReasoning,
-    language,
-  });
+  // CP25: the targeted record (if any) is independent of evaluation — fetch
+  // it while Gemini grades instead of serially afterwards.
+  const [evaluation, prefetchedTargetRecord] = await Promise.all([
+    ai.evaluateAttempt({
+      topic,
+      questionText,
+      studentAnswer: input.studentAnswer,
+      studentReasoning: input.studentReasoning,
+      language,
+    }),
+    isTargeted && targetMisconceptionId
+      ? prisma.misconceptionRecord.findFirst({ where: { id: targetMisconceptionId, studentId, batchId } })
+      : Promise.resolve(null),
+  ]);
+  const tEvaluate = performance.now();
 
   const attemptDate = new Date();
   const confidenceText = input.confidence
@@ -1303,6 +1350,13 @@ export async function submitAttempt(
     },
   });
 
+  // CP25: topic-progress recompute reads attempts (incl. the one just
+  // created) and is independent of the Geniffy write below — run in parallel,
+  // awaited before returning. Fail-soft as before.
+  const topicProgressPromise = storedQuestion.topicId
+    ? updateTopicProgressFromAttempt(studentId, storedQuestion.topicId, attemptDate).catch(() => {})
+    : Promise.resolve();
+
   let updatedMisconception: {
     id: string;
     misconceptionKey: string;
@@ -1320,6 +1374,7 @@ export async function submitAttempt(
         text,
         attemptDate,
         attemptId: attempt.id,
+        knownNew: true,
       });
       attemptGeniffySourceId = saved.geniffySourceId;
       attemptGeniffyMemoryId = saved.geniffyMemoryId;
@@ -1339,13 +1394,7 @@ export async function submitAttempt(
 
   // Deterministic two-consecutive-correct-answer mastery state machine
   if (isTargeted && targetMisconceptionId) {
-    const targetRecord = await prisma.misconceptionRecord.findFirst({
-      where: {
-        id: targetMisconceptionId,
-        studentId,
-        batchId,
-      },
-    });
+    const targetRecord = prefetchedTargetRecord;
 
     if (targetRecord) {
       if (evaluation.isCorrect && evaluation.reasoningValid) {
@@ -1458,7 +1507,13 @@ export async function submitAttempt(
       `Misconception: ${evaluation.misconceptionKey} (${description}) | ` +
       `AttemptId: ${attempt.id} | GeneratedQuestionId: ${storedQuestion.id}${confidenceText}`;
 
-    const savedMem = await rememberAttempt(memText);
+    // CP25: existing-record lookup is independent of the Geniffy write.
+    const [savedMem, existingMisconception] = await Promise.all([
+      rememberAttempt(memText),
+      prisma.misconceptionRecord.findFirst({
+        where: { studentId, batchId, misconceptionKey: evaluation.misconceptionKey },
+      }),
+    ]);
 
     const misconceptionData = {
       description,
@@ -1477,9 +1532,6 @@ export async function submitAttempt(
       misconceptionKey: evaluation.misconceptionKey,
       ...misconceptionData,
     };
-    const existingMisconception = await prisma.misconceptionRecord.findFirst({
-      where: { studentId, batchId, misconceptionKey: evaluation.misconceptionKey },
-    });
     const upserted = existingMisconception
       ? await prisma.misconceptionRecord.update({
         where: { id: existingMisconception.id },
@@ -1524,13 +1576,8 @@ export async function submitAttempt(
     },
   });
 
-  if (storedQuestion.topicId) {
-    try {
-      await updateTopicProgressFromAttempt(studentId, storedQuestion.topicId, attemptDate);
-    } catch {
-      // Progress refresh must not fail an already saved attempt.
-    }
-  }
+  await topicProgressPromise;
+  logTiming("tutor.submit", { evaluate: tEvaluate - tSubmit0, total: performance.now() - tSubmit0 });
 
   return {
     attemptId: attempt.id,

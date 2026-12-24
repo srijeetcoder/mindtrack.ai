@@ -547,7 +547,7 @@ router.get("/my-batches", requireAuth, async (req, res) => {
           id: true,
           name: true,
           code: true,
-          teacher: { select: { id: true, name: true } },
+          teacher: { select: { id: true, name: true, profile: { select: { displayName: true, avatarColor: true, visibility: true } } } },
         },
       },
     },
@@ -567,7 +567,15 @@ router.get("/my-batches", requireAuth, async (req, res) => {
     return { unreadCount, lastMessageAt: latest?.createdAt ?? null };
   }));
   res.json({
-    batches: enrollments.map((e, i) => ({ ...e.batch, joinedAt: e.joinedAt, ...activity[i] })),
+    batches: enrollments.map((e, i) => {
+      const { profile, ...teacher } = e.batch.teacher;
+      const visible = profile?.visibility !== "PRIVATE";
+      return {
+        ...e.batch,
+        teacher: { ...teacher, displayName: visible ? profile?.displayName ?? null : null, avatarColor: visible ? profile?.avatarColor ?? null : null },
+        joinedAt: e.joinedAt, ...activity[i],
+      };
+    }),
   });
 });
 
@@ -596,12 +604,22 @@ router.get("/my-batches/:batchId/mates", requireAuth, async (req, res) => {
   if (!batch) return;
   const enrollments = await prisma.enrollment.findMany({
     where: { batchId: batch.id },
-    include: { student: { select: { id: true, name: true } } },
+    include: { student: { select: { id: true, name: true, profile: { select: { displayName: true, avatarColor: true, visibility: true } } } } },
     orderBy: { joinedAt: "asc" },
   });
   res.json({
     batch: { id: batch.id, name: batch.name },
-    mates: enrollments.map((e) => ({ ...e.student, joinedAt: e.joinedAt, isYou: e.student.id === req.user!.id })),
+    mates: enrollments.map((e) => {
+      const { profile, ...student } = e.student;
+      const isYou = student.id === req.user!.id;
+      const visible = isYou || profile?.visibility !== "PRIVATE";
+      return {
+        ...student,
+        displayName: visible ? profile?.displayName ?? null : null,
+        avatarColor: visible ? profile?.avatarColor ?? null : null,
+        joinedAt: e.joinedAt, isYou,
+      };
+    }),
   });
 });
 

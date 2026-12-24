@@ -51,7 +51,8 @@ const TopicSuggestionPanel = lazyWithReload(() => import("./components/TopicSugg
 function ViewFallback() {
   return <div aria-busy="true" className="min-h-[40vh] animate-pulse rounded-[22px] border border-[#e3dfd2] bg-white/60" />;
 }
-import { api, ApiError, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type MistakeReplayResponse, type RevisionQueueResponse, type Subject } from "./lib/api";
+import { api, ApiError, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type MistakeReplayResponse, type RevisionQueueResponse, type Subject, type UserProfile } from "./lib/api";
+import { ProfileAvatar, ProfileBanner, ProfileModal } from "./components/Profile";
 import { asLanguage, formatDate, prefersReducedMotion, scrollToSection } from "./lib/format";
 
 type Screen = "home" | "subjects" | "tutor" | "plan" | "mock" | "progress" | "memory" | "batch" | "chat" | "settings";
@@ -118,6 +119,11 @@ export default function App() {
   // Branded veil bridging auth -> dashboard (fades out over the shell).
   const [veil, setVeil] = useState<"hidden" | "covering" | "leaving">("hidden");
   const [showSetup, setShowSetup] = useState(false);
+  // CP25 profile: own profile drives the incomplete banner; a fresh
+  // registration opens the complete-profile prompt once it loads.
+  const [ownProfile, setOwnProfile] = useState<UserProfile | null>(null);
+  const [profileOpen, setProfileOpen] = useState<{ prompt: boolean } | null>(null);
+  const justRegisteredRef = useRef(false);
   const [setupPreset, setSetupPreset] = useState<RecommendedSubject | undefined>();
   const [setupReturnScreen, setSetupReturnScreen] = useState<Screen>("subjects");
   const subjectRequestRef = useRef(0);
@@ -257,7 +263,26 @@ export default function App() {
     };
   }, [mobileNav]);
 
-  async function handleAuthenticated(nextUser: AuthUser) {
+  // Load own profile whenever the signed-in account changes (fail-soft:
+  // no banner/prompt if the profile endpoint is unreachable).
+  useEffect(() => {
+    if (!user) { setOwnProfile(null); return; }
+    let alive = true;
+    api.myProfile()
+      .then(({ profile }) => {
+        if (!alive) return;
+        setOwnProfile(profile);
+        if (justRegisteredRef.current) {
+          justRegisteredRef.current = false;
+          if (!profile.isComplete) setProfileOpen({ prompt: true });
+        }
+      })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function handleAuthenticated(nextUser: AuthUser, justRegistered = false) {
+    justRegisteredRef.current = justRegistered;
     // Auth card already faded under the veil; mount the dashboard beneath
     // it and let the veil dissolve while sections rise in stagger.
     if (!prefersReducedMotion()) {
@@ -285,6 +310,9 @@ export default function App() {
     setSelectedSubject(null);
     setMobileNav(false);
     setShowSetup(false);
+    setOwnProfile(null);
+    setProfileOpen(null);
+    justRegisteredRef.current = false;
     setShowLanding(false);
     setAuthMode("landing");
     setScreen("home");
@@ -425,7 +453,7 @@ export default function App() {
     if (authMode === "landing") {
       return <>{bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense><LandingPage onStart={() => setAuthMode("register")} onSignIn={() => setAuthMode("login")} /></>;
     }
-    return <>{bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense><Suspense fallback={<BootLoader />}><AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser) => void handleAuthenticated(nextUser)} /></Suspense></>;
+    return <>{bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense><Suspense fallback={<BootLoader />}><AuthView initialMode={authMode} onBack={() => setAuthMode("landing")} onAuthenticated={(nextUser, justRegistered) => void handleAuthenticated(nextUser, justRegistered)} /></Suspense></>;
   }
 
   if (showLanding) {
@@ -456,26 +484,35 @@ export default function App() {
                 <span className="hidden truncate text-[11px] text-[#65685c] sm:block">{t("teacher.workspace")}</span>
               </span>
             </button>
-            <div className="flex shrink-0 items-center gap-1 rounded-full border border-[#e3dfd2] bg-white/70 p-1 shadow-[0_6px_18px_rgba(42,45,36,.05)] backdrop-blur">
-              <span className="hidden items-center gap-2 pl-2 pr-1 md:flex">
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-[#3c4f3a] text-xs font-semibold text-white">{user.name.trim().charAt(0).toUpperCase()}</span>
-                <span className="max-w-[140px] truncate text-sm font-medium text-[#2a2d24]">{user.name}</span>
-              </span>
-              <button type="button" onClick={() => void changeLanguage()} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#4c5044] transition-colors hover:bg-[#F1F0EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]" aria-label={t("settings.language")}>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="hidden max-w-[140px] truncate text-sm font-medium text-[#4c5044] xl:block">{ownProfile?.displayName || user.name}</span>
+              <button type="button" onClick={() => setProfileOpen({ prompt: false })} aria-label={t("profile.myProfile")} title={t("profile.myProfile")} className="grid h-11 w-11 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]">
+                <ProfileAvatar name={user.name} displayName={ownProfile?.displayName} avatarColor={ownProfile?.avatarColor} />
+              </button>
+              <button type="button" onClick={() => void changeLanguage()} className="btn-secondary btn-pill min-h-11 px-3 text-xs font-semibold" aria-label={t("settings.language")}>
                 <Languages className="h-4 w-4" strokeWidth={1.8} />{t("langToggle")}
               </button>
-              <span className="h-5 w-px bg-[#e3dfd2]" aria-hidden="true" />
-              <button type="button" onClick={logout} aria-label={t("logout")} title={t("logout")} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#9b3d2e] transition-colors hover:bg-[#f7e8e3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9b3d2e]">
+              <button type="button" onClick={logout} aria-label={t("logout")} className="btn-destructive inline-flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold">
                 <LogOut className="h-4 w-4" strokeWidth={1.8} /><span className="hidden sm:inline">{t("logout")}</span>
               </button>
             </div>
           </div>
         </header>
         <main className="relative z-10">
+          <div className="mx-auto w-full max-w-[1440px] px-4 pt-6 sm:px-6 lg:px-8 [&>div]:mb-0">
+            {ownProfile && !ownProfile.isComplete && <ProfileBanner onOpen={() => setProfileOpen({ prompt: false })} />}
+          </div>
           <Suspense fallback={<ViewFallback />}>
             <BatchNetworkTeacher key={user.id} userName={user.name} />
           </Suspense>
         </main>
+        {profileOpen && (
+          <ProfileModal
+            userId={user.id} isSelf prompt={profileOpen.prompt}
+            onClose={() => setProfileOpen(null)}
+            onSaved={(profile) => { setOwnProfile(profile); toast.notify(t("profile.saved"), "success"); }}
+          />
+        )}
       </div>
     );
   }
@@ -533,17 +570,30 @@ export default function App() {
             </button>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 rounded-full border border-[#e3dfd2] bg-white/70 p-1 shadow-[0_6px_18px_rgba(42,45,36,.05)] backdrop-blur">
-            <span className="hidden items-center gap-2 pl-2 pr-1 md:flex">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-[#3c4f3a] text-xs font-semibold text-white">{user.name.trim().charAt(0).toUpperCase()}</span>
-              <span className="max-w-[140px] truncate text-sm font-medium text-[#2a2d24]">{user.name}</span>
-            </span>
-            <button type="button" onClick={() => void changeLanguage()} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#4c5044] transition-colors hover:bg-[#F1F0EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]" aria-label={t("settings.language")}>
-              <Languages className="h-4 w-4" strokeWidth={1.8} />{t("langToggle")}
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLanding(true)}
+              aria-label={t("landing.backToLanding")}
+              title={t("landing.backToLanding")}
+              className="btn-secondary btn-pill min-h-9 px-2.5 py-1 text-[11px] font-medium text-[#4c5044] shadow-none"
+            >
+              <ArrowLeft className="h-4 w-4" strokeWidth={1.8} />
+              <span className="hidden md:inline">{t("landing.backShort")}</span>
             </button>
-            <span className="h-5 w-px bg-[#e3dfd2]" aria-hidden="true" />
-            <button type="button" onClick={logout} aria-label={t("logout")} title={t("logout")} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#9b3d2e] transition-colors hover:bg-[#f7e8e3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9b3d2e]">
-              <LogOut className="h-4 w-4" strokeWidth={1.8} /><span className="hidden sm:inline">{t("logout")}</span>
+            <span className="hidden max-w-[140px] truncate text-sm font-medium text-[#4c5044] xl:block">{ownProfile?.displayName || user.name}</span>
+            <button type="button" onClick={() => setProfileOpen({ prompt: false })} aria-label={t("profile.myProfile")} title={t("profile.myProfile")} className="grid h-11 w-11 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]">
+                <ProfileAvatar name={user.name} displayName={ownProfile?.displayName} avatarColor={ownProfile?.avatarColor} />
+              </button>
+            <button
+              type="button"
+              onClick={logout}
+              aria-label={t("logout")}
+              title={t("logout")}
+              className="btn-destructive inline-flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold"
+            >
+              <LogOut className="h-4 w-4" strokeWidth={1.8} />
+              <span className="hidden sm:inline">{t("logout")}</span>
             </button>
           </div>
         </div>
@@ -635,6 +685,7 @@ export default function App() {
         <main id="main-content" className="dash-enter-main relative z-10 min-w-0 flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
           <Suspense fallback={<ViewFallback />}>
           <div key={screen} className="view-enter">
+          {ownProfile && !ownProfile.isComplete && <ProfileBanner onOpen={() => setProfileOpen({ prompt: false })} />}
           <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-[.18em] text-[#3c4f3a]">{t(activeNav.label)}</p>
@@ -750,6 +801,13 @@ export default function App() {
       )}
 
       <Suspense fallback={null}><BackToTop /></Suspense>
+      {profileOpen && (
+        <ProfileModal
+          userId={user.id} isSelf prompt={profileOpen.prompt}
+          onClose={() => setProfileOpen(null)}
+          onSaved={(profile) => { setOwnProfile(profile); toast.notify(t("profile.saved"), "success"); }}
+        />
+      )}
     </div>
   );
 }

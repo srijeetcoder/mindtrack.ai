@@ -42,6 +42,12 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
   const [readingPhoto, setReadingPhoto] = useState(false);
   const photoRequestRef = useRef(0);
   const requestSeqRef = useRef(0);
+  // CP25: next question prefetched while the student reads feedback, so
+  // "Next" is instant. Keyed by subject/topic/language; invalidated on any
+  // change of those and when Teach It Back completes (it can master the
+  // targeted misconception, which would make a prefetched targeted
+  // question stale).
+  const prefetchRef = useRef<{ key: string; promise: Promise<NextQuestionResponse> } | null>(null);
   async function handlePhoto(file: File | undefined) {
     if (!file || !subjectId || !topicId) return;
     if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 3*1024*1024) { setError(t("quiz.photoError")); return; }
@@ -62,6 +68,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
 
   useEffect(() => {
     photoRequestRef.current++;
+    prefetchRef.current = null;
     const current = topics.find((item) => item.id === topicId);
     const nextTopicId = current?.id ?? topics[0]?.id ?? "";
     setTopicId(nextTopicId);
@@ -77,6 +84,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
 
   useEffect(() => {
     photoRequestRef.current += 1; setReadingPhoto(false);
+    prefetchRef.current = null;
     setQuestion(null);
     setResult(null);
     setError(null);
@@ -102,8 +110,18 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
     setConfidence(null);
   }, [preferredTopic, topicSignature]);
 
+  useEffect(() => {
+    if (!result || !subjectId || !topicId) return;
+    const key = `${subjectId}:${topicId}:${lang}`;
+    if (prefetchRef.current?.key === key) return;
+    const promise = api.getNextQuestion({ subjectId, topicId, language: lang });
+    promise.catch(() => {}); // surfaced (with fresh retry) only if consumed
+    prefetchRef.current = { key, promise };
+  }, [result, subjectId, topicId, lang]);
+
   function selectTopic(nextTopicId: string) {
     requestSeqRef.current += 1;
+    prefetchRef.current = null;
     photoRequestRef.current += 1; setReadingPhoto(false);
     setTopicId(nextTopicId);
     setQuestion(null);
@@ -133,14 +151,19 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
     setShowOriginalBriefing(false);
 
     try {
-      const data = await api.getNextQuestion({
-        subjectId,
-        topicId: selectedTopic.id,
-        language: lang,
-      });
+      const key = `${subjectId}:${selectedTopic.id}:${lang}`;
+      const prefetched = prefetchRef.current?.key === key ? prefetchRef.current.promise : null;
+      prefetchRef.current = null;
+      let data: NextQuestionResponse;
+      try {
+        data = await (prefetched ?? api.getNextQuestion({ subjectId, topicId: selectedTopic.id, language: lang }));
+      } catch (prefetchError) {
+        if (!prefetched) throw prefetchError;
+        data = await api.getNextQuestion({ subjectId, topicId: selectedTopic.id, language: lang });
+      }
       if (seq === requestSeqRef.current) setQuestion(data);
     } catch {
-      if (seq === requestSeqRef.current) setError(t("quiz.loadError"));
+      if (seq === requestSeqRef.current) { setQuestion(null); setError(t("quiz.loadError")); }
     } finally {
       if (seq === requestSeqRef.current) setLoadingQuestion(false);
     }
@@ -244,8 +267,25 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
         </div>
       )}
 
+      {/* CP25: instant skeleton while a question loads (honest placeholder,
+          no fake content); also covers the Next-question wait. */}
+      {loadingQuestion && (
+        <div className="glass-card space-y-4 p-5 sm:p-6" aria-busy="true" role="status" aria-label={t("quiz.nextQuestionLoading")}>
+          <div className="h-6 w-40 animate-pulse rounded-full bg-[#eef0e4]" />
+          <div className="space-y-2">
+            <div className="h-5 w-11/12 animate-pulse rounded bg-[#e8e6da]" />
+            <div className="h-5 w-3/5 animate-pulse rounded bg-[#e8e6da]" />
+          </div>
+          <div className="h-11 w-full animate-pulse rounded-xl bg-[#f0eee3]" />
+          <div className="h-24 w-full animate-pulse rounded-xl bg-[#f0eee3]" />
+          <p className="flex items-center gap-2 text-xs font-medium text-[#65685c]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("quiz.nextQuestionLoading")}
+          </p>
+        </div>
+      )}
+
       {/* Active Question Card */}
-      {question && (
+      {question && !loadingQuestion && (
         <div className={showVideos ? "grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(280px,340px)]" : undefined}>
         <div className="glass-card min-w-0 space-y-5 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -354,7 +394,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
                 id="quiz-answer"
                 type="text"
                 required
-                disabled={Boolean(result)}
+                disabled={Boolean(result) || submitting}
                 value={studentAnswer}
                 onChange={(e) => setStudentAnswer(e.target.value)}
                 placeholder={t("quiz.answerPlaceholder")}
@@ -370,7 +410,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
                 id="quiz-reasoning"
                 required
                 rows={3}
-                disabled={Boolean(result)}
+                disabled={Boolean(result) || submitting}
                 value={studentReasoning}
                 onChange={(e) => setStudentReasoning(e.target.value)}
                 placeholder={t("quiz.reasoningPlaceholder")}
@@ -390,6 +430,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
                         type="button"
                         role="radio"
                         aria-checked={selected}
+                        disabled={submitting}
                         onClick={() => setConfidence(selected ? null : value)}
                         className={`min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] focus-visible:ring-offset-2 ${
                           selected
@@ -403,6 +444,16 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
                   })}
                 </div>
               </fieldset>
+            )}
+
+            {submitting && (
+              <div className="space-y-2 rounded-2xl border border-[#e3dfd2] bg-[#FFFDF6] px-4 py-3" role="status" aria-live="polite" aria-busy="true">
+                <p className="flex items-center gap-2 text-xs font-semibold text-[#4c5044]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("quiz.submitting")}
+                </p>
+                <div className="h-3.5 w-10/12 animate-pulse rounded bg-[#e8e6da]" />
+                <div className="h-3.5 w-7/12 animate-pulse rounded bg-[#e8e6da]" />
+              </div>
             )}
 
             {!result && (
@@ -472,7 +523,7 @@ export function QuizPanel({ subjectId, subjectName, onAttemptCompleted, topics =
               )}
 
               {result.misconception && result.misconception.status !== "MASTERED" && (
-                <TeachBackCard key={result.misconception.id} misconceptionId={result.misconception.id} onDone={onAttemptCompleted} />
+                <TeachBackCard key={result.misconception.id} misconceptionId={result.misconception.id} onDone={() => { prefetchRef.current = null; onAttemptCompleted(); }} />
               )}
 
               <button

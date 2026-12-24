@@ -306,13 +306,22 @@ router.get("/batches/:batchId/students", async (req, res) => {
   const enrollments = await prisma.enrollment.findMany({
     where: { batchId: batch.id },
     include: {
-      student: { select: { id: true, name: true, email: true } },
+      student: { select: { id: true, name: true, email: true, profile: { select: { displayName: true, avatarColor: true, visibility: true } } } },
     },
     orderBy: { joinedAt: "asc" },
   });
   res.json({
     batch: { id: batch.id, name: batch.name, code: batch.code },
-    students: enrollments.map((e) => ({ ...e.student, joinedAt: e.joinedAt })),
+    students: enrollments.map((e) => {
+      const { profile, ...student } = e.student;
+      const visible = profile?.visibility !== "PRIVATE";
+      return {
+        ...student,
+        displayName: visible ? profile?.displayName ?? null : null,
+        avatarColor: visible ? profile?.avatarColor ?? null : null,
+        joinedAt: e.joinedAt,
+      };
+    }),
   });
 });
 

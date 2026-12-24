@@ -58,7 +58,7 @@ export function isTransientError(error: unknown): boolean {
   const code = (error as { code?: unknown })?.code;
   if (typeof code === "string" && TRANSIENT_CODES.has(code.toUpperCase())) return true;
   const name = (error as { name?: unknown })?.name;
-  if (name === "AbortError" || name === "TimeoutError") return true;
+  if (name === "AbortError" || name === "TimeoutError" || name === "ContinuationInterruptedError") return true;
   const message = error instanceof Error ? error.message : String(error);
   // Never retry auth/config failures even if the message mentions retrying.
   if (/api key|unauthenticated|unauthorized|permission denied|invalid argument/i.test(message)) return false;
@@ -129,4 +129,26 @@ export async function withRetry<T>(fn: (attempt: number) => Promise<T>, options:
     }
   }
   throw lastError;
+}
+
+/**
+ * Soft deadline for fail-soft context fetches (e.g. Geniffy recall): resolves
+ * with `fallback` if `promise` has not settled within `ms`, so a hanging
+ * upstream cannot block the interactive request for the full retry budget.
+ * The underlying promise keeps running (its retries may still warm caches);
+ * a late rejection is swallowed here to avoid unhandled rejections.
+ * ms <= 0 disables the deadline.
+ */
+export async function withDeadline<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  if (!Number.isFinite(ms) || ms <= 0) return promise;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+    timer.unref?.();
+  });
+  try {
+    return await Promise.race([promise.catch(() => fallback), deadline]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }

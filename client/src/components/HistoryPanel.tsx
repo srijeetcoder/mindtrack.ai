@@ -22,12 +22,106 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
   const [report, setReport] = useState<ProgressReportResponse | null>(null);
   const [reportError, setReportError] = useState(false);
   useEffect(()=>{let c=false;setReportError(false);api.getProgressReport().then(d=>{if(!c)setReport(d)}).catch(()=>{if(!c)setReportError(true)});return()=>{c=true}},[dashboard?.stats.totalAttempts]);
-  function downloadReport(){
-    if(!report)return;
-    const esc=(v:unknown)=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]!));
-    const rows=(items:Array<{topic:string;description:string}>)=>items.map(m=>`<li><b>${esc(m.topic)}</b>: ${esc(m.description)}</li>`).join("")||"<li>—</li>";
-    const html=`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(t("report.title"))}</title><style>body{font-family:Georgia,serif;max-width:800px;margin:40px auto;color:#2a2d24;line-height:1.6}h1{color:#3c4f3a}</style></head><body><h1>${esc(t("report.title"))} — ${esc(report.student?.name)}</h1><p>${esc(t("report.generated"))}: ${esc(new Date(report.generatedAt).toLocaleString())}</p><p>${esc(t("report.accuracy"))}: ${report.attempts.accuracy??"—"}% (${report.attempts.correct}/${report.attempts.total})</p><h2>${esc(t("report.subjects"))}</h2><ul>${report.subjects.map(x=>`<li>${esc(x.name)}<ul>${x.topics.map(tp=>`<li>${esc(tp.title)} — ${esc(tp.status)}</li>`).join("")}</ul></li>`).join("")}</ul><h2>ACTIVE</h2><ul>${rows(report.misconceptions.active)}</ul><h2>REINFORCING</h2><ul>${rows(report.misconceptions.reinforcing)}</ul><h2>MASTERED</h2><ul>${rows(report.misconceptions.mastered)}</ul><h2>${esc(t("report.mocks"))}</h2><ul>${report.mockExams.map(m=>`<li>${esc(m.subject)}: ${m.percentage??"—"}% (${m.correctCount??"—"}/${m.questionCount}) ${m.submittedAt?esc(new Date(m.submittedAt).toLocaleDateString(lang==="bn"?"bn-IN":"en-IN")):""}</li>`).join("")||"<li>—</li>"}</ul></body></html>`;
-    const url=URL.createObjectURL(new Blob([html],{type:"text/html"}));const a=document.createElement("a");a.href=url;a.download="mindtrack-progress-report.html";a.click();URL.revokeObjectURL(url);
+  // Standalone A4 report document, shared by Download HTML and Print/PDF.
+  // Report data carries topic + description only (no exact-words field),
+  // so the misconception table shows the description verbatim.
+  function buildReportHtml(autoPrint = false): string {
+    if (!report) return "";
+    const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]!));
+    const locale = lang === "bn" ? "bn-IN" : "en-IN";
+    const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) : "—");
+    const counts = { ACTIVE: report.misconceptions.active.length, REINFORCING: report.misconceptions.reinforcing.length, MASTERED: report.misconceptions.mastered.length };
+    const totalMisc = counts.ACTIVE + counts.REINFORCING + counts.MASTERED;
+    const seg = (n: number) => (totalMisc ? Math.round((n / totalMisc) * 1000) / 10 : 0);
+    const allMisc = [...report.misconceptions.active, ...report.misconceptions.reinforcing, ...report.misconceptions.mastered];
+    const focus = [...new Set(report.misconceptions.active.map((m) => m.topic))].join(", ");
+    const teacherNote = focus ? t("report.teacherNoteBody", { topics: focus }) : t("report.teacherNoteEmpty");
+    const parentNote = report.attempts.accuracy !== null
+      ? t("report.parentNoteBody", { name: report.student?.name ?? "", accuracy: report.attempts.accuracy })
+      : t("report.parentNoteEmpty");
+    const tile = (label: string, value: string, sub: string) =>
+      `<div class="tile"><div class="tile-label">${esc(label)}</div><div class="tile-value">${esc(value)}</div><div class="tile-sub">${esc(sub)}</div></div>`;
+    const subjectRows = report.subjects.map((s) => {
+      const done = s.topics.filter((tp) => /MASTER|COMPLET|DONE/i.test(tp.status)).length;
+      const pct = s.topics.length ? Math.round((done / s.topics.length) * 100) : 0;
+      return `<div class="subj"><div class="subj-head"><span>${esc(s.name)}${s.academicLevel ? ` <span class="muted">· ${esc(s.academicLevel)}</span>` : ""}</span><span class="muted">${done}/${s.topics.length} · ${pct}%</span></div><div class="bar"><span style="width:${pct}%;background:#3c4f3a"></span></div>${s.topics.length ? `<div class="topics">${s.topics.map((tp) => `<span class="chip">${esc(tp.title)}</span>`).join("")}</div>` : ""}</div>`;
+    }).join("") || `<p class="muted">${esc(t("report.noData"))}</p>`;
+    const miscRows = allMisc.map((m) =>
+      `<tr><td class="strong">${esc(m.topic)}</td><td>${esc(m.description)}</td><td><span class="pill pill-${esc(m.status)}">${esc(t(`status.${m.status}`, { defaultValue: m.status }))}</span></td></tr>`
+    ).join("") || `<tr><td colspan="3" class="muted">${esc(t("report.noData"))}</td></tr>`;
+    const mockRows = report.mockExams.map((m) =>
+      `<tr><td class="strong">${esc(m.subject)}</td><td>${fmt(m.submittedAt)}</td><td>${m.correctCount ?? "—"}/${m.questionCount}</td><td class="strong">${m.percentage ?? "—"}%</td></tr>`
+    ).join("") || `<tr><td colspan="4" class="muted">${esc(t("report.noData"))}</td></tr>`;
+    return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(t("report.title"))} — ${esc(report.student?.name)}</title><style>
+@page{size:A4;margin:14mm 14mm 18mm}
+*{box-sizing:border-box}body{margin:0;background:#f3f0e6;color:#23261e;font:14px/1.55 Inter,"Segoe UI",system-ui,"Noto Sans Bengali",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet{max-width:820px;margin:32px auto;background:#fffdf8;padding:48px 52px;box-shadow:0 2px 6px rgb(42 45 36/.06),0 24px 60px -24px rgb(42 45 36/.25)}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding-bottom:20px;border-bottom:2px solid #3c4f3a}
+.brand{display:flex;align-items:center;gap:12px}.mark{width:42px;height:42px;border-radius:12px;background:#3c4f3a;color:#fff;display:grid;place-items:center;font:600 22px Georgia,serif}
+.wordmark{font:600 21px Georgia,"Noto Serif Bengali",serif;letter-spacing:.01em}.tagline{font-size:11px;color:#6b6e61;letter-spacing:.08em;text-transform:uppercase}
+.head-meta{text-align:right}.head-meta h1{margin:0;font-size:19px;letter-spacing:-.02em}.muted{color:#6b6e61}.small{font-size:12px}
+.student{margin:22px 0 4px;font-size:16px}.student b{font-size:19px;letter-spacing:-.01em}
+h2{margin:30px 0 12px;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#3c4f3a}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.tile{border:1px solid #e4e0d1;border-radius:14px;padding:14px 16px;background:#fff}
+.tile-label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6b6e61}
+.tile-value{margin-top:4px;font-size:26px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tile-sub{font-size:12px;color:#6b6e61}
+.bar{display:flex;height:9px;border-radius:999px;background:#eef0e4;overflow:hidden}.bar>span{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:8px;font-size:12px;color:#4c5044}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.subj{margin-bottom:16px}.subj-head{display:flex;justify-content:space-between;gap:16px;margin-bottom:6px;font-weight:600}
+.topics{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:11.5px;color:#4c5044;border:1px solid #e4e0d1;border-radius:999px;padding:2px 9px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#6b6e61;padding:8px 10px;border-bottom:1px solid #e4e0d1}
+td{padding:9px 10px;border-bottom:1px solid #efecdf;vertical-align:top;color:#4c5044}td.strong{color:#23261e;font-weight:600;white-space:nowrap}
+.pill{display:inline-block;white-space:nowrap;font-size:11px;font-weight:650;border-radius:999px;padding:2px 9px}
+.pill-ACTIVE{background:#fbeeee;color:#a3392f}.pill-REINFORCING{background:#fff4d8;color:#7a5a1c}.pill-MASTERED{background:#eef0e4;color:#2e4034}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.note{border:1px solid #e4e0d1;border-left:3px solid #3c4f3a;border-radius:12px;padding:14px 16px;background:#fff}
+.note h3{margin:0 0 6px;font-size:13px}.note p{margin:0;color:#4c5044;font-size:13px}
+footer{margin-top:36px;padding-top:14px;border-top:1px solid #e4e0d1;font-size:11.5px;color:#8a8d7f;display:flex;justify-content:space-between;gap:16px}
+section,.tile,.note,.subj,tr{break-inside:avoid}thead{display:table-header-group}
+@media(max-width:640px){.sheet{margin:0;padding:28px 20px}.tiles{grid-template-columns:1fr 1fr}.notes{grid-template-columns:1fr}header{flex-direction:column}.head-meta{text-align:left}}
+@media print{body{background:#fff}.sheet{max-width:none;margin:0;padding:0;box-shadow:none}footer{position:fixed;left:0;right:0;bottom:0;margin:0;background:#fff}}
+</style></head><body><main class="sheet">
+<header><div class="brand"><div class="mark">M</div><div><div class="wordmark">MindTrack AI</div><div class="tagline">${esc(t("report.title"))}</div></div></div>
+<div class="head-meta"><h1>${esc(t("report.title"))}</h1><div class="muted small">${esc(t("report.generated"))}: ${esc(new Date(report.generatedAt).toLocaleString(locale))}</div></div></header>
+<p class="student"><b>${esc(report.student?.name)}</b>${report.student?.email ? ` <span class="muted small">${esc(report.student.email)}</span>` : ""}</p>
+<section><h2>${esc(t("report.summary"))}</h2><div class="tiles">
+${tile(t("report.accuracy"), `${report.attempts.accuracy ?? "—"}%`, `${report.attempts.correct}/${report.attempts.total}`)}
+${tile(t("history.totalAttempts"), String(report.attempts.total), t("report.questions"))}
+${tile(t("history.mastered"), String(counts.MASTERED), `${t("history.active")}: ${counts.ACTIVE}`)}
+${tile(t("report.mocks"), String(report.mockExams.length), report.mockExams[0]?.percentage != null ? `${report.mockExams[0].percentage}%` : "—")}
+</div></section>
+<section><h2>${esc(t("report.mastery"))}</h2>
+<div class="bar"><span style="width:${seg(counts.MASTERED)}%;background:#3c4f3a"></span><span style="width:${seg(counts.REINFORCING)}%;background:#c99a3e"></span><span style="width:${seg(counts.ACTIVE)}%;background:#c45b52"></span></div>
+<div class="legend"><span><span class="dot" style="background:#3c4f3a"></span>${esc(t("history.mastered"))} ${counts.MASTERED}</span><span><span class="dot" style="background:#c99a3e"></span>${esc(t("history.reinforcing"))} ${counts.REINFORCING}</span><span><span class="dot" style="background:#c45b52"></span>${esc(t("history.active"))} ${counts.ACTIVE}</span></div>
+<div style="margin-top:20px">${subjectRows}</div></section>
+<section><h2>${esc(t("report.misconceptions"))}</h2><table><thead><tr><th>${esc(t("report.topic"))}</th><th>${esc(t("report.description"))}</th><th>${esc(t("report.mastery"))}</th></tr></thead><tbody>${miscRows}</tbody></table></section>
+<section><h2>${esc(t("report.mocks"))}</h2><table><thead><tr><th>${esc(t("report.subject"))}</th><th>${esc(t("report.date"))}</th><th>${esc(t("report.questions"))}</th><th>${esc(t("report.score"))}</th></tr></thead><tbody>${mockRows}</tbody></table></section>
+<section><h2>${esc(t("report.teacherNote"))} · ${esc(t("report.parentNote"))}</h2><div class="notes">
+<div class="note"><h3>${esc(t("report.teacherNote"))}</h3><p>${esc(teacherNote)}</p></div>
+<div class="note"><h3>${esc(t("report.parentNote"))}</h3><p>${esc(parentNote)}</p></div></div></section>
+<footer><span>${esc(t("report.footer"))}</span><span>${esc(fmt(report.generatedAt))}</span></footer>
+</main>${autoPrint ? `<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},60)})<\/script>` : ""}</body></html>`;
+  }
+  function downloadReport() {
+    if (!report) return;
+    const url = URL.createObjectURL(new Blob([buildReportHtml()], { type: "text/html" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "mindtrack-progress-report.html";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+  function printReport() {
+    if (!report) return;
+    const w = window.open("", "_blank");
+    if (!w) { window.print(); return; }
+    w.document.write(buildReportHtml(true));
+    w.document.close();
   }
   const lang = asLanguage(i18n.language);
   const isBn = lang === "bn";
@@ -129,15 +223,122 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
     <div className="mx-auto max-w-[1100px] space-y-6">
       <SectionNav items={navigate} ariaLabel={t("history.checkpoints.label")} />
       {reportError && !report && <p role="alert" className="alert-error px-4 py-3 text-sm">{t("report.title")} — {t("history.loadingHint")}</p>}
-      {report && <section id="progress-report" className="rounded-[20px] border border-[#e3dfd2] bg-white p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-[#2a2d24]">{t("report.title")} — {report.student?.name}</h2><p className="text-xs text-[#65685c]">{t("report.generated")}: {new Date(report.generatedAt).toLocaleString(lang==="bn"?"bn-IN":"en-IN")} · {t("report.accuracy")}: {report.attempts.accuracy ?? "—"}% ({report.attempts.correct}/{report.attempts.total})</p></div>
-        <div className="report-actions flex gap-2"><button type="button" onClick={downloadReport} className="btn-secondary min-h-10 px-4 text-sm">{t("report.download")}</button><button type="button" onClick={()=>window.print()} className="btn-primary min-h-10 px-4 text-sm">{t("report.print")}</button></div></div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3 text-sm">
-          <div><h3 className="font-semibold">{t("report.subjects")}</h3><ul className="mt-2 space-y-1 text-[#65685c]">{report.subjects.map(x=><li key={x.id}>{x.name} ({x.topics.length})</li>)}</ul></div>
-          <div><h3 className="font-semibold">ACTIVE {report.misconceptions.active.length} · REINFORCING {report.misconceptions.reinforcing.length} · MASTERED {report.misconceptions.mastered.length}</h3><ul className="mt-2 space-y-1 text-[#65685c]">{[...report.misconceptions.active,...report.misconceptions.reinforcing,...report.misconceptions.mastered].slice(0,8).map((m,i)=><li key={i}>{m.topic}: {m.description}</li>)}</ul></div>
-          <div><h3 className="font-semibold">{t("report.mocks")}</h3><ul className="mt-2 space-y-1 text-[#65685c]">{report.mockExams.map((m,i)=><li key={i}>{m.subject}: {m.percentage ?? "—"}%</li>)}</ul></div>
-        </div>
-      </section>}
+      {report && (() => {
+        const counts = { ACTIVE: report.misconceptions.active.length, REINFORCING: report.misconceptions.reinforcing.length, MASTERED: report.misconceptions.mastered.length };
+        const totalMisc = counts.ACTIVE + counts.REINFORCING + counts.MASTERED;
+        const seg = (n: number) => (totalMisc ? (n / totalMisc) * 100 : 0);
+        const allMisc = [...report.misconceptions.active, ...report.misconceptions.reinforcing, ...report.misconceptions.mastered];
+        const focus = [...new Set(report.misconceptions.active.map((m) => m.topic))].join(", ");
+        const tiles = [
+          { label: t("report.accuracy"), value: `${report.attempts.accuracy ?? "—"}%`, sub: `${report.attempts.correct}/${report.attempts.total}` },
+          { label: t("history.totalAttempts"), value: String(report.attempts.total), sub: t("report.questions") },
+          { label: t("history.mastered"), value: String(counts.MASTERED), sub: `${t("history.active")}: ${counts.ACTIVE}` },
+          { label: t("report.mocks"), value: String(report.mockExams.length), sub: report.mockExams[0]?.percentage != null ? `${report.mockExams[0].percentage}%` : "—" },
+        ];
+        return (
+        <section id="progress-report" className="rounded-[20px] border border-[#e3dfd2] bg-white p-5 shadow-[0_1px_2px_rgba(42,45,36,.04),0_8px_24px_-16px_rgba(42,45,36,.14)] sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.09em] text-[#3c4f3a]">MindTrack AI</p>
+              <h2 className="mt-1 text-lg font-semibold tracking-tight text-[#2a2d24]">{t("report.title")} — {report.student?.name}</h2>
+              <p className="mt-0.5 text-xs text-[#65685c]">{t("report.generated")}: {new Date(report.generatedAt).toLocaleString(lang === "bn" ? "bn-IN" : "en-IN")}</p>
+            </div>
+            <div className="report-actions flex gap-2">
+              <button type="button" onClick={downloadReport} className="btn-secondary min-h-10 px-4 text-sm">{t("report.download")}</button>
+              <button type="button" onClick={printReport} className="btn-primary min-h-10 px-4 text-sm">{t("report.print")}</button>
+            </div>
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {tiles.map((tile) => (
+              <div key={tile.label} className="rounded-[14px] border border-[#e3dfd2] bg-[#FFFDF8] p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#65685c]">{tile.label}</p>
+                <p className="mt-1 text-[26px] font-semibold leading-none tracking-tight text-[#2a2d24] tabular-nums">{tile.value}</p>
+                <p className="mt-1.5 text-xs text-[#65685c]">{tile.sub}</p>
+              </div>
+            ))}
+          </div>
+
+          <h3 className="mt-6 text-[11px] font-bold uppercase tracking-[0.09em] text-[#3c4f3a]">{t("report.mastery")}</h3>
+          <div className="mt-2.5 flex h-2 overflow-hidden rounded-full bg-[#eef0e4]" role="img" aria-label={`${t("history.mastered")} ${counts.MASTERED}, ${t("history.reinforcing")} ${counts.REINFORCING}, ${t("history.active")} ${counts.ACTIVE}`}>
+            <span style={{ width: `${seg(counts.MASTERED)}%` }} className="bg-[#3c4f3a]" />
+            <span style={{ width: `${seg(counts.REINFORCING)}%` }} className="bg-[#C99A3E]" />
+            <span style={{ width: `${seg(counts.ACTIVE)}%` }} className="bg-[#C45B52]" />
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#4c5044]">
+            <span><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#3c4f3a]" />{t("history.mastered")} {counts.MASTERED}</span>
+            <span><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#C99A3E]" />{t("history.reinforcing")} {counts.REINFORCING}</span>
+            <span><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#C45B52]" />{t("history.active")} {counts.ACTIVE}</span>
+          </div>
+
+          <div className="mt-5 space-y-4">
+            {report.subjects.length === 0 ? <p className="empty-state">{t("report.noData")}</p> : report.subjects.map((s) => {
+              const done = s.topics.filter((tp) => /MASTER|COMPLET|DONE/i.test(tp.status)).length;
+              const pct = s.topics.length ? Math.round((done / s.topics.length) * 100) : 0;
+              return (
+                <div key={s.id}>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="font-semibold text-[#2a2d24]">{s.name}{s.academicLevel && <span className="font-normal text-[#65685c]"> · {s.academicLevel}</span>}</span>
+                    <span className="text-xs text-[#65685c] tabular-nums">{done}/{s.topics.length} · {pct}%</span>
+                  </div>
+                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#eef0e4]"><div className="h-full rounded-full bg-[#3c4f3a] transition-all" style={{ width: `${pct}%` }} /></div>
+                  {s.topics.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {s.topics.map((tp) => <span key={tp.title} className="rounded-full border border-[#e3dfd2] bg-white px-2.5 py-0.5 text-[11.5px] text-[#4c5044]">{tp.title}</span>)}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <h3 className="mt-6 text-[11px] font-bold uppercase tracking-[0.09em] text-[#3c4f3a]">{t("report.misconceptions")}</h3>
+          <div className="mt-2 overflow-x-auto">
+            <table className="mt-table min-w-[520px]">
+              <thead><tr><th>{t("report.topic")}</th><th>{t("report.description")}</th><th>{t("report.mastery")}</th></tr></thead>
+              <tbody>
+                {allMisc.length === 0 ? <tr><td colSpan={3}>{t("report.noData")}</td></tr> : allMisc.map((m, i) => (
+                  <tr key={`${m.topic}-${i}`}>
+                    <td className="whitespace-nowrap font-semibold text-[#2a2d24]">{m.topic}</td>
+                    <td>{m.description}</td>
+                    <td><span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${m.status === "MASTERED" ? "bg-[#eef0e4] text-[#2e4034]" : m.status === "REINFORCING" ? "bg-[#FFF4D8] text-[#7A5A1C]" : "bg-[#FBEEEE] text-[#A3392F]"}`}>{t(`status.${m.status}`)}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <h3 className="mt-6 text-[11px] font-bold uppercase tracking-[0.09em] text-[#3c4f3a]">{t("report.mocks")}</h3>
+          <div className="mt-2 overflow-x-auto">
+            <table className="mt-table min-w-[440px]">
+              <thead><tr><th>{t("report.subject")}</th><th>{t("report.date")}</th><th>{t("report.questions")}</th><th>{t("report.score")}</th></tr></thead>
+              <tbody>
+                {report.mockExams.length === 0 ? <tr><td colSpan={4}>{t("report.noData")}</td></tr> : report.mockExams.map((m, i) => (
+                  <tr key={i}>
+                    <td className="font-semibold text-[#2a2d24]">{m.subject}</td>
+                    <td className="tabular-nums">{m.submittedAt ? new Date(m.submittedAt).toLocaleDateString(lang === "bn" ? "bn-IN" : "en-IN") : "—"}</td>
+                    <td className="tabular-nums">{m.correctCount ?? "—"}/{m.questionCount}</td>
+                    <td className="font-semibold text-[#2a2d24] tabular-nums">{m.percentage ?? "—"}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-[12px] border border-[#e3dfd2] border-l-[3px] border-l-[#3c4f3a] bg-[#FFFDF8] p-4">
+              <h3 className="text-[13px] font-semibold text-[#2a2d24]">{t("report.teacherNote")}</h3>
+              <p className="mt-1 text-[13px] leading-relaxed text-[#4c5044]">{focus ? t("report.teacherNoteBody", { topics: focus }) : t("report.teacherNoteEmpty")}</p>
+            </div>
+            <div className="rounded-[12px] border border-[#e3dfd2] border-l-[3px] border-l-[#3c4f3a] bg-[#FFFDF8] p-4">
+              <h3 className="text-[13px] font-semibold text-[#2a2d24]">{t("report.parentNote")}</h3>
+              <p className="mt-1 text-[13px] leading-relaxed text-[#4c5044]">{report.attempts.accuracy !== null ? t("report.parentNoteBody", { name: report.student?.name ?? "", accuracy: report.attempts.accuracy }) : t("report.parentNoteEmpty")}</p>
+            </div>
+          </div>
+          <p className="mt-5 border-t border-[#EFEEE8] pt-3 text-[11.5px] text-[#8a8d7f]">{t("report.footer")}</p>
+        </section>
+        );
+      })()}
       <MemoryJourney dashboard={dashboard} />
 
       {loading && isBn && (
@@ -186,7 +387,7 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
           <h3 className="text-base font-semibold text-[#2a2d24]">{t("history.timelineHeading")}</h3>
           <div className="mt-4">
             {dashboard.timeline.length === 0 ? (
-              <p className="text-sm text-[#65685c]">{t("history.noAttempts")}</p>
+              <p className="empty-state">{t("history.noAttempts")}</p>
             ) : (
               <div className="space-y-2.5">
                 {dashboard.timeline.map((event) => {
@@ -239,7 +440,7 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
         </div>
 
         {dashboard.misconceptions.length === 0 ? (
-          <p className="mt-4 text-sm text-[#65685c]">{t("history.noMisconceptions")}</p>
+          <p className="empty-state mt-4">{t("history.noMisconceptions")}</p>
         ) : (
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {dashboard.misconceptions.map((m) => {
@@ -324,7 +525,7 @@ export function HistoryPanel({ dashboard, loading, onRefresh }: HistoryPanelProp
         </div>
 
         {dashboard.attempts.length === 0 ? (
-          <p className="mt-4 text-sm text-[#65685c]">{t("history.noAttempts")}</p>
+          <p className="empty-state mt-4">{t("history.noAttempts")}</p>
         ) : (
           <div className="mt-2 divide-y divide-[#EFEEE8]">
             {dashboard.attempts.map((a) => {

@@ -278,7 +278,7 @@ export class ApiError extends Error {
 }
 
 export interface Batch { id: string; name: string; code: string; createdAt: string; studentCount: number; unreadCount?: number; lastMessageAt?: string | null }
-export interface BatchStudent { id: string; name: string; email: string; joinedAt: string }
+export interface BatchStudent { id: string; name: string; email: string; joinedAt: string; displayName?: string | null; avatarColor?: string | null }
 export interface CommonMisconception { misconceptionKey: string; topic: string; description: string; totalStudents: number; activeCount: number; reinforcingCount: number; masteredCount: number }
 export type BatchMaterialKind = "SYLLABUS" | "NOTE" | "LINK";
 export interface BatchMaterial { id: string; filename: string; content: string | null; kind: BatchMaterialKind; uploadedById: string | null; geniffySourceId: string | null; uploadedAt: string }
@@ -287,9 +287,22 @@ export interface BatchMessage {
   sender: { id: string; name: string; role: string };
   recipient: { id: string; name: string; role: string } | null;
 }
-export interface MyBatch { id: string; name: string; code: string; teacher: { id: string; name: string }; joinedAt: string; unreadCount?: number; lastMessageAt?: string | null }
-export interface BatchMate { id: string; name: string; joinedAt: string; isYou: boolean }
-export interface Peer { id: string; name: string; batchId: string; batchName: string; publicKey: string | null; unread: number }
+export interface MyBatch { id: string; name: string; code: string; teacher: { id: string; name: string; displayName?: string | null; avatarColor?: string | null }; joinedAt: string; unreadCount?: number; lastMessageAt?: string | null }
+export interface BatchMate { id: string; name: string; joinedAt: string; isYou: boolean; displayName?: string | null; avatarColor?: string | null }
+export interface Peer { id: string; name: string; batchId: string; batchName: string; publicKey: string | null; unread: number; displayName?: string | null; avatarColor?: string | null }
+export type AvatarColor = "sage" | "gold" | "clay" | "sky" | "plum" | "teal" | "rose" | "slate";
+export interface UserProfile {
+  userId: string; name: string; role: "STUDENT" | "TEACHER";
+  displayName: string | null; bio: string | null; school: string | null;
+  classLevel: string | null; interests: string[];
+  avatarColor: AvatarColor | null; visibility: "BATCH" | "PRIVATE";
+  isPrivate: boolean; isComplete: boolean; profileCompletedAt: string | null;
+}
+export interface ProfilePatch {
+  displayName?: string | null; bio?: string | null; school?: string | null;
+  classLevel?: string | null; interests?: string[];
+  avatarColor?: AvatarColor | null; visibility?: "BATCH" | "PRIVATE";
+}
 export interface PeerMessage { id: string; batchId: string; senderId: string; recipientId: string; ciphertext: string; iv: string; createdAt: string; readAt: string | null }
 
 export interface AuthResponse { token: string; user: AuthUser }
@@ -555,6 +568,17 @@ export const api = {
   },
   teacherMisconceptions(batchId: string) {
     return apiFetch<{ misconceptions: CommonMisconception[] }>(`/api/teacher/batches/${batchId}/misconceptions`, {}, false, 5000);
+  },
+  myProfile() {
+    return apiFetch<{ profile: UserProfile }>("/api/profile/me", {}, false, 10_000);
+  },
+  updateMyProfile(payload: ProfilePatch) {
+    return apiFetch<{ profile: UserProfile }>("/api/profile/me", {
+      method: "PATCH", body: JSON.stringify(payload),
+    });
+  },
+  userProfile(userId: string) {
+    return apiFetch<{ profile: UserProfile }>(`/api/profile/${encodeURIComponent(userId)}`, {}, false, 10_000);
   },
   me(timeoutMs = 15_000) {
     return apiFetchOnce<{ user: AuthUser }>("/api/auth/me", {}, timeoutMs);

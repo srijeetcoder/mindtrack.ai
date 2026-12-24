@@ -13,6 +13,11 @@ enum Role {
   TEACHER
 }
 
+enum ProfileVisibility {
+  BATCH // visible to same-batch teacher/batchmates (default)
+  PRIVATE // other people only see name + role
+}
+
 enum MisconceptionStatus {
   ACTIVE // 0 correct targeted answers with valid reasoning
   REINFORCING // 1 correct targeted answer with valid reasoning
@@ -60,6 +65,7 @@ model User {
   receivedMessages   BatchMessage[] @relation("ReceivedBatchMessages")
   uploadedMaterials  BatchMaterial[] @relation("UploadedMaterials")
   peerKey            UserKey?
+  profile            Profile?
   sentPeerMessages   PeerMessage[] @relation("SentPeerMessages")
   receivedPeerMessages PeerMessage[] @relation("ReceivedPeerMessages")
 }
@@ -583,4 +589,23 @@ model PeerMessage {
 
   @@index([batchId, senderId, recipientId, createdAt])
   @@index([recipientId, readAt])
+}
+
+// CP25: optional public-to-batch profile, 1:1 with User. Separate model so
+// profile fields never ride along on ordinary User selects, and erasure is
+// a single cascade (plus an explicit deleteMany in services/erasure.ts).
+// interests is a JSON string array for SQLite/PostgreSQL parity.
+model Profile {
+  userId             String            @id
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName        String?
+  bio                String?
+  school             String?
+  classLevel         String?
+  interests          String            @default("[]")
+  avatarColor        String?
+  visibility         ProfileVisibility @default(BATCH)
+  profileCompletedAt DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 }

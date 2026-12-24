@@ -131,6 +131,13 @@ export interface RememberPayload {
   existingMemoryId?: number | null;
   isMasteredCorrection?: boolean;
   attemptId?: string; // For deduplication of ordinary memories
+  /**
+   * CP25: caller guarantees this attemptId was just created and cannot
+   * already exist in Geniffy, so the first try may skip the full
+   * memories-iterate dedup scan (O(all memories) on every submit).
+   * Retries still dedup-check, preserving lost-response idempotency.
+   */
+  knownNew?: boolean;
   correctionId?: string; // For deduplication of mastery corrections
 }
 
@@ -175,17 +182,21 @@ export async function remember(
   // attempt instead of creating a duplicate memory.
   const dedupable = Boolean(payload.attemptId || payload.correctionId || payload.isMasteredCorrection);
   if (!dedupable) return rememberOnce(studentId, payload);
-  return withRetry(() => rememberOnce(studentId, payload), { label: "geniffy-remember" });
+  return withRetry(
+    (attempt) => rememberOnce(studentId, payload, attempt === 1 && Boolean(payload.knownNew)),
+    { label: "geniffy-remember" },
+  );
 }
 
 async function rememberOnce(
   studentId: string,
-  payload: RememberPayload
+  payload: RememberPayload,
+  skipDedupScan = false
 ): Promise<RememberResult> {
   const mem = space_for(studentId);
 
   // Deduplication for ordinary memories by attemptId
-  if (payload.attemptId) {
+  if (payload.attemptId && !skipDedupScan) {
     const existing = await findExistingAttemptMemory(mem, payload.attemptId);
     if (existing) {
       return {

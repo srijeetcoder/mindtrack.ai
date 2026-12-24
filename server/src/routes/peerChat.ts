@@ -39,7 +39,7 @@ router.get("/peers", async (req, res) => {
   const batchIds = mine.map((e) => e.batchId);
   const enrollments = batchIds.length ? await prisma.enrollment.findMany({
     where: { batchId: { in: batchIds }, studentId: { not: req.user!.id } },
-    include: { student: { select: { id: true, name: true, peerKey: { select: { publicKey: true } } } },
+    include: { student: { select: { id: true, name: true, peerKey: { select: { publicKey: true } }, profile: { select: { displayName: true, avatarColor: true, visibility: true } } } },
                batch: { select: { id: true, name: true } } },
     orderBy: { joinedAt: "asc" },
   }) : [];
@@ -53,6 +53,8 @@ router.get("/peers", async (req, res) => {
     batches: mine.map((e) => e.batch),
     peers: enrollments.map((e) => ({
       id: e.student.id, name: e.student.name, batchId: e.batchId, batchName: e.batch.name,
+      displayName: e.student.profile?.visibility !== "PRIVATE" ? e.student.profile?.displayName ?? null : null,
+      avatarColor: e.student.profile?.visibility !== "PRIVATE" ? e.student.profile?.avatarColor ?? null : null,
       publicKey: e.student.peerKey?.publicKey ?? null,
       unread: unreadMap.get(`${e.batchId}:${e.student.id}`) ?? 0,
     })),

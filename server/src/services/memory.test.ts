@@ -222,4 +222,33 @@ describe("memory service (Geniffy wrapper)", () => {
     expect(contextMock).toHaveBeenCalledWith("How to add fractions?");
     expect(ctx).toBe("Use LCD to add fractions.");
   });
+
+  it("remember(knownNew) skips the dedup iterate scan on the first try only", async () => {
+    const addMock = vi.fn().mockResolvedValue({ id: "src_new" });
+    const waitMock = vi.fn().mockResolvedValue({ id: "src_new", status: "learned" });
+    const iterateMock = vi.fn().mockImplementation(
+      makeAsyncGenerator([
+        { id: 42, text: "AttemptId: att_new", kind: "detail", status: "current", source: { id: "src_new", kind: "note", title: "Attempt" } },
+      ])
+    );
+    _setGeniffyClientForTest({
+      space: vi.fn().mockReturnValue({ memories: { add: addMock, iterate: iterateMock }, sources: { wait: waitMock } }),
+    } as unknown as Geniffy);
+
+    const result = await remember("aarav_1", {
+      text: "AttemptId: att_new", attemptDate: new Date(), attemptId: "att_new", knownNew: true,
+    });
+    expect(result.geniffyMemoryId).toBe(42);
+    // Only the post-write resolve scan; no pre-write dedup scan.
+    expect(iterateMock).toHaveBeenCalledTimes(1);
+
+    iterateMock.mockClear();
+    await remember("aarav_1", {
+      text: "AttemptId: att_new", attemptDate: new Date(), attemptId: "att_new",
+    });
+    // Without knownNew the dedup scan finds the existing memory and the
+    // duplicate add is avoided entirely.
+    expect(iterateMock).toHaveBeenCalledTimes(1);
+    expect(addMock).toHaveBeenCalledTimes(1);
+  });
 });

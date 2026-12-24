@@ -152,7 +152,7 @@ function OtpInputs({
 }
 
 interface AuthViewProps {
-  onAuthenticated: (user: AuthUser) => void;
+  onAuthenticated: (user: AuthUser, justRegistered?: boolean) => void;
   initialMode?: "login" | "register";
   onBack?: () => void;
 }
@@ -274,14 +274,14 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
           goTo("verify", { startCooldown: true });
         } else if ("token" in res) {
           setStoredToken(res.token);
-          leaveTo(() => onAuthenticated(res.user));
+          leaveTo(() => onAuthenticated(res.user, true));
         }
       } else if (mode === "verify") {
         const res = await api.verifyEmail(email.trim(), otp);
         setOtpSuccess(true);
         if (!prefersReducedMotion()) await new Promise((r) => window.setTimeout(r, 780));
         setStoredToken(res.token);
-        leaveTo(() => onAuthenticated(res.user));
+        leaveTo(() => onAuthenticated(res.user, true));
       } else if (mode === "forgot") {
         await api.forgotPassword(email.trim());
         setPassword("");

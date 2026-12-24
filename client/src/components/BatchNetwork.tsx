@@ -11,6 +11,7 @@ import {
 } from "../lib/api";
 import { createPoller } from "../lib/polling";
 import { subscribeBatchEvents } from "../lib/api";
+import { ProfileAvatar, ProfileModal } from "./Profile";
 
 const card = "rounded-[22px] border border-[#e3dfd2] bg-white/80 p-5 shadow-[0_8px_28px_rgba(42,45,36,.045)] backdrop-blur-[14px] sm:p-6";
 const input = "input-field min-h-11 w-full px-3.5 py-2.5 text-sm";
@@ -108,6 +109,7 @@ function Loading({ label }: { label: string }) {
 }
 
 export function TeacherDashboard({ userName }: { userName: string }) {
+  const [viewingProfileId, setViewingProfileId] = useState<string | null>(null);
   const { t } = useTranslation();
   const [section, setSection] = useState<Section>("overview");
   const [navOpen, setNavOpen] = useState(false);
@@ -552,6 +554,9 @@ export function TeacherDashboard({ userName }: { userName: string }) {
 
   return (
     <div className="relative mx-auto flex w-full max-w-[1440px] items-start gap-5 px-4 pb-16 pt-6 sm:px-6 md:px-6 lg:px-8">
+      {viewingProfileId && (
+        <ProfileModal userId={viewingProfileId} isSelf={false} onClose={() => setViewingProfileId(null)} />
+      )}
       <button
         type="button"
         aria-label={t("common.closeMenu")}
@@ -738,10 +743,17 @@ export function TeacherDashboard({ userName }: { userName: string }) {
                 <ul className="mt-4 divide-y divide-[#EFEEE8]">
                   {students.map((student) => (
                     <li key={student.id} className="flex min-h-11 items-center justify-between gap-3 py-2.5">
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-semibold">{student.name}</span>
-                        <span className="block truncate text-xs text-[#65685c]">{student.email} · {t("teacher.joinedOn", { date: new Date(student.joinedAt).toLocaleDateString() })}</span>
-                      </span>
+                      <button
+                        type="button" onClick={() => setViewingProfileId(student.id)}
+                        aria-label={t("profile.viewProfile", { name: student.displayName || student.name })}
+                        className="flex min-w-0 items-center gap-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]"
+                      >
+                        <ProfileAvatar name={student.name} displayName={student.displayName} avatarColor={student.avatarColor} size="sm" />
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold">{student.displayName || student.name}</span>
+                          <span className="block truncate text-xs text-[#65685c]">{student.email} · {t("teacher.joinedOn", { date: new Date(student.joinedAt).toLocaleDateString() })}</span>
+                        </span>
+                      </button>
                       <span className="flex shrink-0 items-center gap-2">
                         <button
                           type="button" aria-label={t("teacher.messageAction", { name: student.name })}
@@ -926,6 +938,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
 }
 
 export function StudentBatchSection() {
+  const [viewingProfileId, setViewingProfileId] = useState<string | null>(null);
   const { t, i18n } = useTranslation();
   const [batches, setBatches] = useState<MyBatch[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -1111,6 +1124,9 @@ export function StudentBatchSection() {
 
   return (
     <div className="space-y-5">
+      {viewingProfileId && (
+        <ProfileModal userId={viewingProfileId} isSelf={false} onClose={() => setViewingProfileId(null)} />
+      )}
       <section className={card}>
         <h2 className="text-lg font-semibold">{t("batches.sectionTitle")}</h2>
         <p className={`mt-1 ${muted}`}>{t("batches.sectionCopy")}</p>
@@ -1136,7 +1152,17 @@ export function StudentBatchSection() {
           </div>
         )}
         {selected && (
-          <p className={`mt-3 ${muted}`}>{t("batches.teacher", { name: selected.teacher.name })} · <code className="rounded bg-[#eef0e4] px-1.5 py-0.5 text-xs font-bold text-[#3c4f3a]">{selected.code}</code></p>
+          <p className={`mt-3 flex flex-wrap items-center gap-2 ${muted}`}>
+            <button
+              type="button" onClick={() => setViewingProfileId(selected.teacher.id)}
+              aria-label={t("profile.viewProfile", { name: selected.teacher.displayName || selected.teacher.name })}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#e3dfd2] bg-[#FFFDF6] py-1 pl-1 pr-3 font-semibold text-[#2a2d24] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]"
+            >
+              <ProfileAvatar name={selected.teacher.name} displayName={selected.teacher.displayName} avatarColor={selected.teacher.avatarColor} size="sm" />
+              {t("batches.teacher", { name: selected.teacher.displayName || selected.teacher.name })}
+            </button>
+            <code className="rounded bg-[#eef0e4] px-1.5 py-0.5 text-xs font-bold text-[#3c4f3a]">{selected.code}</code>
+          </p>
         )}
         <form onSubmit={join} className="mt-5 flex flex-col gap-2.5 sm:flex-row">
           <label htmlFor="join-batch-code" className="sr-only">{t("batches.joinAnother")}</label>
@@ -1155,11 +1181,15 @@ export function StudentBatchSection() {
               <ul className="mt-4 space-y-2">
                 {mates.map((mate) => (
                   <li key={mate.id} className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-[#e3dfd2] bg-[#FFFDF6] px-4 py-2.5">
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#eef0e4] text-sm font-bold text-[#3c4f3a]">{mate.name.trim().charAt(0).toUpperCase()}</span>
-                      <span className="min-w-0"><span className="block truncate text-sm font-semibold">{mate.name}</span>
+                    <button
+                      type="button" onClick={() => setViewingProfileId(mate.id)}
+                      aria-label={t("profile.viewProfile", { name: mate.displayName || mate.name })}
+                      className="flex min-w-0 items-center gap-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]"
+                    >
+                      <ProfileAvatar name={mate.name} displayName={mate.displayName} avatarColor={mate.avatarColor} />
+                      <span className="min-w-0"><span className="block truncate text-sm font-semibold">{mate.displayName || mate.name}</span>
                       <span className="block text-xs text-[#65685c]">{t("batches.joinedOn", { date: fmtDate(mate.joinedAt) })}</span></span>
-                    </span>
+                    </button>
                     {mate.isYou && <span className="shrink-0 rounded-full bg-[#3c4f3a] px-2.5 py-1 text-[11px] font-bold text-white">{t("batches.you")}</span>}
                   </li>
                 ))}

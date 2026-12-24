@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2, Lock, Send, Users } from "lucide-react";
+import { Loader2, Lock, Send } from "lucide-react";
 import { api, type Peer, type PeerMessage } from "../lib/api";
 import { decryptPeer, encryptPeer, ensurePeerKey } from "../lib/peerCrypto";
+import { ProfileAvatar, ProfileModal } from "./Profile";
 
 const card = "rounded-[22px] border border-[#e3dfd2] bg-white/80 p-5 shadow-[0_8px_28px_rgba(42,45,36,.045)] backdrop-blur-[14px] sm:p-6";
 type Plain = PeerMessage & { text: string };
@@ -17,6 +18,7 @@ export function PeerChat({ userId }: { userId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [viewingProfileId, setViewingProfileId] = useState<string | null>(null);
   const privRef = useRef<CryptoKey | null>(null);
   const refreshGenRef = useRef(0);
   const refreshInFlightRef = useRef(false);
@@ -98,6 +100,9 @@ export function PeerChat({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-5">
+      {viewingProfileId && (
+        <ProfileModal userId={viewingProfileId} isSelf={false} onClose={() => setViewingProfileId(null)} />
+      )}
       <section className={card}>
         <h2 className="flex items-center gap-2 text-lg font-semibold"><Lock className="h-5 w-5 text-[#3c4f3a]" />{t("peerChat.title")}</h2>
         <p className="mt-1 text-sm leading-relaxed text-[#65685c]">{t("peerChat.copy")}</p>
@@ -114,8 +119,9 @@ export function PeerChat({ userId }: { userId: string }) {
                 const key = `${p.batchId}:${p.id}`;
                 return (
                   <button key={key} type="button" onClick={() => { refreshGenRef.current++; refreshInFlightRef.current = false; setMessages([]); setDraft(""); setSelectedKey(key); }}
-                    className={`min-h-11 rounded-full px-4 text-sm font-semibold ${selected && key === `${selected.batchId}:${selected.id}` ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6]"}`}>
-                    <Users className="mr-1.5 inline h-4 w-4" />{p.name} · {p.batchName}
+                    className={`inline-flex min-h-11 items-center rounded-full py-1 pl-1 pr-4 text-sm font-semibold ${selected && key === `${selected.batchId}:${selected.id}` ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6]"}`}>
+                    <ProfileAvatar name={p.name} displayName={p.displayName} avatarColor={p.avatarColor} size="sm" />
+                    <span className="ml-2">{p.displayName || p.name} · {p.batchName}</span>
                     {p.unread > 0 && <span className="ml-2 rounded-full bg-[#b45309] px-2 py-0.5 text-[11px] text-white">{p.unread} {t("peerChat.unread")}</span>}
                   </button>
                 );
@@ -127,7 +133,15 @@ export function PeerChat({ userId }: { userId: string }) {
 
       {selected && (
         <section className={card} aria-live="polite">
-          <h3 className="flex items-center gap-2 font-semibold">{selected.name}
+          <h3 className="flex flex-wrap items-center gap-2 font-semibold">
+            <button
+              type="button" onClick={() => setViewingProfileId(selected.id)}
+              aria-label={t("profile.viewProfile", { name: selected.displayName || selected.name })}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]"
+            >
+              <ProfileAvatar name={selected.name} displayName={selected.displayName} avatarColor={selected.avatarColor} size="sm" />
+              {selected.displayName || selected.name}
+            </button>
             <span className="rounded-full bg-[#eef0e4] px-2.5 py-1 text-[11px] font-bold text-[#3c4f3a]"><Lock className="mr-1 inline h-3 w-3" />{t("peerChat.encrypted")}</span>
           </h3>
           {!selected.publicKey ? <p className="mt-3 text-sm text-[#65685c]">{selected.name} {t("peerChat.peerNoKey")}</p>
