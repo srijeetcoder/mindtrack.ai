@@ -15,6 +15,9 @@ const subjectSchema = z.object({
   learningGoal: z.string().trim().max(2000).optional(),
   batchId: z.string().cuid().optional(),
 });
+const createSubjectSchema = subjectSchema.extend({
+  topics: z.array(z.object({ title: z.string().trim().min(1).max(200), learningOrder: z.number().int().nonnegative().optional() })).max(100).optional(),
+});
 const updateSubjectSchema = subjectSchema.partial().omit({ batchId: true }).extend({
   visibility: z.enum(["PRIVATE", "SHARED", "PUBLIC"]).optional(),
   archivedAt: z.coerce.date().nullable().optional(),
@@ -212,9 +215,28 @@ router.post("/confirm", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
-  const parsed = subjectSchema.safeParse(req.body);
+  const parsed = createSubjectSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid subject data", details: parsed.error.flatten() });
-  const subject = await prisma.subject.create({ data: { ...parsed.data, studentId: req.user!.id } });
+  const { topics = [], ...subjectData } = parsed.data;
+  // Atomic: subject + manual topics in one transaction. Previously the
+  // client made sequential calls and a topic failure left an orphan subject
+  // behind a generic error (the Add Subject screenshot bug).
+  const subject = await prisma.$transaction(async (tx) => {
+    const created = await tx.subject.create({ data: { ...subjectData, studentId: req.user!.id } });
+    if (topics.length) {
+      await tx.topic.createMany({
+        data: topics.map((topic, index) => ({
+          subjectId: created.id,
+          title: topic.title,
+          learningOrder: topic.learningOrder ?? index,
+        })),
+      });
+    }
+    return tx.subject.findUniqueOrThrow({
+      where: { id: created.id },
+      include: { topics: { orderBy: { learningOrder: "asc" } } },
+    });
+  });
   return res.status(201).json(subject);
 });
 

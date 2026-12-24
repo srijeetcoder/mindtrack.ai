@@ -107,13 +107,13 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
         learningGoal: trimmedGoal || undefined,
         description: trimmedGoal || undefined,
         preferredLang: lang,
+        topics: topics
+          .filter((item) => item.title.trim())
+          .map((topic, index) => ({ title: topic.title.trim(), learningOrder: index })),
       });
-      for (const [index, topic] of topics.filter((item) => item.title.trim()).entries()) {
-        await api.createTopic(subject.id, { title: topic.title.trim(), learningOrder: index });
-      }
       onCreated(await api.getSubject(subject.id));
-    } catch {
-      setError(t("subjects.setup.error"));
+    } catch (err) {
+      setError(err instanceof Error && err.message && err.message !== "Internal server error" ? err.message : t("subjects.setup.error"));
     } finally {
       setLoading(false);
     }

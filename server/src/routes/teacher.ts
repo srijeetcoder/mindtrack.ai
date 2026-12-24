@@ -20,7 +20,18 @@ const addStudentSchema = z.object({
 const materialSchema = z.object({
   title: z.string().trim().min(1).max(200),
   content: z.string().trim().min(1).max(100_000),
+  kind: z.enum(["SYLLABUS", "NOTE", "LINK"]).optional().default("SYLLABUS"),
 });
+const messageSchema = z.object({ body: z.string().trim().min(1).max(4000) });
+const materialSelect = {
+  id: true, filename: true, content: true, kind: true,
+  uploadedById: true, geniffySourceId: true, uploadedAt: true,
+} as const;
+const messageSelect = {
+  id: true, batchId: true, body: true, createdAt: true, readAt: true,
+  sender: { select: { id: true, name: true, role: true } },
+  recipient: { select: { id: true, name: true, role: true } },
+} as const;
 
 // Readable join code, unambiguous characters only (no 0/O, 1/I/L).
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -241,11 +252,24 @@ router.post("/batches/:batchId/materials", async (req, res) => {
     res.status(400).json({ error: "Title and syllabus content are required" });
     return;
   }
+  if (parsed.data.kind === "LINK" && !/^https?:\/\//i.test(parsed.data.content)) {
+    res.status(400).json({ error: "Link materials need an http(s) URL as content" });
+    return;
+  }
   const material = await prisma.batchMaterial.create({
-    data: { batchId: batch.id, filename: parsed.data.title },
-    select: { id: true, filename: true, geniffySourceId: true, uploadedAt: true },
+    data: {
+      batchId: batch.id, filename: parsed.data.title,
+      content: parsed.data.content, kind: parsed.data.kind,
+      uploadedById: req.user!.id,
+    },
+    select: materialSelect,
   });
-  let geniffyStatus: "synced" | "unavailable" = "unavailable";
+  let geniffyStatus: "synced" | "unavailable" | "not_applicable" =
+    parsed.data.kind === "SYLLABUS" ? "unavailable" : "not_applicable";
+  if (parsed.data.kind !== "SYLLABUS") {
+    res.status(201).json({ material, geniffyStatus });
+    return;
+  }
   try {
     const { geniffySourceId } = await add_batch_material_text(batch.id, parsed.data.title, parsed.data.content);
     await prisma.batchMaterial.update({ where: { id: material.id }, data: { geniffySourceId } });
@@ -262,7 +286,7 @@ router.get("/batches/:batchId/materials", async (req, res) => {
   if (!batch) return;
   const materials = await prisma.batchMaterial.findMany({
     where: { batchId: batch.id },
-    select: { id: true, filename: true, geniffySourceId: true, uploadedAt: true },
+    select: materialSelect,
     orderBy: { uploadedAt: "desc" },
   });
   res.json({ materials });
@@ -288,6 +312,60 @@ router.delete("/batches/:batchId/materials/:materialId", async (req, res) => {
   }
   await prisma.batchMaterial.delete({ where: { id: material.id } });
   res.json({ ok: true });
+});
+
+// Announcements (recipientId null) and direct teacher<->student messages.
+router.post("/batches/:batchId/announcements", async (req, res) => {
+  const batch = await getOwnedBatch(req.params.batchId, req.user!.id, res);
+  if (!batch) return;
+  const parsed = messageSchema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Message body is required" }); return; }
+  const message = await prisma.batchMessage.create({
+    data: { batchId: batch.id, senderId: req.user!.id, recipientId: null, body: parsed.data.body },
+    select: messageSelect,
+  });
+  res.status(201).json({ message });
+});
+
+router.post("/batches/:batchId/students/:studentId/messages", async (req, res) => {
+  const batch = await getOwnedBatch(req.params.batchId, req.user!.id, res);
+  if (!batch) return;
+  const parsed = messageSchema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Message body is required" }); return; }
+  const enrolled = await prisma.enrollment.findUnique({
+    where: { studentId_batchId: { studentId: req.params.studentId, batchId: batch.id } },
+  });
+  if (!enrolled) { res.status(404).json({ error: "Student is not in this batch" }); return; }
+  const message = await prisma.batchMessage.create({
+    data: { batchId: batch.id, senderId: req.user!.id, recipientId: req.params.studentId, body: parsed.data.body },
+    select: messageSelect,
+  });
+  res.status(201).json({ message });
+});
+
+router.get("/batches/:batchId/messages", async (req, res) => {
+  const batch = await getOwnedBatch(req.params.batchId, req.user!.id, res);
+  if (!batch) return;
+  const messages = await prisma.batchMessage.findMany({
+    where: { batchId: batch.id }, select: messageSelect, orderBy: { createdAt: "asc" },
+  });
+  res.json({ messages });
+});
+
+router.get("/batches/:batchId/students/:studentId/messages", async (req, res) => {
+  const batch = await getOwnedBatch(req.params.batchId, req.user!.id, res);
+  if (!batch) return;
+  const messages = await prisma.batchMessage.findMany({
+    where: {
+      batchId: batch.id,
+      OR: [
+        { senderId: req.user!.id, recipientId: req.params.studentId },
+        { senderId: req.params.studentId, recipientId: req.user!.id },
+      ],
+    },
+    select: messageSelect, orderBy: { createdAt: "asc" },
+  });
+  res.json({ messages });
 });
 
 export default router;

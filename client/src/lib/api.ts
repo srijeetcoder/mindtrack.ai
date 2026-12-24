@@ -476,7 +476,7 @@ export const api = {
   regenerateStudyPlan(planId: string) {
     return apiFetch<StudyPlan>(`/api/study-plans/${planId}/regenerate`, { method: "POST" });
   },
-  createSubject(payload: { name: string; description?: string; academicLevel?: string; learningGoal?: string; preferredLang?: "en" | "bn" }) {
+  createSubject(payload: { name: string; description?: string; academicLevel?: string; learningGoal?: string; preferredLang?: "en" | "bn"; topics?: Array<{ title: string; learningOrder?: number }> }) {
     return apiFetch<Subject>("/api/subjects", { method: "POST", body: JSON.stringify(payload) });
   },
   analyzeSyllabus(text: string, language: "en" | "bn") {

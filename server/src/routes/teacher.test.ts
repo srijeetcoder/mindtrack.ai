@@ -6,11 +6,13 @@ import request from "supertest";
 import { prisma } from "../db.js";
 import authRouter from "./auth.js";
 import teacherRouter from "./teacher.js";
+import subjectRouter from "./subject.js";
 
 const testApp = express();
 testApp.use(express.json());
 testApp.use("/api/auth", authRouter);
 testApp.use("/api/teacher", teacherRouter);
+testApp.use("/api/subjects", subjectRouter);
 
 describe("Teacher network (CP1)", () => {
   const suffix = Date.now();
@@ -267,5 +269,73 @@ describe("Teacher network (CP1)", () => {
     } finally {
       _setGeniffyClientForTest(null);
     }
+  });
+
+  it("ecosystem: mates, notes, announcements, direct messages, authz", async () => {
+    const student = await prisma.user.findUnique({ where: { email: studentEmail } });
+    // mates: enrolled sees names, no emails
+    const mates = await request(testApp).get(`/api/auth/my-batches/${batchId}/mates`)
+      .set("Authorization", `Bearer ${studentToken}`);
+    expect(mates.status).toBe(200);
+    expect(mates.body.mates.length).toBeGreaterThanOrEqual(1);
+    expect(mates.body.mates[0].email).toBeUndefined();
+    // outsider teacher token cannot use student mates
+    const outsider = await request(testApp).get(`/api/auth/my-batches/${batchId}/mates`)
+      .set("Authorization", `Bearer ${otherTeacherToken}`);
+    expect(outsider.status).toBe(403);
+    // note material (no Geniffy)
+    const note = await request(testApp).post(`/api/teacher/batches/${batchId}/materials`)
+      .set("Authorization", `Bearer ${teacherToken}`)
+      .send({ title: "Fractions note", content: "Common denominator first.", kind: "NOTE" });
+    expect(note.status).toBe(201);
+    expect(note.body.material.kind).toBe("NOTE");
+    expect(note.body.geniffyStatus).toBe("not_applicable");
+    const studentMats = await request(testApp).get(`/api/auth/my-batches/${batchId}/materials`)
+      .set("Authorization", `Bearer ${studentToken}`);
+    expect(studentMats.body.materials.some((m: { kind: string }) => m.kind === "NOTE")).toBe(true);
+    // announcement + direct message
+    const ann = await request(testApp).post(`/api/teacher/batches/${batchId}/announcements`)
+      .set("Authorization", `Bearer ${teacherToken}`).send({ body: "Test on Friday" });
+    expect(ann.status).toBe(201);
+    expect(ann.body.message.recipient).toBeNull();
+    const direct = await request(testApp)
+      .post(`/api/teacher/batches/${batchId}/students/${student!.id}/messages`)
+      .set("Authorization", `Bearer ${teacherToken}`).send({ body: "Revise fractions" });
+    expect(direct.status).toBe(201);
+    const badDirect = await request(testApp)
+      .post(`/api/teacher/batches/${batchId}/students/${student!.id}/messages`)
+      .set("Authorization", `Bearer ${otherTeacherToken}`).send({ body: "Nope" });
+    expect(badDirect.status).toBe(403);
+    // student inbox sees both, replies to teacher, marks read
+    const inbox = await request(testApp).get(`/api/auth/my-batches/${batchId}/messages`)
+      .set("Authorization", `Bearer ${studentToken}`);
+    expect(inbox.body.messages).toHaveLength(2);
+    const reply = await request(testApp).post(`/api/auth/my-batches/${batchId}/messages`)
+      .set("Authorization", `Bearer ${studentToken}`).send({ body: "Okay sir" });
+    expect(reply.status).toBe(201);
+    expect(reply.body.message.recipient.role).toBe("TEACHER");
+    const read = await request(testApp)
+      .patch(`/api/auth/my-batches/${batchId}/messages/${direct.body.message.id}/read`)
+      .set("Authorization", `Bearer ${studentToken}`);
+    expect(read.body.updated).toBe(1);
+    const convo = await request(testApp)
+      .get(`/api/teacher/batches/${batchId}/students/${student!.id}/messages`)
+      .set("Authorization", `Bearer ${teacherToken}`);
+    expect(convo.body.messages).toHaveLength(2);
+  });
+
+  it("manual subject create with topics is atomic (Add Subject regression)", async () => {
+    const res = await request(testApp).post("/api/subjects")
+      .set("Authorization", `Bearer ${studentToken}`)
+      .send({
+        name: "Maths", academicLevel: "Secondary School",
+        learningGoal: "Learn about problem-solving",
+        description: "Learn about problem-solving", preferredLang: "en",
+        topics: [{ title: "Fractions", learningOrder: 0 }],
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.topics).toHaveLength(1);
+    expect(res.body.topics[0].title).toBe("Fractions");
+    await prisma.subject.delete({ where: { id: res.body.id } });
   });
 });

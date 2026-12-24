@@ -557,6 +557,91 @@ router.get("/my-batches", requireAuth, async (req, res) => {
   });
 });
 
+// --- Batch ecosystem (student side): mates, notes, messages ---
+const batchMessageSchema = z.object({ body: z.string().trim().min(1).max(4000) });
+const studentMessageSelect = {
+  id: true, batchId: true, body: true, createdAt: true, readAt: true,
+  sender: { select: { id: true, name: true, role: true } },
+  recipient: { select: { id: true, name: true, role: true } },
+} as const;
+
+async function enrolledBatch(batchId: string, studentId: string, res: import("express").Response) {
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { studentId_batchId: { studentId, batchId } },
+    include: { batch: { select: { id: true, name: true, code: true, teacherId: true } } },
+  });
+  if (!enrollment) {
+    res.status(403).json({ error: "You are not enrolled in this batch" });
+    return null;
+  }
+  return enrollment.batch;
+}
+
+router.get("/my-batches/:batchId/mates", requireAuth, async (req, res) => {
+  const batch = await enrolledBatch(String(req.params.batchId), req.user!.id, res);
+  if (!batch) return;
+  const enrollments = await prisma.enrollment.findMany({
+    where: { batchId: batch.id },
+    include: { student: { select: { id: true, name: true } } },
+    orderBy: { joinedAt: "asc" },
+  });
+  res.json({
+    batch: { id: batch.id, name: batch.name },
+    mates: enrollments.map((e) => ({ ...e.student, joinedAt: e.joinedAt, isYou: e.student.id === req.user!.id })),
+  });
+});
+
+router.get("/my-batches/:batchId/materials", requireAuth, async (req, res) => {
+  const batch = await enrolledBatch(String(req.params.batchId), req.user!.id, res);
+  if (!batch) return;
+  const materials = await prisma.batchMaterial.findMany({
+    where: { batchId: batch.id },
+    select: { id: true, filename: true, content: true, kind: true, uploadedAt: true },
+    orderBy: { uploadedAt: "desc" },
+  });
+  res.json({ materials });
+});
+
+router.get("/my-batches/:batchId/messages", requireAuth, async (req, res) => {
+  const batch = await enrolledBatch(String(req.params.batchId), req.user!.id, res);
+  if (!batch) return;
+  const messages = await prisma.batchMessage.findMany({
+    where: {
+      batchId: batch.id,
+      OR: [
+        { recipientId: null },
+        { senderId: req.user!.id },
+        { recipientId: req.user!.id },
+      ],
+    },
+    select: studentMessageSelect,
+    orderBy: { createdAt: "asc" },
+  });
+  res.json({ messages });
+});
+
+router.post("/my-batches/:batchId/messages", requireAuth, async (req, res) => {
+  const batch = await enrolledBatch(String(req.params.batchId), req.user!.id, res);
+  if (!batch) return;
+  const parsed = batchMessageSchema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Message body is required" }); return; }
+  const message = await prisma.batchMessage.create({
+    data: { batchId: batch.id, senderId: req.user!.id, recipientId: batch.teacherId, body: parsed.data.body },
+    select: studentMessageSelect,
+  });
+  res.status(201).json({ message });
+});
+
+router.patch("/my-batches/:batchId/messages/:messageId/read", requireAuth, async (req, res) => {
+  const batch = await enrolledBatch(String(req.params.batchId), req.user!.id, res);
+  if (!batch) return;
+  const { count } = await prisma.batchMessage.updateMany({
+    where: { id: String(req.params.messageId), batchId: batch.id, recipientId: req.user!.id, readAt: null },
+    data: { readAt: new Date() },
+  });
+  res.json({ ok: true, updated: count });
+});
+
 router.patch("/preferences", requireAuth, async (req, res) => {
   const parsed = preferencesSchema.safeParse(req.body);
   if (!parsed.success) {

@@ -56,6 +56,9 @@ model User {
   topicProgress      TopicProgress[]
   studyPlans         StudyPlan[]
   mockExams          MockExam[]
+  sentMessages       BatchMessage[] @relation("SentBatchMessages")
+  receivedMessages   BatchMessage[] @relation("ReceivedBatchMessages")
+  uploadedMaterials  BatchMaterial[] @relation("UploadedMaterials")
 }
 
 model Batch {
@@ -73,6 +76,7 @@ model Batch {
   misconceptions     MisconceptionRecord[]
   generatedQuestions GeneratedQuestion[]
   subjects           Subject[]
+  messages           BatchMessage[]
 }
 
 model Enrollment {
@@ -91,8 +95,28 @@ model BatchMaterial {
   batchId         String
   batch           Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
   filename        String
+  content         String?
+  kind            String   @default("SYLLABUS") // SYLLABUS | NOTE | LINK
+  uploadedById    String?
+  uploadedBy      User?    @relation("UploadedMaterials", fields: [uploadedById], references: [id], onDelete: SetNull)
   geniffySourceId String?
   uploadedAt      DateTime @default(now())
+}
+
+model BatchMessage {
+  id          String    @id @default(cuid())
+  batchId     String
+  batch       Batch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  senderId    String
+  sender      User      @relation("SentBatchMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  recipientId String? // null = announcement to whole batch
+  recipient   User?     @relation("ReceivedBatchMessages", fields: [recipientId], references: [id], onDelete: Cascade)
+  body        String
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+
+  @@index([batchId, createdAt])
+  @@index([recipientId, readAt])
 }
 
 model Attempt {
