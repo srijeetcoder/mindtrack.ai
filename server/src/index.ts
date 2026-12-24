@@ -88,8 +88,9 @@ app.use(express.json({ limit: "256kb" }));
 // enough for judges/demo traffic while capping abuse of paid model calls.
 // Auth endpoints have their own stricter per-email limits in routes/auth.ts.
 // Health checks are exempt so uptime monitors are never throttled.
-const globalLimiter = createRateLimiter({ limit: 300, windowMs: 60_000 });
-const aiLimiter = createRateLimiter({ limit: 30, windowMs: 60_000 });
+const isTestEnv = process.env.NODE_ENV === "test";
+const globalLimiter = createRateLimiter({ limit: isTestEnv ? 100_000 : 300, windowMs: 60_000 });
+const aiLimiter = createRateLimiter({ limit: isTestEnv ? 100_000 : 30, windowMs: 60_000 });
 const HEALTH_PATHS = new Set(["/healthz", "/readyz", "/api/health"]);
 
 function isAiEndpoint(req: Request): boolean {

@@ -45,6 +45,7 @@ export async function executeForgetMe(
     prisma.topicProgress.deleteMany({ where: { studentId } }),
     prisma.subject.deleteMany({ where: { studentId } }),
     prisma.enrollment.deleteMany({ where: { studentId } }),
+    prisma.batchMessage.deleteMany({ where: { OR: [{ senderId: studentId }, { recipientId: studentId }] } }),
     prisma.batch.deleteMany({ where: { teacherId: studentId } }),
     prisma.user.delete({ where: { id: studentId } }),
   ]);

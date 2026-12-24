@@ -30,7 +30,7 @@ for (const key of bnFlat.keys()) {
 }
 
 // Technical tokens that are intentionally identical in both languages.
-const identicalAllowed = new Set(["langToggle", "history.generatedQuestionId"]);
+const identicalAllowed = new Set(["langToggle", "history.generatedQuestionId", "settings.deleteTypePlaceholder"]);
 const hasBengali = (text) => /[\u0980-\u09FF]/.test(text);
 
 for (const [key, enValue] of enFlat.entries()) {

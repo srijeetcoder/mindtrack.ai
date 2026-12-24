@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle, BookOpen, Check, Compass, Copy, Inbox, Layers, Link2, Loader2,
-  ChevronDown, ExternalLink, Megaphone, MessageCircle, NotebookPen, Plus, Send, Trash2, Users,
+  ChevronDown, ExternalLink, Megaphone, MessageCircle, NotebookPen, Plus, Send, Sparkles, Trash2, Users, X,
 } from "lucide-react";
 import {
   api, ApiError,
@@ -72,6 +72,7 @@ function Loading({ label }: { label: string }) {
 export function TeacherDashboard({ userName }: { userName: string }) {
   const { t } = useTranslation();
   const [section, setSection] = useState<Section>("overview");
+  const [navOpen, setNavOpen] = useState(false);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [students, setStudents] = useState<BatchStudent[]>([]);
@@ -333,6 +334,13 @@ export function TeacherDashboard({ userName }: { userName: string }) {
     } catch { setCopied(null); }
   }
 
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setNavOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [navOpen]);
+
   const nav: Array<{ id: Section; label: string; icon: typeof Compass; badge?: number }> = [
     { id: "overview", label: t("teacher.navOverview"), icon: Compass },
     { id: "batches", label: t("teacher.navBatches"), icon: Layers },
@@ -415,34 +423,42 @@ export function TeacherDashboard({ userName }: { userName: string }) {
     );
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 pb-16 pt-6 sm:px-6 lg:flex-row lg:px-8">
-      {/* Mobile top bar */}
-      <nav aria-label={t("teacher.workspace")} className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
-        {nav.map(({ id, label, icon: Icon, badge }) => (
-          <button
-            key={id} type="button" onClick={() => setSection(id)} aria-current={section === id}
-            className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] ${section === id ? "border-[#3c4f3a] bg-[#3c4f3a] text-white" : "border-[#e3dfd2] bg-white/80 text-[#4c5044]"}`}
-          >
-            <Icon className="h-4 w-4" />{label}
-            {badge ? <span className="rounded-full bg-[#A3392F] px-2 py-0.5 text-[11px] font-bold text-white">{badge}</span> : null}
+    <div className="relative mx-auto flex w-full max-w-[1440px] items-start gap-5 px-4 pb-16 pt-6 sm:px-6 md:px-6 lg:px-8">
+      <button
+        type="button"
+        aria-label={t("common.closeMenu")}
+        aria-hidden={!navOpen}
+        tabIndex={navOpen ? 0 : -1}
+        onClick={() => setNavOpen(false)}
+        className={`nav-backdrop fixed inset-0 z-[70] bg-[#2a2d24]/45 md:hidden ${navOpen ? "nav-backdrop-open" : ""}`}
+      />
+      <aside
+        id="teacher-navigation"
+        aria-label={t("teacher.workspace")}
+        data-open={navOpen}
+        className={`nav-drawer fixed inset-y-0 left-0 z-[80] flex w-[280px] max-w-[86vw] shrink-0 flex-col gap-4 overflow-y-auto border-r border-[#e3dfd2] bg-[#FFFDF6] p-5 shadow-2xl transition-[translate,visibility] duration-500 ease-[cubic-bezier(.22,1,.36,1)] md:sticky md:top-[96px] md:z-20 md:h-[calc(100dvh-120px)] md:w-[232px] md:translate-x-0 md:overflow-y-auto md:border-transparent md:bg-transparent md:p-1 md:shadow-none ${navOpen ? "visible translate-x-0" : "invisible -translate-x-full md:visible md:translate-x-0"}`}
+      >
+        <div className="flex items-center justify-between gap-2 md:hidden">
+          <p className="text-[11px] font-bold uppercase tracking-[.16em] text-[#7A6A45]">{t("teacher.workspace")}</p>
+          <button type="button" onClick={() => setNavOpen(false)} aria-label={t("common.closeMenu")} className="btn-secondary grid h-11 w-11 shrink-0 place-items-center rounded-xl">
+            <X className="h-5 w-5" strokeWidth={1.8} />
           </button>
-        ))}
-      </nav>
-
-      {/* Desktop sidebar, mirroring the student dashboard */}
-      <aside className="sticky top-[96px] hidden h-[calc(100dvh-120px)] w-[240px] shrink-0 flex-col gap-4 overflow-y-auto p-1 lg:flex">
+        </div>
         <div className="sidebar-card rounded-[20px] border border-white/65 bg-[#FFFDF6]/[.68] p-2 shadow-[0_8px_28px_rgba(42,45,36,.045)] backdrop-blur-[14px]">
-          <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-[.16em] text-[#7A6A45]">{t("teacher.workspace")}</p>
+          <p className="hidden px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-[.16em] text-[#7A6A45] md:block">{t("teacher.workspace")}</p>
+          <nav className="space-y-1.5" aria-label={t("teacher.workspace")}>
           {nav.map(({ id, label, icon: Icon, badge }) => (
             <button
-              key={id} type="button" onClick={() => setSection(id)} aria-current={section === id}
-              className={`sidebar-link flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] ${section === id ? "bg-[#3c4f3a] text-white" : "text-[#4c5044] hover:bg-[#eef0e4]"}`}
+              key={id} type="button" onClick={() => { setSection(id); setNavOpen(false); }} aria-current={section === id}
+              className={`sidebar-link flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] ${section === id ? "bg-[#3c4f3a] text-white shadow-[0_10px_22px_rgba(60,79,58,.2)]" : "text-[#565a4c] hover:bg-[#F1F0EA] hover:text-[#2a2d24]"}`}
             >
-              <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} />
-              <span className="min-w-0 flex-1 truncate">{label}</span>
+              <Icon className="h-5 w-5 shrink-0" strokeWidth={1.8} />
+              <span className="min-w-0 flex-1 break-words leading-snug">{label}</span>
               {badge ? <span className="rounded-full bg-[#A3392F] px-2 py-0.5 text-[11px] font-bold text-white">{badge}</span> : null}
+              {section === id && !badge ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFF4D8]" aria-hidden="true" /> : null}
             </button>
           ))}
+          </nav>
         </div>
         <div className="rounded-[20px] border border-white/65 bg-[#FFFDF6]/[.68] p-4 shadow-[0_8px_28px_rgba(42,45,36,.045)] backdrop-blur-[14px]">
           <label htmlFor="global-batch" className="block text-[11px] font-bold uppercase tracking-[.16em] text-[#7A6A45]">{t("teacher.myBatches")}</label>
@@ -455,24 +471,35 @@ export function TeacherDashboard({ userName }: { userName: string }) {
           </select>
           {selected && <p className="mt-2 text-xs text-[#65685c]">{t("teacher.studentCount", { count: selected.studentCount })} · {selected.code}</p>}
         </div>
+        <div className="shrink-0 rounded-2xl border border-[#e3dfd2] bg-white p-4 shadow-[0_8px_20px_rgba(42,45,36,.04)]">
+          <div className="flex items-center gap-2 text-[#3c4f3a]">
+            <span className="grid h-7 w-7 place-items-center rounded-xl bg-[#eef0e4]"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} /></span>
+            <p className="text-xs font-semibold leading-snug">{t("home.adaptiveLoop")}</p>
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-[#65685c]">{t("home.adaptiveLoopCopy")}</p>
+          <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#eef0e4] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#3c4f3a]">
+            <Sparkles className="h-3 w-3" strokeWidth={1.9} /> {t("home.memoryOn")}
+          </div>
+        </div>
       </aside>
 
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-bold uppercase tracking-[.18em] text-[#3c4f3a]">{t("teacher.workspace")}</p>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setNavOpen((open) => !open)}
+            aria-label={navOpen ? t("common.closeMenu") : t("common.openMenu")}
+            aria-expanded={navOpen}
+            aria-controls="teacher-navigation"
+            className="btn-secondary grid h-11 w-11 shrink-0 place-items-center rounded-xl md:hidden"
+          >
+            <span className="hamburger" data-open={navOpen} aria-hidden="true"><span /><span /><span /></span>
+          </button>
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#3c4f3a]">{t("teacher.workspace")}</p>
+        </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{t("teacher.greeting", { name: userName.split(" ")[0] })}</h1>
         <p className={`mt-2 max-w-2xl ${muted}`}>{section === "overview" ? t("teacher.overviewCopy") : t("teacher.subtitle")}</p>
 
-        {/* Mobile batch selector */}
-        <div className="mt-5 lg:hidden">
-          <label htmlFor="global-batch-mobile" className="block text-[13px] font-semibold">{t("teacher.myBatches")}</label>
-          <select
-            id="global-batch-mobile" value={selectedId ?? ""} disabled={loading || batches.length === 0}
-            onChange={(e) => selectBatch(e.target.value)}
-            className="input-field mt-1.5 min-h-11 w-full px-3 py-2.5 text-sm font-semibold"
-          >
-            {batches.map((b) => <option key={b.id} value={b.id}>{b.name} · {b.code}</option>)}
-          </select>
-        </div>
 
         {notice && <p role="status" className="mt-5 rounded-2xl border border-[#D8DFC9] bg-[#F2F5EA] px-4 py-3 text-sm text-[#3c4f3a]">{notice}</p>}
         {error && <p role="alert" className="alert-error mt-5 px-4 py-3 text-sm">{error}</p>}

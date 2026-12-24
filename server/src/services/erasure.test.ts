@@ -27,6 +27,7 @@ function createMockPrisma() {
     topicProgress: { deleteMany: genericDeleteMany() },
     subject: { deleteMany: genericDeleteMany() },
     batch: { deleteMany: genericDeleteMany() },
+    batchMessage: { deleteMany: genericDeleteMany() },
     authOtp: { deleteMany: genericDeleteMany() },
     authState: { deleteMany: genericDeleteMany() },
     $transaction,
@@ -95,10 +96,9 @@ describe("executeForgetMe (complete deletion strategy)", () => {
     (mocks.prisma.user as unknown as { findMany: ReturnType<typeof vi.fn> }).findMany =
       vi.fn().mockResolvedValue([{ id: "stu_retry_1" }, { id: "stu_retry_2" }]);
 
-    const forgetSpaceMock = vi
-      .fn()
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(new Error("Temporary network error"));
+    const forgetSpaceMock = vi.fn(async (space: string) => {
+      if (space === "student_stu_retry_2") throw new Error("Temporary network error");
+    });
     _setGeniffyClientForTest({ forgetSpace: forgetSpaceMock } as unknown as Geniffy);
 
     const summary = await recoverPendingDeletions(mocks.prisma);
