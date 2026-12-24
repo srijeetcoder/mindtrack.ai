@@ -38,7 +38,38 @@
   "teacher": {
     "workspace": "Teacher workspace",
     "signals": "Class learning signals",
-    "protected": "Batch insights and common misconceptions are protected behind your teacher authorization."
+    "protected": "Batch insights and common misconceptions are protected behind your teacher authorization.",
+    "greeting": "Hello, {{name}}.",
+    "subtitle": "Create a batch, share the join code, and see the mistakes your class shares — ranked by how many students need help.",
+    "myBatches": "My batches",
+    "noBatches": "No batches yet. Create your first class below.",
+    "createBatch": "Create a batch",
+    "batchNamePlaceholder": "e.g. Class 8 Maths",
+    "createBtn": "Create batch",
+    "batchCreated": "Batch created. Share join code {{code}} with your students.",
+    "createError": "Could not create the batch. Please try again.",
+    "loadError": "Could not load your batches. Please refresh.",
+    "loading": "Loading…",
+    "studentCount": "{{count}} students",
+    "selectBatch": "Create or select a batch to see students and common mistakes.",
+    "joinHint": "Students join with this code at registration or from Settings.",
+    "copyCode": "Copy",
+    "copied": "Copied",
+    "students": "Students",
+    "noStudents": "No students yet. Share the join code or add a student by email.",
+    "addByEmail": "Student email",
+    "addBtn": "Add",
+    "studentAdded": "Student added to the batch.",
+    "addError": "Could not add that student.",
+    "removeError": "Could not remove that student.",
+    "removeStudent": "Remove {{name}}",
+    "commonMistakes": "Common mistakes",
+    "commonMistakesCopy": "Ranked by students affected, from remembered misconceptions in this batch.",
+    "noMistakes": "No misconceptions recorded yet. They appear here as students practise.",
+    "studentsAffected": "{{count}} students",
+    "active": "Active",
+    "reinforcing": "Reinforcing",
+    "mastered": "Mastered"
   },
   "nav": {
     "home": "Home",
@@ -108,7 +139,10 @@
     "judgeDemoBtn": "Judge Sign in",
     "judgeDemoHint": "Pre-seeded account for Buildathon judges. No registration needed.",
     "judgeDemoLoading": "Signing in...",
-    "judgeDemoError": "Judge Sign in is unavailable right now. Please try again."
+    "judgeDemoError": "Judge Sign in is unavailable right now. Please try again.",
+    "roleLabel": "I am a",
+    "roleStudent": "Student",
+    "roleTeacher": "Teacher"
   },
   "subjects": {
     "library": {
@@ -810,5 +844,19 @@
     "wasSure": "was sure",
     "youSaid": "You said:",
     "masteredNote": "Mastered — memory corrected in Geniffy."
+  },
+  "batches": {
+    "title": "My class batches",
+    "copy": "Join your teacher's batch with the code they shared. Your teacher then sees the class's common mistakes — your private memory stays yours.",
+    "none": "You have not joined a batch yet.",
+    "teacher": "Teacher: {{name}}",
+    "codeLabel": "Batch join code",
+    "codePlaceholder": "e.g. MT-ABC123",
+    "joinBtn": "Join batch",
+    "joined": "Joined {{name}}.",
+    "alreadyJoined": "You are already in {{name}}.",
+    "joinError": "That batch code was not found.",
+    "loadError": "Could not load your batches.",
+    "loading": "Loading…"
   }
 }

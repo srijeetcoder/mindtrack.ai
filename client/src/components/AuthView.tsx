@@ -164,6 +164,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [batchCode, setBatchCode] = useState("");
+  const [role, setRole] = useState<"STUDENT" | "TEACHER">("STUDENT");
   const [otp, setOtp] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -264,7 +265,8 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
           name,
           password,
           preferredLang: lang,
-          batchCode: batchCode.trim() || undefined,
+          role,
+          batchCode: role === "STUDENT" ? batchCode.trim() || undefined : undefined,
         });
         if ("requiresVerification" in res && res.requiresVerification) {
           setEmail(res.email);
@@ -400,6 +402,25 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
 
         <form onSubmit={handleSubmit} className={mode === "reset" ? "space-y-4" : "space-y-5"} noValidate={mode === "verify" || mode === "reset"}>
           {mode === "register" && (
+            <fieldset>
+              <legend className="mb-1.5 block text-[13px] font-semibold tracking-wide text-[#3D4742]">{t("auth.roleLabel")}</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {(["STUDENT", "TEACHER"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setRole(option)}
+                    aria-pressed={role === option}
+                    className={`min-h-11 rounded-2xl border px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] ${role === option ? "border-[#3c4f3a] bg-[#3c4f3a] text-white" : "border-[#E7E1D1] bg-white text-[#65685c] hover:text-[#2a2d24]"}`}
+                  >
+                    {option === "STUDENT" ? t("auth.roleStudent") : t("auth.roleTeacher")}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+
+          {mode === "register" && (
             <div>
               <label htmlFor="auth-name" className="mb-1.5 block text-[13px] font-semibold tracking-wide text-[#3D4742]">
                 {t("auth.name")}
@@ -500,7 +521,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
             </div>
           )}
 
-          {mode === "register" && (
+          {mode === "register" && role === "STUDENT" && (
             <div>
               <label htmlFor="auth-batch" className="mb-1.5 block text-[13px] font-semibold tracking-wide text-[#3D4742]">
                 {t("auth.batchCode")}

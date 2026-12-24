@@ -43,6 +43,8 @@ const QuizPanel = lazyWithReload(() => import("./components/QuizPanel").then((m)
 const RecommendedSubjects = lazyWithReload(() => import("./components/RecommendedSubjects").then((m) => ({ default: m.RecommendedSubjects })));
 const SubjectSetupModal = lazyWithReload(() => import("./components/SubjectSetupModal").then((m) => ({ default: m.SubjectSetupModal })));
 const StudyPlanView = lazyWithReload(() => import("./components/StudyPlanView").then((m) => ({ default: m.StudyPlanView })));
+const BatchNetworkTeacher = lazyWithReload(() => import("./components/BatchNetwork").then((m) => ({ default: m.TeacherDashboard })));
+const StudentBatches = lazyWithReload(() => import("./components/BatchNetwork").then((m) => ({ default: m.StudentBatches })));
 const TopicSuggestionPanel = lazyWithReload(() => import("./components/TopicSuggestionPanel").then((m) => ({ default: m.TopicSuggestionPanel })));
 
 function ViewFallback() {
@@ -158,7 +160,7 @@ export default function App() {
         void api.updatePreferences({ preferredLang: storedLanguage }).catch(() => undefined);
       }
       // Dashboard data loads in the background — never block first paint on it.
-      void refresh();
+      if (nextUser.role !== "TEACHER") void refresh();
     } catch (error) {
       // Only an explicit auth rejection ends the session. A cold/slow API
       // (network error, timeout, 5xx) keeps the token so a later retry —
@@ -253,6 +255,7 @@ export default function App() {
       window.setTimeout(() => setVeil("hidden"), 620);
     }
     setUser(nextUser);
+    userRef.current = nextUser;
     const current = asLanguage(i18n.language);
     if (asLanguage(nextUser.preferredLang) !== current) {
       try {
@@ -262,7 +265,7 @@ export default function App() {
         // The interface keeps the selected language even if preference sync is unavailable.
       }
     }
-    await refresh();
+    if (nextUser.role !== "TEACHER") await refresh();
   }
 
   function logout() {
@@ -333,7 +336,7 @@ export default function App() {
     } catch {
       // Keep the local language responsive if the preference request is unavailable.
     }
-    await refresh();
+    if (userRef.current?.role !== "TEACHER") await refresh();
   }
 
   async function handleSubjectCreated(subject: Subject) {
@@ -411,18 +414,35 @@ export default function App() {
 
   if (user.role === "TEACHER") {
     return (
-      <>{bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense>{veilOverlay}
-      <div className="min-h-[100dvh] bg-[#F5F4EF] p-6 text-[#2a2d24]">
-        <Surface className="mx-auto max-w-4xl p-8">
-          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#3c4f3a]">{t("teacher.workspace")}</p>
-          <h1 className="mt-3 text-3xl font-semibold">{t("teacher.signals")}</h1>
-          <p className="mt-3 max-w-xl text-[#65685c]">{t("teacher.protected")}</p>
-          <button type="button" onClick={logout} className="btn-destructive mt-8 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold">
-            {t("logout")}
-          </button>
-        </Surface>
+      <div className="relative min-h-[100dvh] bg-[#F5F4EF] text-[#2a2d24]">
+        {bootOverlay}<Suspense fallback={null}><SmoothFX /></Suspense>{veilOverlay}
+        <div className="dashboard-atmosphere" aria-hidden="true"><span className="dashboard-orb" /><span className="dashboard-orb" /><span className="dashboard-orb" /></div>
+        <header className="app-header sticky top-0 z-40 border-b border-[#e3dfd2] bg-[#F5F4EF]/92 backdrop-blur">
+          <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-3 px-4 lg:px-8">
+            <button type="button" onClick={() => setShowLanding(true)} aria-label={t("landing.backToLanding")} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#3c4f3a] text-white"><Logo className="h-8 w-8" /></span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold sm:text-base">{t("common.brand")} <span className="text-[#3c4f3a]">{t("common.aiLabel")}</span></span>
+                <span className="hidden truncate text-[11px] text-[#65685c] sm:block">{t("teacher.workspace")}</span>
+              </span>
+            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="hidden max-w-[140px] truncate text-sm font-medium text-[#4c5044] xl:block">{user.name}</span>
+              <button type="button" onClick={() => void changeLanguage()} className="btn-secondary btn-pill min-h-11 px-3 text-xs font-semibold" aria-label={t("settings.language")}>
+                <Languages className="h-4 w-4" strokeWidth={1.8} />{t("langToggle")}
+              </button>
+              <button type="button" onClick={logout} aria-label={t("logout")} className="btn-destructive inline-flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold">
+                <LogOut className="h-4 w-4" strokeWidth={1.8} /><span className="hidden sm:inline">{t("logout")}</span>
+              </button>
+            </div>
+          </div>
+        </header>
+        <main className="relative z-10">
+          <Suspense fallback={<ViewFallback />}>
+            <BatchNetworkTeacher userName={user.name} />
+          </Suspense>
+        </main>
       </div>
-      </>
     );
   }
 
@@ -1410,6 +1430,7 @@ function SettingsView({ user, onLanguage, onDeleted }: { user: AuthUser; onLangu
           <p className="mt-1 text-xs leading-relaxed text-[#65685c]">{t("settings.preferencesCopy")}</p>
         </div>
       </Surface>
+      <Suspense fallback={<ViewFallback />}><StudentBatches /></Suspense>
       <section className="rounded-[28px] border border-[#e5c4bd] bg-[#fdf3f0]/80 p-6" aria-labelledby="danger-zone-title">
         <p id="danger-zone-title" className="text-xs font-bold uppercase tracking-[.16em] text-[#A3392F]">{t("settings.dangerZone")}</p>
         <h3 className="mt-2 text-base font-semibold text-[#6B3A36]">{t("settings.deleteAccount")}</h3>

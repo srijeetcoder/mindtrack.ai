@@ -242,6 +242,11 @@ export class ApiError extends Error {
   }
 }
 
+export interface Batch { id: string; name: string; code: string; createdAt: string; studentCount: number }
+export interface BatchStudent { id: string; name: string; email: string; joinedAt: string }
+export interface CommonMisconception { misconceptionKey: string; topic: string; description: string; totalStudents: number; activeCount: number; reinforcingCount: number; masteredCount: number }
+export interface MyBatch { id: string; name: string; code: string; teacher: { id: string; name: string }; joinedAt: string }
+
 export interface AuthResponse { token: string; user: AuthUser }
 export type RegisterResponse = AuthResponse | { requiresVerification: true; email: string };
 export type OtpPurpose = "VERIFY" | "RESET";
@@ -328,6 +333,7 @@ export const api = {
     name: string;
     password: string;
     preferredLang: "en" | "bn";
+    role?: "STUDENT" | "TEACHER";
     batchCode?: string;
   }) {
     return apiFetch<RegisterResponse>("/api/auth/register", {
@@ -358,6 +364,34 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ email, code, newPassword }),
     });
+  },
+  joinBatch(batchCode: string) {
+    return apiFetch<{ batch: { id: string; name: string; code: string }; alreadyJoined: boolean }>("/api/auth/join-batch", {
+      method: "POST", body: JSON.stringify({ batchCode }),
+    });
+  },
+  myBatches() {
+    return apiFetch<{ batches: MyBatch[] }>("/api/auth/my-batches");
+  },
+  teacherBatches() {
+    return apiFetch<{ batches: Batch[] }>("/api/teacher/batches");
+  },
+  createBatch(name: string) {
+    return apiFetch<{ batch: Batch }>("/api/teacher/batches", { method: "POST", body: JSON.stringify({ name }) });
+  },
+  teacherStudents(batchId: string) {
+    return apiFetch<{ students: BatchStudent[] }>(`/api/teacher/batches/${batchId}/students`);
+  },
+  addBatchStudent(batchId: string, email: string) {
+    return apiFetch<{ student: BatchStudent }>(`/api/teacher/batches/${batchId}/students`, {
+      method: "POST", body: JSON.stringify({ email }),
+    });
+  },
+  removeBatchStudent(batchId: string, studentId: string) {
+    return apiFetch<{ ok: boolean }>(`/api/teacher/batches/${batchId}/students/${studentId}`, { method: "DELETE" });
+  },
+  teacherMisconceptions(batchId: string) {
+    return apiFetch<{ misconceptions: CommonMisconception[] }>(`/api/teacher/batches/${batchId}/misconceptions`);
   },
   me(timeoutMs = 15_000) {
     return apiFetchOnce<{ user: AuthUser }>("/api/auth/me", {}, timeoutMs);
