@@ -28,12 +28,11 @@ describe("Auth & RBAC foundation", () => {
     await prisma.$disconnect();
   });
 
-  it("always assigns STUDENT on public registration even if role=TEACHER is sent", async () => {
+  it("defaults to STUDENT on public registration when no role is sent", async () => {
     const res = await request(testApp).post("/api/auth/register").send({
       email: studentEmail,
       name: "Test Student",
       password: "Password123!",
-      role: "TEACHER",
       preferredLang: "en",
     });
 

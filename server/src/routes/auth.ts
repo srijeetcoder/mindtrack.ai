@@ -30,7 +30,12 @@ const registerSchema = z.object({
   name: z.string().trim().min(1).max(120),
   password: z.string().min(8).max(128),
   preferredLang: z.enum(["en", "bn"]).optional().default("en"),
+  role: z.enum(["STUDENT", "TEACHER"]).optional().default("STUDENT"),
   batchCode: z.string().trim().min(1).max(64).optional(),
+});
+
+const joinBatchSchema = z.object({
+  batchCode: z.string().trim().min(1).max(64),
 });
 
 const loginSchema = z.object({
@@ -103,8 +108,15 @@ router.post("/register", async (req, res) => {
     return;
   }
 
-  const { email, name, password, preferredLang, batchCode } = parsed.data;
+  const { email, name, password, preferredLang, role, batchCode } = parsed.data;
   const normalizedEmail = email.toLowerCase();
+
+  // Batch codes enrol students; a teacher creates batches instead.
+  if (role === "TEACHER" && batchCode) {
+    await recordAuthEvent(req, { type: "REGISTER", success: false, reason: "TEACHER_BATCH_CODE_NOT_ALLOWED", email: normalizedEmail, name, role });
+    res.status(400).json({ error: "Teachers cannot join a batch with a batch code" });
+    return;
+  }
 
   const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (existing) {
@@ -113,15 +125,25 @@ router.post("/register", async (req, res) => {
     return;
   }
 
+  // Validate the batch before creating the user so a bad code leaves no
+  // partial account behind.
+  const targetBatch = batchCode
+    ? await prisma.batch.findUnique({ where: { code: batchCode } })
+    : null;
+  if (batchCode && !targetBatch) {
+    await recordAuthEvent(req, { type: "REGISTER", success: false, reason: "BATCH_CODE_NOT_FOUND", email: normalizedEmail, name, role });
+    res.status(404).json({ error: "Batch code not found" });
+    return;
+  }
+
   const passwordHash = await hashPassword(password);
 
-  // Public registration always assigns STUDENT; teachers are created via trusted seed/admin process.
   const user = await prisma.user.create({
     data: {
       email: normalizedEmail,
       name,
       passwordHash,
-      role: "STUDENT",
+      role,
       preferredLang,
     },
     select: {
@@ -136,16 +158,6 @@ router.post("/register", async (req, res) => {
 
   // Enrollment is explicit: a private subject can provide tutoring context
   // without silently joining the first teacher-owned batch.
-  const targetBatch = batchCode
-    ? await prisma.batch.findUnique({ where: { code: batchCode } })
-    : null;
-  if (batchCode && !targetBatch) {
-    await prisma.user.delete({ where: { id: user.id } });
-    await recordAuthEvent(req, { type: "REGISTER", success: false, reason: "BATCH_CODE_NOT_FOUND", email: normalizedEmail, name: user.name, role: user.role });
-    res.status(404).json({ error: "Batch code not found" });
-    return;
-  }
-
   if (targetBatch) {
     await prisma.enrollment.create({
       data: {
@@ -492,6 +504,57 @@ router.post("/reset-password", async (req, res) => {
 
 router.get("/me", requireAuth, (req, res) => {
   res.json({ user: req.user });
+});
+
+// Student joins a teacher's batch by join code. Idempotent: joining again
+// returns the same batch without a duplicate enrollment.
+router.post("/join-batch", requireAuth, async (req, res) => {
+  if (req.user!.role !== "STUDENT") {
+    res.status(403).json({ error: "Only students can join a batch" });
+    return;
+  }
+  const parsed = joinBatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid batch code" });
+    return;
+  }
+  const batch = await prisma.batch.findUnique({
+    where: { code: parsed.data.batchCode },
+    select: { id: true, name: true, code: true, teacherId: true },
+  });
+  if (!batch) {
+    res.status(404).json({ error: "Batch code not found" });
+    return;
+  }
+  const existing = await prisma.enrollment.findUnique({
+    where: { studentId_batchId: { studentId: req.user!.id, batchId: batch.id } },
+  });
+  if (!existing) {
+    await prisma.enrollment.create({
+      data: { studentId: req.user!.id, batchId: batch.id },
+    });
+  }
+  res.json({ batch, alreadyJoined: Boolean(existing) });
+});
+
+router.get("/my-batches", requireAuth, async (req, res) => {
+  const enrollments = await prisma.enrollment.findMany({
+    where: { studentId: req.user!.id },
+    include: {
+      batch: {
+        select: {
+          id: true,
+          name: true,
+          code: true,
+          teacher: { select: { id: true, name: true } },
+        },
+      },
+    },
+    orderBy: { joinedAt: "asc" },
+  });
+  res.json({
+    batches: enrollments.map((e) => ({ ...e.batch, joinedAt: e.joinedAt })),
+  });
 });
 
 router.patch("/preferences", requireAuth, async (req, res) => {
