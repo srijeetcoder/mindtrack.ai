@@ -245,7 +245,13 @@ export class ApiError extends Error {
 export interface Batch { id: string; name: string; code: string; createdAt: string; studentCount: number }
 export interface BatchStudent { id: string; name: string; email: string; joinedAt: string }
 export interface CommonMisconception { misconceptionKey: string; topic: string; description: string; totalStudents: number; activeCount: number; reinforcingCount: number; masteredCount: number }
-export interface BatchMaterial { id: string; filename: string; geniffySourceId: string | null; uploadedAt: string }
+export type BatchMaterialKind = "SYLLABUS" | "NOTE" | "LINK";
+export interface BatchMaterial { id: string; filename: string; content: string | null; kind: BatchMaterialKind; uploadedById: string | null; geniffySourceId: string | null; uploadedAt: string }
+export interface BatchMessage {
+  id: string; batchId: string; body: string; createdAt: string; readAt: string | null;
+  sender: { id: string; name: string; role: string };
+  recipient: { id: string; name: string; role: string } | null;
+}
 export interface MyBatch { id: string; name: string; code: string; teacher: { id: string; name: string }; joinedAt: string }
 
 export interface AuthResponse { token: string; user: AuthUser }
@@ -394,9 +400,22 @@ export const api = {
   teacherMaterials(batchId: string) {
     return apiFetch<{ materials: BatchMaterial[] }>(`/api/teacher/batches/${batchId}/materials`);
   },
-  addBatchMaterial(batchId: string, title: string, content: string) {
-    return apiFetch<{ material: BatchMaterial; geniffyStatus: "synced" | "unavailable" }>(`/api/teacher/batches/${batchId}/materials`, {
-      method: "POST", body: JSON.stringify({ title, content }),
+  addBatchMaterial(batchId: string, title: string, content: string, kind: BatchMaterialKind = "SYLLABUS") {
+    return apiFetch<{ material: BatchMaterial; geniffyStatus: "synced" | "unavailable" | "not_applicable" }>(`/api/teacher/batches/${batchId}/materials`, {
+      method: "POST", body: JSON.stringify({ title, content, kind }),
+    });
+  },
+  teacherMessages(batchId: string) {
+    return apiFetch<{ messages: BatchMessage[] }>(`/api/teacher/batches/${batchId}/messages`);
+  },
+  postAnnouncement(batchId: string, body: string) {
+    return apiFetch<{ message: BatchMessage }>(`/api/teacher/batches/${batchId}/announcements`, {
+      method: "POST", body: JSON.stringify({ body }),
+    });
+  },
+  sendStudentMessage(batchId: string, studentId: string, body: string) {
+    return apiFetch<{ message: BatchMessage }>(`/api/teacher/batches/${batchId}/students/${studentId}/messages`, {
+      method: "POST", body: JSON.stringify({ body }),
     });
   },
   deleteBatchMaterial(batchId: string, materialId: string) {
