@@ -333,7 +333,7 @@ export function AuthView({ onAuthenticated, initialMode = "login", onBack }: Aut
   }[mode];
   const submitLabel = loading
     ? { login: t("auth.submitting"), register: t("auth.registering"), verify: t("auth.verifying"), forgot: t("auth.forgotSending"), reset: t("auth.resetting") }[mode]
-    : { login: t("auth.signInBtn"), register: t("auth.registerBtn"), verify: t("auth.verifyBtn"), forgot: t("auth.forgotBtn"), reset: t("auth.resetBtn") }[mode];
+    : { login: t("auth.signInBtn"), register: t(role === "TEACHER" ? "auth.registerTeacherBtn" : "auth.registerBtn"), verify: t("auth.verifyBtn"), forgot: t("auth.forgotBtn"), reset: t("auth.resetBtn") }[mode];
 
   const resendRow = (purpose: OtpPurpose) => (
     <div className="flex items-center justify-center gap-2 text-sm">

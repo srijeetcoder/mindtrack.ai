@@ -24,6 +24,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   const [creating, setCreating] = useState(false);
   const [addEmail, setAddEmail] = useState("");
   const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [materials, setMaterials] = useState<BatchMaterial[]>([]);
   const [syllabusTitle, setSyllabusTitle] = useState("");
@@ -35,12 +36,13 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   const loadDetail = useCallback(async (batchId: string) => {
     setDetailLoading(true);
     try {
-      const [s, m, mat] = await Promise.all([api.teacherStudents(batchId), api.teacherMisconceptions(batchId), api.teacherMaterials(batchId)]);
-      setStudents(s.students);
-      setMistakes(m.misconceptions);
-      setMaterials(mat.materials);
-    } catch (err) {
-      setError(errText(err, t("teacher.loadError")));
+      const [s, m, mat] = await Promise.allSettled([api.teacherStudents(batchId), api.teacherMisconceptions(batchId), api.teacherMaterials(batchId)]);
+      if (s.status === "fulfilled") setStudents(s.value.students);
+      if (m.status === "fulfilled") setMistakes(m.value.misconceptions);
+      if (mat.status === "fulfilled") setMaterials(mat.value.materials);
+      // Only surface a load error when nothing could load; never show a raw
+      // server permission string for a partially successful teacher load.
+      if (s.status === "rejected" && m.status === "rejected" && mat.status === "rejected") setError(t("teacher.loadError"));
     } finally {
       setDetailLoading(false);
     }
@@ -54,7 +56,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
         setBatches(list);
         if (list[0]) { setSelectedId(list[0].id); void loadDetail(list[0].id); }
       })
-      .catch((err) => { if (alive) setError(errText(err, t("teacher.loadError"))); })
+      .catch(() => { if (alive) setError(t("teacher.loadError")); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [loadDetail, t]);
@@ -78,7 +80,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   async function addStudent(e: React.FormEvent) {
     e.preventDefault();
     if (!selected || !addEmail.trim() || adding) return;
-    setAdding(true); setError(null); setNotice(null);
+    setAdding(true); setAddError(null); setNotice(null);
     try {
       const { student } = await api.addBatchStudent(selected.id, addEmail.trim());
       setStudents((cur) => [...cur, student]);
@@ -86,7 +88,15 @@ export function TeacherDashboard({ userName }: { userName: string }) {
       setAddEmail("");
       setNotice(t("teacher.studentAdded"));
     } catch (err) {
-      setError(errText(err, t("teacher.addError")));
+      const status = err instanceof ApiError ? err.status : null;
+      const msg = err instanceof ApiError ? err.message : "";
+      setAddError(
+        status === 404 ? t("teacher.addNoAccount")
+        : status === 409 ? t("teacher.addAlready")
+        : msg.includes("not a student") ? t("teacher.addNotStudent")
+        : status === 400 ? t("teacher.addInvalidEmail")
+        : t("teacher.addError"),
+      );
     } finally { setAdding(false); }
   }
 
@@ -232,11 +242,12 @@ export function TeacherDashboard({ userName }: { userName: string }) {
                 )}
                 <form onSubmit={addStudent} className="mt-5 flex flex-col gap-2.5 sm:flex-row">
                   <label htmlFor="add-student-email" className="sr-only">{t("teacher.addByEmail")}</label>
-                  <input id="add-student-email" data-allow-paste type="email" value={addEmail} onChange={(e) => setAddEmail(e.target.value)} placeholder={t("teacher.addByEmail")} className={`${input} flex-1`} />
+                  <input id="add-student-email" data-allow-paste type="email" value={addEmail} onChange={(e) => { setAddEmail(e.target.value); setAddError(null); }} placeholder={t("teacher.addByEmail")} className={`${input} flex-1`} />
                   <button type="submit" disabled={adding || !addEmail.trim()} className="btn-primary btn-pill min-h-11 shrink-0 px-4 text-sm disabled:opacity-50">
                     {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{t("teacher.addBtn")}
                   </button>
                 </form>
+                {addError && <p role="alert" className="alert-error mt-3 px-4 py-3 text-sm">{addError}</p>}
               </section>
 
               <section className={card} aria-labelledby="teacher-syllabus-title">

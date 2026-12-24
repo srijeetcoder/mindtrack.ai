@@ -86,7 +86,11 @@
     "noSyllabus": "No syllabus yet for this batch.",
     "syllabusSynced": "Synced",
     "syllabusUnsynced": "Not synced",
-    "deleteSyllabus": "Delete {{name}}"
+    "deleteSyllabus": "Delete {{name}}",
+    "addNoAccount": "No account with that email. Ask the student to register first, or share the join code.",
+    "addNotStudent": "That account is a teacher account, not a student. Use a student email or share the join code.",
+    "addAlready": "That student is already in this batch.",
+    "addInvalidEmail": "Enter a valid student email."
   },
   "nav": {
     "home": "Home",
@@ -159,7 +163,8 @@
     "judgeDemoError": "Judge Sign in is unavailable right now. Please try again.",
     "roleLabel": "I am a",
     "roleStudent": "Student",
-    "roleTeacher": "Teacher"
+    "roleTeacher": "Teacher",
+    "registerTeacherBtn": "Create Teacher Account"
   },
   "subjects": {
     "library": {

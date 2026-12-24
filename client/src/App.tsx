@@ -124,6 +124,7 @@ export default function App() {
   useEffect(() => { userRef.current = user; }, [user]);
 
   const refresh = useCallback(async () => {
+    if (userRef.current?.role === "TEACHER") return;
     const language = asLanguage(i18n.language);
     setDashboardLoading(true);
     try {
