@@ -13,6 +13,8 @@
 
 MindTrack AI is an adaptive tutor built for **Studio1 Buildathon 2026, PS-03 — Education: Adaptive Tutoring from Past Mistakes**. It helps a student **save a mistake, return later, retrieve why it happened, and continue with targeted practice**, instead of treating every question as an isolated chat.
 
+> **Finale update (honest status):** MindTrack AI ranked **2nd with 91/100** in the Studio1 Buildathon 2026 leaderboard and reached the **Top 30 finale on 26 December 2026 at RERF, Barrackpore**. After shortlisting, we built a **teacher network** locally as a post-shortlist improvement: teacher/student accounts, class batches with join codes, a teacher dashboard showing the class's most common mistakes, and syllabus materials stored in each batch's Geniffy space so student questions can recall class context. This teacher network is **not live yet** — it is being deployed on finale day; the live site below is the submitted student experience.
+
 > **Golden rule compliance:** MindTrack AI is **built on Geniffy** — Geniffy is the long-term memory layer in the core tutoring flow (see [How Geniffy is used](#how-geniffy-is-used)) — and **built with Geniffy**: our coding agents are connected to Geniffy over MCP, with `remember` + `briefing` demonstrated in the project folder (see [Geniffy MCP (coding agent)](#geniffy-mcp-coding-agent)).
 
 ## Live demo
