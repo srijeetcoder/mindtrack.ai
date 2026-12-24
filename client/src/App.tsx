@@ -4,7 +4,7 @@ import { MathText } from "./components/MathText";
 import {
   BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
   ArrowLeft, GraduationCap, History, Languages, LayoutDashboard, LogOut, Plus, RotateCcw, Search,
-  Settings, Sparkles, Target, Trash2, X,
+  Settings, Sparkles, Target, Trash2, Users, X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { BootLoader } from "./components/BootLoader";
@@ -44,7 +44,7 @@ const RecommendedSubjects = lazyWithReload(() => import("./components/Recommende
 const SubjectSetupModal = lazyWithReload(() => import("./components/SubjectSetupModal").then((m) => ({ default: m.SubjectSetupModal })));
 const StudyPlanView = lazyWithReload(() => import("./components/StudyPlanView").then((m) => ({ default: m.StudyPlanView })));
 const BatchNetworkTeacher = lazyWithReload(() => import("./components/BatchNetwork").then((m) => ({ default: m.TeacherDashboard })));
-const StudentBatches = lazyWithReload(() => import("./components/BatchNetwork").then((m) => ({ default: m.StudentBatches })));
+const StudentBatchSection = lazyWithReload(() => import("./components/BatchNetwork").then((m) => ({ default: m.StudentBatchSection })));
 const TopicSuggestionPanel = lazyWithReload(() => import("./components/TopicSuggestionPanel").then((m) => ({ default: m.TopicSuggestionPanel })));
 
 function ViewFallback() {
@@ -53,7 +53,7 @@ function ViewFallback() {
 import { api, ApiError, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type MistakeReplayResponse, type Subject } from "./lib/api";
 import { asLanguage, formatDate, prefersReducedMotion, scrollToSection } from "./lib/format";
 
-type Screen = "home" | "subjects" | "tutor" | "plan" | "mock" | "progress" | "memory" | "settings";
+type Screen = "home" | "subjects" | "tutor" | "plan" | "mock" | "progress" | "memory" | "batch" | "settings";
 
 const navItems: Array<{ id: Screen; label: string; icon: typeof Compass }> = [
   { id: "home", label: "nav.home", icon: LayoutDashboard },
@@ -63,6 +63,7 @@ const navItems: Array<{ id: Screen; label: string; icon: typeof Compass }> = [
   { id: "mock", label: "nav.mock", icon: Target },
   { id: "progress", label: "nav.progress", icon: BarChart3 },
   { id: "memory", label: "nav.memory", icon: History },
+  { id: "batch", label: "nav.batch", icon: Users },
   { id: "settings", label: "nav.settings", icon: Settings },
 ];
 
@@ -687,6 +688,7 @@ export default function App() {
             </Suspense>
           )}
 
+          {screen === "batch" && <Suspense fallback={<ViewFallback />}><StudentBatchSection /></Suspense>}
           {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} onDeleted={logout} />}
           </div>
           {tutorVisited && (
@@ -1431,7 +1433,6 @@ function SettingsView({ user, onLanguage, onDeleted }: { user: AuthUser; onLangu
           <p className="mt-1 text-xs leading-relaxed text-[#65685c]">{t("settings.preferencesCopy")}</p>
         </div>
       </Surface>
-      <Suspense fallback={<ViewFallback />}><StudentBatches /></Suspense>
       <section className="rounded-[28px] border border-[#e5c4bd] bg-[#fdf3f0]/80 p-6" aria-labelledby="danger-zone-title">
         <p id="danger-zone-title" className="text-xs font-bold uppercase tracking-[.16em] text-[#A3392F]">{t("settings.dangerZone")}</p>
         <h3 className="mt-2 text-base font-semibold text-[#6B3A36]">{t("settings.deleteAccount")}</h3>

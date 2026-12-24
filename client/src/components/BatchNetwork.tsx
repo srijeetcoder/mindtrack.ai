@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle, BookOpen, Check, Compass, Copy, Inbox, Layers, Link2, Loader2,
-  Megaphone, MessageCircle, NotebookPen, Plus, Send, Trash2, Users,
+  ChevronDown, ExternalLink, Megaphone, MessageCircle, NotebookPen, Plus, Send, Trash2, Users,
 } from "lucide-react";
 import {
   api, ApiError,
   type Batch, type BatchMaterial, type BatchMaterialKind, type BatchMessage,
-  type BatchStudent, type CommonMisconception, type MyBatch,
+  type BatchMate, type BatchStudent, type CommonMisconception, type MyBatch,
 } from "../lib/api";
 
 const card = "rounded-[22px] border border-[#e3dfd2] bg-white/80 p-5 shadow-[0_8px_28px_rgba(42,45,36,.045)] backdrop-blur-[14px] sm:p-6";
@@ -627,23 +627,66 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   );
 }
 
-export function StudentBatches() {
-  const { t } = useTranslation();
+export function StudentBatchSection() {
+  const { t, i18n } = useTranslation();
   const [batches, setBatches] = useState<MyBatch[]>([]);
-  const [code, setCode] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mates, setMates] = useState<BatchMate[]>([]);
+  const [materials, setMaterials] = useState<BatchMaterial[]>([]);
+  const [messages, setMessages] = useState<BatchMessage[]>([]);
   const [loading, setLoading] = useState(true);
-  const [joining, setJoining] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [reply, setReply] = useState("");
+  const [sending, setSending] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  const selected = batches.find((b) => b.id === selectedId) ?? batches[0] ?? null;
+  const announcements = useMemo(() => messages.filter((m) => m.recipient === null), [messages]);
+  const thread = useMemo(() => messages.filter((m) => m.recipient !== null), [messages]);
+  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(i18n.language === "bn" ? "bn-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const fmtTime = (iso: string) => new Date(iso).toLocaleString(i18n.language === "bn" ? "bn-IN" : "en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+  const loadBatches = useCallback(async (keepId?: string) => {
+    const { batches: list } = await api.myBatches();
+    setBatches(list);
+    setSelectedId((prev) => keepId ?? (prev && list.some((b) => b.id === prev) ? prev : list[0]?.id ?? null));
+    return list;
+  }, []);
 
   useEffect(() => {
     let alive = true;
-    api.myBatches()
-      .then(({ batches: list }) => { if (alive) setBatches(list); })
+    loadBatches()
       .catch(() => { if (alive) setError(t("batches.loadError")); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [t]);
+  }, [loadBatches, t]);
+
+  useEffect(() => {
+    if (!selected) { setMates([]); setMaterials([]); setMessages([]); return; }
+    let alive = true;
+    setDetailLoading(true);
+    Promise.allSettled([api.batchMates(selected.id), api.batchMaterials(selected.id), api.batchMessages(selected.id)])
+      .then(([m, n, msg]) => {
+        if (!alive) return;
+        if (m.status === "fulfilled") setMates(m.value.mates);
+        if (n.status === "fulfilled") setMaterials(n.value.materials);
+        if (msg.status === "fulfilled") {
+          setMessages(msg.value.messages);
+          const unreadMsgs = msg.value.messages.filter((x) => x.recipient !== null && x.sender.role === "TEACHER" && !x.readAt);
+          unreadMsgs.forEach((x) => { void api.markBatchMessageRead(selected.id, x.id).catch(() => undefined); });
+          if (unreadMsgs.length) {
+            setMessages((prev) => prev.map((x) => unreadMsgs.some((u) => u.id === x.id) ? { ...x, readAt: new Date().toISOString() } : x));
+          }
+        }
+        if (m.status === "rejected" && n.status === "rejected" && msg.status === "rejected") setError(t("batches.detailError"));
+      })
+      .finally(() => { if (alive) setDetailLoading(false); });
+    return () => { alive = false; };
+  }, [selected?.id, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function join(e: React.FormEvent) {
     e.preventDefault();
@@ -651,47 +694,159 @@ export function StudentBatches() {
     setJoining(true); setError(null); setNotice(null);
     try {
       const { batch, alreadyJoined } = await api.joinBatch(code.trim().toUpperCase());
-      if (!alreadyJoined) {
-        const { batches: list } = await api.myBatches();
-        setBatches(list);
-      }
+      await loadBatches(batch.id);
       setCode("");
       setNotice(alreadyJoined ? t("batches.alreadyJoined", { name: batch.name }) : t("batches.joined", { name: batch.name }));
-    } catch (err) {
-      setError(errText(err, t("batches.joinError")));
-    } finally { setJoining(false); }
+    } catch (err) { setError(errText(err, t("batches.joinError"))); }
+    finally { setJoining(false); }
+  }
+
+  async function sendReply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected || !reply.trim() || sending) return;
+    setSending(true); setError(null);
+    try {
+      const { message } = await api.sendBatchMessage(selected.id, reply.trim());
+      setMessages((prev) => [...prev, message]);
+      setReply("");
+    } catch (err) { setError(errText(err, t("batches.messageError"))); }
+    finally { setSending(false); }
   }
 
   return (
-    <section className={card} aria-labelledby="student-batches-title">
-      <h2 id="student-batches-title" className="font-semibold">{t("batches.title")}</h2>
-      <p className="mt-1 text-sm leading-relaxed text-[#65685c]">{t("batches.copy")}</p>
-      {notice && <p role="status" className="mt-4 rounded-2xl border border-[#D8DFC9] bg-[#F2F5EA] px-4 py-3 text-sm text-[#3c4f3a]">{notice}</p>}
-      {error && <p role="alert" className="alert-error mt-4 px-4 py-3 text-sm">{error}</p>}
-      {loading ? (
-        <p className="mt-4 flex items-center gap-2 text-sm text-[#65685c]"><Loader2 className="h-4 w-4 animate-spin" />{t("batches.loading")}</p>
-      ) : batches.length === 0 ? (
-        <p className="mt-4 text-sm text-[#65685c]">{t("batches.none")}</p>
-      ) : (
-        <ul className="mt-4 space-y-2">
-          {batches.map((batch) => (
-            <li key={batch.id} className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e3dfd2] bg-[#FFFDF6] px-4 py-3">
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">{batch.name}</span>
-                <span className="block truncate text-xs text-[#65685c]">{t("batches.teacher", { name: batch.teacher.name })}</span>
-              </span>
-              <code className="rounded-lg bg-[#eef0e4] px-2.5 py-1 text-xs font-bold tracking-wider text-[#3c4f3a]">{batch.code}</code>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form onSubmit={join} className="mt-5 flex flex-col gap-2.5 sm:flex-row">
-        <label htmlFor="join-batch-code" className="sr-only">{t("batches.codeLabel")}</label>
-        <input id="join-batch-code" data-allow-paste value={code} onChange={(e) => setCode(e.target.value)} placeholder={t("batches.codePlaceholder")} className={`${input} flex-1 uppercase`} maxLength={64} />
-        <button type="submit" disabled={joining || !code.trim()} className="btn-primary btn-pill min-h-11 shrink-0 px-4 text-sm disabled:opacity-50">
-          {joining ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}{t("batches.joinBtn")}
-        </button>
-      </form>
-    </section>
+    <div className="space-y-5">
+      <section className={card}>
+        <h2 className="text-lg font-semibold">{t("batches.sectionTitle")}</h2>
+        <p className={`mt-1 ${muted}`}>{t("batches.sectionCopy")}</p>
+        {notice && <p role="status" className="mt-4 rounded-2xl border border-[#D8DFC9] bg-[#F2F5EA] px-4 py-3 text-sm text-[#3c4f3a]">{notice}</p>}
+        {error && <p role="alert" className="alert-error mt-4 px-4 py-3 text-sm">{error}</p>}
+        {loading ? <Loading label={t("batches.loading")} /> : batches.length === 0 ? (
+          <p className={`mt-4 ${muted}`}>{t("batches.none")}</p>
+        ) : (
+          <div className="mt-4 flex flex-wrap items-center gap-2" role="tablist" aria-label={t("batches.selectBatch")}>
+            {batches.map((batch) => (
+              <button key={batch.id} type="button" role="tab" aria-selected={selected?.id === batch.id}
+                onClick={() => setSelectedId(batch.id)}
+                className={`min-h-11 rounded-full px-4 text-sm font-semibold transition ${selected?.id === batch.id ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6] text-[#4c5044] hover:bg-[#F1F0EA]"}`}>
+                {batch.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {selected && (
+          <p className={`mt-3 ${muted}`}>{t("batches.teacher", { name: selected.teacher.name })} · <code className="rounded bg-[#eef0e4] px-1.5 py-0.5 text-xs font-bold text-[#3c4f3a]">{selected.code}</code></p>
+        )}
+        <form onSubmit={join} className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+          <label htmlFor="join-batch-code" className="sr-only">{t("batches.joinAnother")}</label>
+          <input id="join-batch-code" data-allow-paste value={code} onChange={(e) => setCode(e.target.value)} placeholder={t("batches.codePlaceholder")} className={`${input} flex-1 uppercase`} maxLength={64} />
+          <button type="submit" disabled={joining || !code.trim()} className="btn-primary btn-pill min-h-11 shrink-0 px-4 text-sm disabled:opacity-50">
+            {joining ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}{batches.length ? t("batches.joinAnother") : t("batches.joinBtn")}
+          </button>
+        </form>
+      </section>
+
+      {selected && (detailLoading ? <section className={card}><Loading label={t("batches.detailLoading")} /></section> : (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className={card} aria-labelledby="mates-title">
+            <h3 id="mates-title" className="flex items-center gap-2 font-semibold"><Users className="h-5 w-5 text-[#3c4f3a]" />{t("batches.mates")}<span className="text-sm font-normal text-[#65685c]">{t("batches.matesCount", { count: mates.length })}</span></h3>
+            {mates.length === 0 ? <p className={`mt-3 ${muted}`}>{t("batches.matesNone")}</p> : (
+              <ul className="mt-4 space-y-2">
+                {mates.map((mate) => (
+                  <li key={mate.id} className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-[#e3dfd2] bg-[#FFFDF6] px-4 py-2.5">
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#eef0e4] text-sm font-bold text-[#3c4f3a]">{mate.name.trim().charAt(0).toUpperCase()}</span>
+                      <span className="min-w-0"><span className="block truncate text-sm font-semibold">{mate.name}</span>
+                      <span className="block text-xs text-[#65685c]">{t("batches.joinedOn", { date: fmtDate(mate.joinedAt) })}</span></span>
+                    </span>
+                    {mate.isYou && <span className="shrink-0 rounded-full bg-[#3c4f3a] px-2.5 py-1 text-[11px] font-bold text-white">{t("batches.you")}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className={card} aria-labelledby="announce-title">
+            <h3 id="announce-title" className="flex items-center gap-2 font-semibold"><Megaphone className="h-5 w-5 text-[#3c4f3a]" />{t("batches.announcements")}</h3>
+            {announcements.length === 0 ? <p className={`mt-3 ${muted}`}>{t("batches.announcementsNone")}</p> : (
+              <ul className="mt-4 space-y-3">
+                {[...announcements].reverse().map((m) => (
+                  <li key={m.id} className="rounded-2xl border border-[#D8DFC9] bg-[#F2F5EA] px-4 py-3">
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed">{m.body}</p>
+                    <p className="mt-1.5 text-xs text-[#65685c]">{m.sender.name} · {fmtTime(m.createdAt)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className={`${card} lg:col-span-2`} aria-labelledby="notes-title">
+            <h3 id="notes-title" className="flex items-center gap-2 font-semibold"><NotebookPen className="h-5 w-5 text-[#3c4f3a]" />{t("batches.notes")}</h3>
+            {materials.length === 0 ? <p className={`mt-3 ${muted}`}>{t("batches.notesNone")}</p> : (
+              <ul className="mt-4 space-y-3">
+                {materials.map((mat) => {
+                  const isLink = mat.kind === "LINK" && mat.content && /^https?:\/\//i.test(mat.content.trim());
+                  const long = (mat.content?.length ?? 0) > 280;
+                  const open = expanded === mat.id;
+                  return (
+                    <li key={mat.id} className="rounded-2xl border border-[#e3dfd2] bg-[#FFFDF6] px-4 py-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="min-w-0 truncate text-sm font-semibold">{mat.filename}</span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          <span className="rounded-full bg-[#eef0e4] px-2.5 py-1 text-[11px] font-bold text-[#3c4f3a]">{t(`batches.kind${mat.kind}`)}</span>
+                          <span className="text-xs text-[#65685c]">{fmtDate(mat.uploadedAt)}</span>
+                        </span>
+                      </div>
+                      {isLink ? (
+                        <a href={mat.content!.trim()} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#3c4f3a] underline underline-offset-2">
+                          {t("batches.openLink")}<ExternalLink className="h-4 w-4" />
+                        </a>
+                      ) : mat.content ? (
+                        <>
+                          <p className={`mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#4c5044] ${long && !open ? "line-clamp-4" : ""}`}>{mat.content}</p>
+                          {long && (
+                            <button type="button" onClick={() => setExpanded(open ? null : mat.id)} aria-expanded={open}
+                              className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#3c4f3a]">
+                              {open ? t("batches.showLess") : t("batches.showMore")}
+                              <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+                            </button>
+                          )}
+                        </>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <section className={`${card} lg:col-span-2`} aria-labelledby="messages-title">
+            <h3 id="messages-title" className="flex items-center gap-2 font-semibold"><MessageCircle className="h-5 w-5 text-[#3c4f3a]" />{t("batches.messages")}</h3>
+            {thread.length === 0 ? <p className={`mt-3 ${muted}`}>{t("batches.messagesNone")}</p> : (
+              <ul className="mt-4 space-y-2.5" aria-live="polite">
+                {thread.map((m) => {
+                  const mine = m.sender.role === "STUDENT";
+                  return (
+                    <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                      <div className={`max-w-[85%] rounded-2xl px-4 py-3 sm:max-w-[70%] ${mine ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6]"}`}>
+                        {!mine && <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-[#3c4f3a]">{m.sender.name} · {t("batches.teacherLabel")}</p>}
+                        <p className="whitespace-pre-wrap text-sm leading-relaxed">{m.body}</p>
+                        <p className={`mt-1 text-[11px] ${mine ? "text-white/70" : "text-[#65685c]"}`}>{fmtTime(m.createdAt)}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <form onSubmit={sendReply} className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+              <label htmlFor="batch-reply" className="sr-only">{t("batches.messagePlaceholder")}</label>
+              <input id="batch-reply" value={reply} onChange={(e) => setReply(e.target.value)} placeholder={t("batches.messagePlaceholder")} className={`${input} flex-1`} maxLength={4000} />
+              <button type="submit" disabled={sending || !reply.trim()} className="btn-primary btn-pill min-h-11 shrink-0 px-4 text-sm disabled:opacity-50">
+                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{sending ? t("batches.sending") : t("batches.send")}
+              </button>
+            </form>
+          </section>
+        </div>
+      ))}
+    </div>
   );
 }

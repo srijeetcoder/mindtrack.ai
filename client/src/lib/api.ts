@@ -253,6 +253,7 @@ export interface BatchMessage {
   recipient: { id: string; name: string; role: string } | null;
 }
 export interface MyBatch { id: string; name: string; code: string; teacher: { id: string; name: string }; joinedAt: string }
+export interface BatchMate { id: string; name: string; joinedAt: string; isYou: boolean }
 
 export interface AuthResponse { token: string; user: AuthUser }
 export type RegisterResponse = AuthResponse | { requiresVerification: true; email: string };
@@ -379,6 +380,23 @@ export const api = {
   },
   myBatches() {
     return apiFetch<{ batches: MyBatch[] }>("/api/auth/my-batches");
+  },
+  batchMates(batchId: string) {
+    return apiFetch<{ mates: BatchMate[] }>(`/api/auth/my-batches/${batchId}/mates`);
+  },
+  batchMaterials(batchId: string) {
+    return apiFetch<{ materials: BatchMaterial[] }>(`/api/auth/my-batches/${batchId}/materials`);
+  },
+  batchMessages(batchId: string) {
+    return apiFetch<{ messages: BatchMessage[] }>(`/api/auth/my-batches/${batchId}/messages`);
+  },
+  sendBatchMessage(batchId: string, body: string) {
+    return apiFetch<{ message: BatchMessage }>(`/api/auth/my-batches/${batchId}/messages`, {
+      method: "POST", body: JSON.stringify({ body }),
+    });
+  },
+  markBatchMessageRead(batchId: string, messageId: string) {
+    return apiFetch<{ ok: boolean }>(`/api/auth/my-batches/${batchId}/messages/${messageId}/read`, { method: "PATCH" });
   },
   teacherBatches() {
     return apiFetch<{ batches: Batch[] }>("/api/teacher/batches");
