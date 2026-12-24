@@ -46,6 +46,22 @@ function mergeMessages(server: BatchMessage[], local: BatchMessage[]): BatchMess
 
 /** CP21: default to the batch with unread/latest messages, not the oldest.
  * Duplicate same-name batches otherwise silo messages invisibly. */
+function normalizeBatchName(name: string): string {
+  return name.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
+
+function duplicateGroups<T extends { id: string; name: string; code: string }>(
+  list: T[],
+  groupKey: (batch: T) => string = () => "",
+): T[][] {
+  const groups = new Map<string, T[]>();
+  for (const batch of list) {
+    const key = `${groupKey(batch)}:${normalizeBatchName(batch.name)}`;
+    groups.set(key, [...(groups.get(key) ?? []), batch]);
+  }
+  return [...groups.values()].filter((group) => group.length > 1);
+}
+
 function pickActiveBatch<T extends { id: string; unreadCount?: number; lastMessageAt?: string | null }>(list: T[]): T | null {
   if (!list.length) return null;
   const ts = (v?: string | null) => { const n = Date.parse(v ?? ""); return Number.isNaN(n) ? 0 : n; };
@@ -124,6 +140,8 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   const [sendingDirect, setSendingDirect] = useState(false);
   const [directError, setDirectError] = useState<string | null>(null);
   const [liveError, setLiveError] = useState(false);
+  const [mergePrimaryByGroup, setMergePrimaryByGroup] = useState<Record<string, string>>({});
+  const [mergingGroup, setMergingGroup] = useState<string | null>(null);
 
   const selected = batches.find((b) => b.id === selectedId) ?? null;
   const announcements = useMemo(() => messages.filter((m) => m.recipient === null), [messages]);
@@ -132,6 +150,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
     [messages],
   );
   const activeTotal = useMemo(() => mistakes.reduce((sum, m) => sum + m.activeCount, 0), [mistakes]);
+  const teacherDuplicateGroups = useMemo(() => duplicateGroups(batches), [batches]);
   const totalStudents = useMemo(() => batches.reduce((sum, b) => sum + b.studentCount, 0), [batches]);
   const chatStudent = students.find((s) => s.id === chatStudentId) ?? students[0] ?? null;
   const thread = useMemo(() => {
@@ -237,8 +256,48 @@ export function TeacherDashboard({ userName }: { userName: string }) {
       setNotice(t("teacher.batchCreated", { code: batch.code }));
       setSection("batches");
     } catch (err) {
-      setError(errText(err, t("teacher.createError")));
+      if (err instanceof ApiError && err.status === 409 && err.code === "DUPLICATE_BATCH") {
+        const existing = err.data.batch as Batch | undefined;
+        if (existing?.id) {
+          setBatches((cur) => cur.some((b) => b.id === existing.id) ? cur : [...cur, existing]);
+          selectBatch(existing.id);
+          setNewName("");
+          setSection("batches");
+          setNotice(t("teacher.duplicateBatch", { name: existing.name, code: existing.code }));
+        } else {
+          setError(err.message);
+        }
+      } else {
+        setError(errText(err, t("teacher.createError")));
+      }
     } finally { setCreating(false); }
+  }
+
+  async function mergeDuplicates(group: Batch[]) {
+    const groupKey = normalizeBatchName(group[0].name);
+    const primary = group.find((b) => b.id === mergePrimaryByGroup[groupKey]) ?? group[0];
+    const duplicates = group.filter((b) => b.id !== primary.id);
+    if (!duplicates.length || mergingGroup) return;
+    const codes = duplicates.map((b) => b.code).join(", ");
+    if (!window.confirm(t("teacher.mergeConfirm", { codes, name: primary.name, code: primary.code }))) return;
+    setMergingGroup(groupKey); setError(null); setNotice(null);
+    try {
+      for (const duplicate of duplicates) {
+        await api.mergeDuplicateBatch(primary.id, duplicate.id);
+      }
+      const { batches: list } = await api.teacherBatches();
+      setBatches(list);
+      selectBatch(primary.id);
+      setNotice(t("teacher.mergeDone", { name: primary.name, code: primary.code }));
+    } catch (err) {
+      setError(teacherErrText(err, t("teacher.mergeError"), t("teacher.sessionChanged")));
+      // A partial merge may have succeeded; refresh so UI matches server.
+      try {
+        const { batches: list } = await api.teacherBatches();
+        setBatches(list);
+        if (list.some((b) => b.id === primary.id)) selectBatch(primary.id);
+      } catch { /* keep current list */ }
+    } finally { setMergingGroup(null); }
   }
 
   async function addStudent(e: React.FormEvent) {
@@ -413,9 +472,9 @@ export function TeacherDashboard({ userName }: { userName: string }) {
                 aria-current={batch.id === selectedId}
                 className={`min-h-11 w-full rounded-2xl border px-4 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] ${batch.id === selectedId ? "border-[#3c4f3a] bg-[#3c4f3a] text-white" : "border-[#e3dfd2] bg-white hover:bg-[#FFFDF6]"}`}
               >
-                <span className="block truncate text-sm font-semibold">{batch.name}</span>
+                <span className="block break-words text-sm font-semibold">{batch.name}</span>
                 <span className={`mt-0.5 flex items-center gap-1.5 text-xs ${batch.id === selectedId ? "text-white/80" : "text-[#65685c]"}`}>
-                  <Users className="h-3.5 w-3.5" />{t("teacher.studentCount", { count: batch.studentCount })} · {batch.code}
+                  <Users className="h-3.5 w-3.5 shrink-0" /><span>{t("teacher.studentCount", { count: batch.studentCount })} · <span className="whitespace-nowrap font-bold">{batch.code}</span></span>
                 </span>
               </button>
             </li>
@@ -496,11 +555,12 @@ export function TeacherDashboard({ userName }: { userName: string }) {
           <select
             id="global-batch" value={selectedId ?? ""} disabled={loading || batches.length === 0}
             onChange={(e) => selectBatch(e.target.value)}
-            className="input-field mt-2 min-h-11 w-full px-3 py-2.5 text-sm font-semibold"
+            className="input-field mt-2 min-h-11 w-full px-3 py-2.5 text-[13px] font-semibold"
+            title={selected ? `${selected.code} · ${selected.name}` : undefined}
           >
-            {batches.map((b) => <option key={b.id} value={b.id}>{b.name} · {b.code}{(b.unreadCount ?? 0) > 0 ? ` (${b.unreadCount} new)` : ""}</option>)}
+            {batches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}{(b.unreadCount ?? 0) > 0 ? ` (${b.unreadCount} new)` : ""}</option>)}
           </select>
-          {selected && <p className="mt-2 text-xs text-[#65685c]">{t("teacher.studentCount", { count: selected.studentCount })} · {selected.code}</p>}
+          {selected && <p className="mt-2 break-words text-xs text-[#65685c]">{t("teacher.studentCount", { count: selected.studentCount })} · <span className="whitespace-nowrap font-bold text-[#3c4f3a]">{selected.code}</span></p>}
         </div>
         <div className="shrink-0 rounded-2xl border border-[#e3dfd2] bg-white p-4 shadow-[0_8px_20px_rgba(42,45,36,.04)]">
           <div className="flex items-center gap-2 text-[#3c4f3a]">
@@ -534,6 +594,11 @@ export function TeacherDashboard({ userName }: { userName: string }) {
 
         {notice && <p role="status" className="mt-5 rounded-2xl border border-[#D8DFC9] bg-[#F2F5EA] px-4 py-3 text-sm text-[#3c4f3a]">{notice}</p>}
         {error && <p role="alert" className="alert-error mt-5 px-4 py-3 text-sm">{error}</p>}
+        {teacherDuplicateGroups.map((group) => (
+          <p key={normalizeBatchName(group[0].name)} role="alert" className="mt-5 rounded-2xl border border-[#E5C878] bg-[#FFF8E1] px-4 py-3 text-sm font-medium text-[#6B5510]">
+            {t("teacher.duplicateWarning", { name: group[0].name, codes: group.map((b) => b.code).join(", ") })}
+          </p>
+        ))}
 
         <div className="mt-7 space-y-5">
           {section === "overview" && (
@@ -580,6 +645,40 @@ export function TeacherDashboard({ userName }: { userName: string }) {
 
           {section === "batches" && (
             <>
+              {teacherDuplicateGroups.map((group) => {
+                const groupKey = normalizeBatchName(group[0].name);
+                const primary = group.find((b) => b.id === mergePrimaryByGroup[groupKey]) ?? group[0];
+                return (
+                  <section key={groupKey} className="rounded-[22px] border border-[#E5C878] bg-[#FFF8E1] p-5 shadow-[0_8px_28px_rgba(42,45,36,.045)] sm:p-6" aria-labelledby={`merge-${groupKey}`}>
+                    <h2 id={`merge-${groupKey}`} className="flex items-center gap-2 font-semibold text-[#6B5510]"><AlertTriangle className="h-5 w-5" />{t("teacher.duplicateTitle")}</h2>
+                    <p className="mt-1 text-sm leading-relaxed text-[#6B5510]">{t("teacher.duplicateCopy")}</p>
+                    <fieldset className="mt-4 space-y-2">
+                      <legend className="text-[13px] font-bold text-[#6B5510]">{t("teacher.primaryBatch")}</legend>
+                      {group.map((batch) => (
+                        <label key={batch.id} className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-[#E5C878] bg-white/80 px-4 py-3 text-sm">
+                          <input
+                            type="radio" name={`merge-primary-${groupKey}`} value={batch.id}
+                            checked={primary.id === batch.id}
+                            onChange={() => setMergePrimaryByGroup((cur) => ({ ...cur, [groupKey]: batch.id }))}
+                            className="h-4 w-4 accent-[#3c4f3a]"
+                          />
+                          <span className="font-bold">{batch.name}</span>
+                          <code className="whitespace-nowrap rounded bg-[#eef0e4] px-1.5 py-0.5 text-xs font-bold text-[#3c4f3a]">{batch.code}</code>
+                          <span className="text-xs text-[#65685c]">{t("teacher.studentCount", { count: batch.studentCount })}{(batch.unreadCount ?? 0) > 0 ? ` · ${batch.unreadCount} new` : ""}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                    <button
+                      type="button" disabled={mergingGroup !== null}
+                      onClick={() => void mergeDuplicates(group)}
+                      className="btn-primary btn-pill mt-4 min-h-11 px-4 text-sm disabled:opacity-50"
+                    >
+                      {mergingGroup === groupKey ? <Loader2 className="h-4 w-4 animate-spin" /> : <Layers className="h-4 w-4" />}
+                      {mergingGroup === groupKey ? t("teacher.merging") : t("teacher.mergeBtn", { code: primary.code })}
+                    </button>
+                  </section>
+                );
+              })}
               <section className={card} aria-labelledby="teacher-batches-title">
                 <h2 id="teacher-batches-title" className="font-semibold">{t("teacher.myBatches")}</h2>
                 {batchList}
@@ -805,8 +904,14 @@ export function StudentBatchSection() {
   const [sending, setSending] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [liveError, setLiveError] = useState(false);
+  const [mergePrimaryByGroup, setMergePrimaryByGroup] = useState<Record<string, string>>({});
+  const [mergingGroup, setMergingGroup] = useState<string | null>(null);
 
   const selected = batches.find((b) => b.id === selectedId) ?? batches[0] ?? null;
+  const studentDuplicateGroups = useMemo(
+    () => duplicateGroups(batches, (batch) => batch.teacher.id),
+    [batches],
+  );
   const announcements = useMemo(() => messages.filter((m) => m.recipient === null), [messages]);
   const thread = useMemo(() => messages.filter((m) => m.recipient !== null), [messages]);
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(i18n.language === "bn" ? "bn-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -928,6 +1033,11 @@ export function StudentBatchSection() {
         <p className={`mt-1 ${muted}`}>{t("batches.sectionCopy")}</p>
         {notice && <p role="status" className="mt-4 rounded-2xl border border-[#D8DFC9] bg-[#F2F5EA] px-4 py-3 text-sm text-[#3c4f3a]">{notice}</p>}
         {error && <p role="alert" className="alert-error mt-4 px-4 py-3 text-sm">{error}</p>}
+        {studentDuplicateGroups.map((group) => (
+          <p key={`${group[0].teacher.id}:${normalizeBatchName(group[0].name)}`} role="alert" className="mt-4 rounded-2xl border border-[#E5C878] bg-[#FFF8E1] px-4 py-3 text-sm font-medium text-[#6B5510]">
+            {t("batches.duplicateWarning", { name: group[0].name, codes: group.map((b) => b.code).join(", ") })}
+          </p>
+        ))}
         {loading ? <Loading label={t("batches.loading")} /> : batches.length === 0 ? (
           <p className={`mt-4 ${muted}`}>{t("batches.none")}</p>
         ) : (
@@ -935,8 +1045,9 @@ export function StudentBatchSection() {
             {batches.map((batch) => (
               <button key={batch.id} type="button" role="tab" aria-selected={selected?.id === batch.id}
                 onClick={() => setSelectedId(batch.id)}
-                className={`min-h-11 rounded-full px-4 text-sm font-semibold transition ${selected?.id === batch.id ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6] text-[#4c5044] hover:bg-[#F1F0EA]"}`}>
-                {batch.name} · {batch.code}{(batch.unreadCount ?? 0) > 0 ? ` (${batch.unreadCount} new)` : ""}
+                title={`${batch.code} · ${batch.name}`}
+                className={`min-h-11 max-w-full whitespace-normal break-words rounded-2xl px-4 py-2 text-left text-sm font-semibold transition ${selected?.id === batch.id ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6] text-[#4c5044] hover:bg-[#F1F0EA]"}`}>
+                <span className="whitespace-nowrap font-bold">{batch.code}</span> · {batch.name}{(batch.unreadCount ?? 0) > 0 ? ` (${batch.unreadCount} new)` : ""}
               </button>
             ))}
           </div>

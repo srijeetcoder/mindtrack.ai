@@ -23,6 +23,12 @@ const materialSchema = z.object({
   kind: z.enum(["SYLLABUS", "NOTE", "LINK"]).optional().default("SYLLABUS"),
 });
 const messageSchema = z.object({ body: z.string().trim().min(1).max(4000) });
+const mergeBatchSchema = z.object({ duplicateId: z.string().trim().min(1).max(128) });
+
+/** CP22: duplicate detection ignores case and repeated whitespace. */
+export function normalizeBatchName(name: string): string {
+  return name.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
 const materialSelect = {
   id: true, filename: true, content: true, kind: true,
   uploadedById: true, geniffySourceId: true, uploadedAt: true,
@@ -65,6 +71,23 @@ router.post("/batches", async (req, res) => {
   const parsed = createBatchSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid batch name" });
+    return;
+  }
+
+  const normalized = normalizeBatchName(parsed.data.name);
+  const ownBatches = await prisma.batch.findMany({
+    where: { teacherId: req.user!.id },
+    select: { id: true, name: true, code: true, createdAt: true, _count: { select: { enrollments: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  const existing = ownBatches.find((batch) => normalizeBatchName(batch.name) === normalized);
+  if (existing) {
+    const { _count, ...batch } = existing;
+    res.status(409).json({
+      error: `You already have a batch named "${existing.name}" (${existing.code}). Open it instead of creating a duplicate.`,
+      code: "DUPLICATE_BATCH",
+      batch: { ...batch, studentCount: _count.enrollments },
+    });
     return;
   }
 
@@ -124,6 +147,154 @@ router.get("/batches", async (req, res) => {
       studentCount: _count.enrollments,
       ...activity[i],
     })),
+  });
+});
+
+
+// CP22: merge a duplicate same-name batch into a chosen primary batch.
+// Everything batch-scoped moves in one transaction, then the duplicate is
+// deleted, so split message threads reunite under the primary code.
+router.post("/batches/:batchId/merge", async (req, res) => {
+  const primary = await getOwnedBatch(req.params.batchId, req.user!.id, res);
+  if (!primary) return;
+  const parsed = mergeBatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Choose a duplicate batch to merge" });
+    return;
+  }
+  if (parsed.data.duplicateId === primary.id) {
+    res.status(400).json({ error: "Choose a different duplicate batch to merge" });
+    return;
+  }
+  const duplicate = await getOwnedBatch(parsed.data.duplicateId, req.user!.id, res);
+  if (!duplicate) return;
+  if (normalizeBatchName(primary.name) !== normalizeBatchName(duplicate.name)) {
+    res.status(400).json({ error: "Only duplicate batches with the same name can be merged" });
+    return;
+  }
+
+  const duplicateSyllabusIds = (await prisma.batchMaterial.findMany({
+    where: { batchId: duplicate.id, kind: "SYLLABUS", content: { not: null } },
+    select: { id: true },
+  })).map((m) => m.id);
+
+  const moved = await prisma.$transaction(async (tx) => {
+    const duplicateEnrollments = await tx.enrollment.findMany({
+      where: { batchId: duplicate.id },
+      select: { studentId: true, joinedAt: true },
+    });
+    const primaryStudentIds = new Set((await tx.enrollment.findMany({
+      where: { batchId: primary.id }, select: { studentId: true },
+    })).map((e) => e.studentId));
+    let enrollments = 0;
+    for (const enrollment of duplicateEnrollments) {
+      if (!primaryStudentIds.has(enrollment.studentId)) {
+        await tx.enrollment.create({
+          data: { studentId: enrollment.studentId, batchId: primary.id, joinedAt: enrollment.joinedAt },
+        });
+        enrollments += 1;
+      }
+    }
+    await tx.enrollment.deleteMany({ where: { batchId: duplicate.id } });
+
+    // Misconceptions are unique per student+batch+key: move non-conflicting
+    // rows, fold conflicting rows into the primary record, and repoint any
+    // attempts/questions that targeted the duplicate record.
+    const duplicateMisconceptions = await tx.misconceptionRecord.findMany({
+      where: { batchId: duplicate.id },
+    });
+    let misconceptions = 0;
+    const rank = { ACTIVE: 0, REINFORCING: 1, MASTERED: 2 } as const;
+    for (const record of duplicateMisconceptions) {
+      const conflict = await tx.misconceptionRecord.findUnique({
+        where: {
+          studentId_batchId_misconceptionKey: {
+            studentId: record.studentId,
+            batchId: primary.id,
+            misconceptionKey: record.misconceptionKey,
+          },
+        },
+      });
+      if (!conflict) {
+        await tx.misconceptionRecord.update({
+          where: { id: record.id }, data: { batchId: primary.id },
+        });
+      } else {
+        const keepDuplicateState = rank[record.status] > rank[conflict.status] ||
+          (rank[record.status] === rank[conflict.status] &&
+            record.correctTargetedStreak > conflict.correctTargetedStreak);
+        await tx.attempt.updateMany({
+          where: { targetMisconceptionId: record.id },
+          data: { targetMisconceptionId: conflict.id },
+        });
+        await tx.generatedQuestion.updateMany({
+          where: { targetMisconceptionId: record.id },
+          data: { targetMisconceptionId: conflict.id },
+        });
+        await tx.misconceptionRecord.update({
+          where: { id: conflict.id },
+          data: {
+            status: keepDuplicateState ? record.status : conflict.status,
+            correctTargetedStreak: Math.max(record.correctTargetedStreak, conflict.correctTargetedStreak),
+            lastSeenAt: record.lastSeenAt > conflict.lastSeenAt ? record.lastSeenAt : conflict.lastSeenAt,
+            masteredAt: conflict.masteredAt ?? record.masteredAt,
+          },
+        });
+        await tx.misconceptionRecord.delete({ where: { id: record.id } });
+      }
+      misconceptions += 1;
+    }
+
+    const [messages, materials, subjects, peerMessages, attempts, generatedQuestions] = await Promise.all([
+      tx.batchMessage.updateMany({ where: { batchId: duplicate.id }, data: { batchId: primary.id } }),
+      tx.batchMaterial.updateMany({ where: { batchId: duplicate.id }, data: { batchId: primary.id } }),
+      tx.subject.updateMany({ where: { batchId: duplicate.id }, data: { batchId: primary.id } }),
+      tx.peerMessage.updateMany({ where: { batchId: duplicate.id }, data: { batchId: primary.id } }),
+      tx.attempt.updateMany({ where: { batchId: duplicate.id }, data: { batchId: primary.id } }),
+      tx.generatedQuestion.updateMany({ where: { batchId: duplicate.id }, data: { batchId: primary.id } }),
+    ]);
+
+    await tx.batch.delete({ where: { id: duplicate.id } });
+    return {
+      enrollments,
+      messages: messages.count,
+      materials: materials.count,
+      subjects: subjects.count,
+      peerMessages: peerMessages.count,
+      attempts: attempts.count,
+      generatedQuestions: generatedQuestions.count,
+      misconceptions,
+    };
+  });
+
+  // Syllabus moved from the duplicate lives in that batch's Geniffy space;
+  // re-sync it into the primary space best-effort so tutor grounding follows.
+  const syllabus = await prisma.batchMaterial.findMany({
+    where: { id: { in: duplicateSyllabusIds }, batchId: primary.id, kind: "SYLLABUS", content: { not: null } },
+    select: { id: true, filename: true, content: true },
+  });
+  let syllabusResynced = 0;
+  for (const material of syllabus) {
+    if (!material.content) continue;
+    try {
+      const { geniffySourceId } = await add_batch_material_text(primary.id, material.filename, material.content);
+      await prisma.batchMaterial.update({ where: { id: material.id }, data: { geniffySourceId } });
+      syllabusResynced += 1;
+    } catch {
+      // Record is safely merged; grounding sync can be retried by re-adding.
+    }
+  }
+
+  const merged = await prisma.batch.findUnique({
+    where: { id: primary.id },
+    select: { id: true, name: true, code: true, createdAt: true, _count: { select: { enrollments: true } } },
+  });
+  const { _count, ...batch } = merged!;
+  res.json({
+    ok: true,
+    batch: { ...batch, studentCount: _count.enrollments },
+    mergedDuplicate: { id: duplicate.id, name: duplicate.name, code: duplicate.code },
+    moved: { ...moved, syllabusResynced },
   });
 });
 

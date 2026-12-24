@@ -418,6 +418,117 @@ describe("Teacher network (CP1)", () => {
     expect(studentDup.code).toBe(dupRow.code);
   });
 
+
+  it("CP22: duplicate create blocked; merge reunites split duplicate batches", async () => {
+    const student = await prisma.user.findUnique({ where: { email: studentEmail } });
+    const teacher = await prisma.user.findUnique({ where: { email: teacherEmail } });
+    const batchesBefore = await prisma.batch.count({ where: { teacherId: teacher!.id } });
+
+    // Normalized duplicate (case + repeated spaces) returns existing, no row.
+    const dupCreate = await request(testApp).post("/api/teacher/batches")
+      .set("Authorization", `Bearer ${teacherToken}`).send({ name: "  class   9 MATHS " });
+    expect(dupCreate.status).toBe(409);
+    expect(dupCreate.body.code).toBe("DUPLICATE_BATCH");
+    expect(dupCreate.body.batch.name).toBe("Class 9 maths");
+    expect(dupCreate.body.batch.code).toMatch(/^MT-/);
+    expect(await prisma.batch.count({ where: { teacherId: teacher!.id } })).toBe(batchesBefore);
+
+    // Another teacher may use the same class name.
+    const otherSameName = await request(testApp).post("/api/teacher/batches")
+      .set("Authorization", `Bearer ${otherTeacherToken}`).send({ name: "Class 9 maths" });
+    expect(otherSameName.status).toBe(201);
+
+    // Legacy duplicate created before CP22 prevention (direct DB row).
+    const primary = await prisma.batch.findFirstOrThrow({
+      where: { teacherId: teacher!.id, name: "Class 9 maths" },
+    });
+    const legacyId = `cp22-legacy-${suffix}`;
+    const legacy = await prisma.batch.create({
+      data: {
+        id: legacyId,
+        name: "Class 9  Maths",
+        code: `MT-CP22${String(suffix).slice(-2)}`,
+        geniffySpace: `batch_${legacyId}`,
+        teacherId: teacher!.id,
+      },
+    });
+    await prisma.enrollment.create({ data: { studentId: student!.id, batchId: legacy.id } });
+
+    // Split thread exactly like screenshot: each side wrote in a different batch.
+    const studentInLegacy = await request(testApp)
+      .post(`/api/auth/my-batches/${legacy.id}/messages`)
+      .set("Authorization", `Bearer ${studentToken}`).send({ body: "fgfg from duplicate" });
+    expect(studentInLegacy.status).toBe(201);
+    const teacherInPrimary = await request(testApp)
+      .post(`/api/teacher/batches/${primary.id}/students/${student!.id}/messages`)
+      .set("Authorization", `Bearer ${teacherToken}`).send({ body: "dfdfd from primary" });
+    expect(teacherInPrimary.status).toBe(201);
+
+    const material = await prisma.batchMaterial.create({
+      data: { batchId: legacy.id, filename: "Legacy note", content: "Moved note", kind: "NOTE", uploadedById: teacher!.id },
+    });
+    const subject = await prisma.subject.create({
+      data: { studentId: student!.id, name: "CP22 Maths", batchId: legacy.id },
+    });
+    await prisma.misconceptionRecord.create({
+      data: {
+        studentId: student!.id, batchId: legacy.id, topic: "Fractions",
+        misconceptionKey: "cp22-merge-key", description: "Legacy misconception", status: "REINFORCING",
+        correctTargetedStreak: 1,
+      },
+    });
+
+    // Authz + validation: other teacher cannot merge, different names cannot.
+    const forbidden = await request(testApp)
+      .post(`/api/teacher/batches/${primary.id}/merge`)
+      .set("Authorization", `Bearer ${otherTeacherToken}`).send({ duplicateId: legacy.id });
+    expect(forbidden.status).toBe(403);
+    const differentName = await request(testApp)
+      .post(`/api/teacher/batches/${batchId}/merge`)
+      .set("Authorization", `Bearer ${teacherToken}`).send({ duplicateId: legacy.id });
+    expect(differentName.status).toBe(400);
+    expect(await prisma.batch.findUnique({ where: { id: legacy.id } })).not.toBeNull();
+
+    const merge = await request(testApp)
+      .post(`/api/teacher/batches/${primary.id}/merge`)
+      .set("Authorization", `Bearer ${teacherToken}`).send({ duplicateId: legacy.id });
+    expect(merge.status).toBe(200);
+    expect(merge.body.batch.id).toBe(primary.id);
+    expect(merge.body.batch.code).toBe(primary.code);
+    expect(merge.body.mergedDuplicate.code).toBe(legacy.code);
+    expect(merge.body.moved.messages).toBeGreaterThanOrEqual(1);
+    expect(merge.body.moved.materials).toBe(1);
+    expect(merge.body.moved.subjects).toBe(1);
+    expect(await prisma.batch.findUnique({ where: { id: legacy.id } })).toBeNull();
+    expect(await prisma.enrollment.count({
+      where: { studentId: student!.id, batchId: primary.id },
+    })).toBe(1);
+    expect((await prisma.batchMaterial.findUnique({ where: { id: material.id } }))?.batchId).toBe(primary.id);
+    expect((await prisma.subject.findUnique({ where: { id: subject.id } }))?.batchId).toBe(primary.id);
+    expect((await prisma.misconceptionRecord.findFirst({
+      where: { studentId: student!.id, misconceptionKey: "cp22-merge-key" },
+    }))?.batchId).toBe(primary.id);
+
+    // Both sides now see the reunited thread in the primary batch.
+    const teacherThread = await request(testApp)
+      .get(`/api/teacher/batches/${primary.id}/messages`)
+      .set("Authorization", `Bearer ${teacherToken}`);
+    const teacherBodies = teacherThread.body.messages.map((m: { body: string }) => m.body);
+    expect(teacherBodies).toContain("fgfg from duplicate");
+    expect(teacherBodies).toContain("dfdfd from primary");
+    const studentThread = await request(testApp)
+      .get(`/api/auth/my-batches/${primary.id}/messages`)
+      .set("Authorization", `Bearer ${studentToken}`);
+    const studentBodies = studentThread.body.messages.map((m: { body: string }) => m.body);
+    expect(studentBodies).toContain("fgfg from duplicate");
+    expect(studentBodies).toContain("dfdfd from primary");
+
+    await prisma.subject.delete({ where: { id: subject.id } });
+    await prisma.misconceptionRecord.deleteMany({
+      where: { studentId: student!.id, misconceptionKey: "cp22-merge-key" },
+    });
+  });
+
   it("manual subject create with topics is atomic (Add Subject regression)", async () => {
     const res = await request(testApp).post("/api/subjects")
       .set("Authorization", `Bearer ${studentToken}`)

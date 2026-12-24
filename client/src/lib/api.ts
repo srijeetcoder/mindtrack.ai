@@ -266,12 +266,14 @@ export class ApiError extends Error {
   status: number;
   code: string | null;
   email: string | null;
-  constructor(message: string, status: number, code: string | null = null, email: string | null = null) {
+  data: Record<string, unknown>;
+  constructor(message: string, status: number, code: string | null = null, email: string | null = null, data: Record<string, unknown> = {}) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.email = email;
+    this.data = data;
   }
 }
 
@@ -348,6 +350,7 @@ async function apiFetchOnce<T>(path: string, init: RequestInit = {}, timeoutMs?:
       res.status,
       typeof data.code === "string" ? data.code : null,
       typeof data.email === "string" ? data.email : null,
+      data && typeof data === "object" ? data as Record<string, unknown> : {},
     );
   }
   return data as T;
@@ -447,6 +450,12 @@ export const api = {
   },
   createBatch(name: string) {
     return apiFetch<{ batch: Batch }>("/api/teacher/batches", { method: "POST", body: JSON.stringify({ name }) });
+  },
+  mergeDuplicateBatch(primaryId: string, duplicateId: string) {
+    return apiFetch<{ ok: boolean; batch: Batch; mergedDuplicate: { id: string; name: string; code: string }; moved: Record<string, number> }>(
+      `/api/teacher/batches/${primaryId}/merge`,
+      { method: "POST", body: JSON.stringify({ duplicateId }) },
+    );
   },
   teacherStudents(batchId: string) {
     return apiFetch<{ students: BatchStudent[] }>(`/api/teacher/batches/${batchId}/students`);

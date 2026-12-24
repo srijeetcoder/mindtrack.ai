@@ -151,7 +151,17 @@
     "messagesLoadError": "Could not load messages. Please refresh.",
     "sectionError": "Could not load this section. Please refresh.",
     "joinedOn": "Joined {{date}}",
-    "messageAction": "Message {{name}}"
+    "messageAction": "Message {{name}}",
+    "duplicateBatch": "You already have {{name}} ({{code}}). Opened that batch instead — no duplicate created.",
+    "duplicateWarning": "Duplicate batches named “{{name}}”: {{codes}}. Messages stay separate until you merge them in My Batches.",
+    "duplicateTitle": "Duplicate batches need merging",
+    "duplicateCopy": "These batches have the same name, so students and messages can split across codes. Choose the batch code to keep; everything else moves into it.",
+    "primaryBatch": "Keep this batch",
+    "mergeBtn": "Merge duplicates into {{code}}",
+    "merging": "Merging…",
+    "mergeConfirm": "Merge {{codes}} into {{name}} ({{code}})? Students, messages, notes and subjects will move, and the duplicate batch will be deleted.",
+    "mergeDone": "Duplicates merged into {{name}} ({{code}}). Messages are together now.",
+    "mergeError": "Could not merge those batches. Please try again."
   },
   "nav": {
     "home": "Home",
@@ -987,7 +997,8 @@
     "teacherLabel": "Teacher",
     "joinAnother": "Join another batch",
     "detailLoading": "Loading your batch…",
-    "detailError": "Could not load this batch. Please refresh."
+    "detailError": "Could not load this batch. Please refresh.",
+    "duplicateWarning": "Duplicate batches named “{{name}}”: {{codes}}. Messages may be in the other batch — ask your teacher to merge them."
   },
   "revision": {
     "title": "Due today",
