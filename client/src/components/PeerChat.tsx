@@ -106,11 +106,11 @@ export function PeerChat({ userId }: { userId: string }) {
       <section className={card}>
         <h2 className="flex items-center gap-2 text-lg font-semibold"><Lock className="h-5 w-5 text-[#3c4f3a]" />{t("peerChat.title")}</h2>
         <p className="mt-1 text-sm leading-relaxed text-[#65685c]">{t("peerChat.copy")}</p>
-        <p className="mt-2 text-xs leading-relaxed text-[#8a6d2f]">{t("peerChat.deviceWarning")}</p>
+        <p className="mt-2 text-xs leading-relaxed text-[#755c24]">{t("peerChat.deviceWarning")}</p>
         {error && <p role="alert" className="alert-error mt-4 px-4 py-3 text-sm">{error}</p>}
         {loading ? <p className="mt-4 flex items-center gap-2 text-sm text-[#65685c]"><Loader2 className="h-4 w-4 animate-spin" />{t("peerChat.loading")}</p>
-        : batches.length === 0 ? <p className="mt-4 text-sm text-[#65685c]">{t("peerChat.noBatch")}</p>
-        : peers.length === 0 ? <p className="mt-4 text-sm text-[#65685c]">{t("peerChat.noPeers")}</p>
+        : batches.length === 0 ? <p className="empty-state mt-4">{t("peerChat.noBatch")}</p>
+        : peers.length === 0 ? <p className="empty-state mt-4">{t("peerChat.noPeers")}</p>
         : (
           <>
             <p id="peer-select-label" className="mt-4 block text-[13px] font-semibold">{t("peerChat.choosePeer")}</p>
@@ -118,11 +118,11 @@ export function PeerChat({ userId }: { userId: string }) {
               {peers.map((p) => {
                 const key = `${p.batchId}:${p.id}`;
                 return (
-                  <button key={key} type="button" onClick={() => { refreshGenRef.current++; refreshInFlightRef.current = false; setMessages([]); setDraft(""); setSelectedKey(key); }}
-                    className={`inline-flex min-h-11 items-center rounded-full py-1 pl-1 pr-4 text-sm font-semibold ${selected && key === `${selected.batchId}:${selected.id}` ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6]"}`}>
+                  <button key={key} type="button" title={`${p.displayName || p.name} · ${p.batchName}`} onClick={() => { refreshGenRef.current++; refreshInFlightRef.current = false; setMessages([]); setDraft(""); setSelectedKey(key); }}
+                    className={`inline-flex min-h-11 max-w-full items-center rounded-full py-1 pl-1 pr-4 text-sm font-semibold sm:max-w-[320px] ${selected && key === `${selected.batchId}:${selected.id}` ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6]"}`}>
                     <ProfileAvatar name={p.name} displayName={p.displayName} avatarColor={p.avatarColor} size="sm" />
-                    <span className="ml-2">{p.displayName || p.name} · {p.batchName}</span>
-                    {p.unread > 0 && <span className="ml-2 rounded-full bg-[#b45309] px-2 py-0.5 text-[11px] text-white">{p.unread} {t("peerChat.unread")}</span>}
+                    <span className="ml-2 min-w-0 truncate">{p.displayName || p.name} · {p.batchName}</span>
+                    {p.unread > 0 && <span className="ml-2 shrink-0 rounded-full bg-[#b45309] px-2 py-0.5 text-[11px] text-white">{p.unread} {t("peerChat.unread")}</span>}
                   </button>
                 );
               })}
@@ -144,8 +144,8 @@ export function PeerChat({ userId }: { userId: string }) {
             </button>
             <span className="rounded-full bg-[#eef0e4] px-2.5 py-1 text-[11px] font-bold text-[#3c4f3a]"><Lock className="mr-1 inline h-3 w-3" />{t("peerChat.encrypted")}</span>
           </h3>
-          {!selected.publicKey ? <p className="mt-3 text-sm text-[#65685c]">{selected.name} {t("peerChat.peerNoKey")}</p>
-          : messages.length === 0 ? <p className="mt-3 text-sm text-[#65685c]">{t("peerChat.noMessages")}</p>
+          {!selected.publicKey ? <p className="empty-state mt-3">{selected.name} {t("peerChat.peerNoKey")}</p>
+          : messages.length === 0 ? <p className="empty-state mt-3">{t("peerChat.noMessages")}</p>
           : (
             <ul className="mt-4 space-y-2.5">
               {messages.map((m) => {
@@ -154,7 +154,7 @@ export function PeerChat({ userId }: { userId: string }) {
                   <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                     <div className={`max-w-[85%] rounded-2xl px-4 py-3 sm:max-w-[70%] ${mine ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6]"}`}>
                       <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed">{m.text}</p>
-                      <p className={`mt-1 text-[11px] ${mine ? "text-white/70" : "text-[#65685c]"}`}>{mine ? t("peerChat.you") : selected.name} · {fmt(m.createdAt)}</p>
+                      <p className={`mt-1 text-[11px] ${mine ? "text-white/85" : "text-[#65685c]"}`}>{mine ? t("peerChat.you") : selected.name} · {fmt(m.createdAt)}</p>
                     </div>
                   </li>
                 );

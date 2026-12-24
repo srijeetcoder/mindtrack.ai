@@ -6,6 +6,7 @@ import { api, type MemoryInspectResponse } from "../lib/api";
 import { asLanguage, formatDate, formatDateTime } from "../lib/format";
 import { SectionNav } from "./SectionNav";
 import { useToast } from "./Toast";
+import { useModalFocus } from "../lib/useModalFocus";
 
 interface MemoryPanelProps {
   onForgotten: () => void;
@@ -49,23 +50,22 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i18n.language]);
 
+  // CP30: initial focus (Cancel first), Tab trap, Escape, focus return.
+  const deleteDialogRef = useModalFocus<HTMLDivElement>(
+    confirmDeleteId !== null, () => setConfirmDeleteId(null),
+    { escapeEnabled: deletingId === null },
+  );
+  const forgetDialogRef = useModalFocus<HTMLDivElement>(
+    confirmForgetMe, () => setConfirmForgetMe(false),
+    { escapeEnabled: !erasingAll },
+  );
   useEffect(() => {
     const anyDialog = confirmDeleteId !== null || confirmForgetMe;
     if (!anyDialog) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (erasingAll || deletingId !== null) return;
-      setConfirmDeleteId(null);
-      setConfirmForgetMe(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [confirmDeleteId, confirmForgetMe, deletingId, erasingAll]);
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [confirmDeleteId, confirmForgetMe]);
 
   async function handleDeleteOne(id: number) {
     setDeletingId(id);
@@ -445,7 +445,7 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
 
       {/* Delete memory confirmation */}
       {pendingDeleteMemory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2a2d24]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="memory-delete-title">
+        <div ref={deleteDialogRef} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-[#2a2d24]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="memory-delete-title">
           <div className="w-full max-w-md rounded-[24px] border border-[#e3dfd2] bg-[#FFFDF6] p-6 shadow-2xl">
             <h3 id="memory-delete-title" className="text-lg font-semibold text-[#2a2d24]">{t("memory.deleteTitle")}</h3>
             <p className="mt-2 text-sm leading-relaxed text-[#65685c]">{t("memory.deleteCopy")}</p>
@@ -474,7 +474,7 @@ export function MemoryPanel({ onForgotten }: MemoryPanelProps) {
 
       {/* Forget Me confirmation */}
       {confirmForgetMe && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2a2d24]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="forget-me-title">
+        <div ref={forgetDialogRef} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-[#2a2d24]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="forget-me-title">
           <div className="w-full max-w-md rounded-[24px] border border-[#e3dfd2] bg-[#FFFDF6] p-6 shadow-2xl">
             <div className="flex items-center gap-2 text-[#8F1C13]">
               <ShieldAlert className="h-5 w-5" strokeWidth={1.8} />

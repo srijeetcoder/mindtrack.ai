@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
+import { useModalFocus } from "../lib/useModalFocus";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -22,24 +23,21 @@ export function ConfirmDialog({
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
+  // CP30: initial focus (Cancel first), Tab trap, Escape, focus return.
+  const dialogRef = useModalFocus<HTMLDivElement>(open, onCancel, { escapeEnabled: !loading });
   useEffect(() => {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !loading) onCancel();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, loading, onCancel]);
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [open]);
 
   if (!open) return null;
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#2a2d24]/45 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"

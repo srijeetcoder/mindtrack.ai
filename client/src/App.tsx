@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { MathText } from "./components/MathText";
 import {
-  BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
+  BarChart3, BookOpen, Brain, ChevronDown, ChevronRight, CircleUserRound, Compass, FolderPlus,
   ArrowLeft, GraduationCap, History, Languages, LayoutDashboard, LogOut, Plus, RotateCcw, Search,
   Settings, Sparkles, Target, Trash2, Users, X, MessageCircle,
 } from "lucide-react";
@@ -18,6 +18,7 @@ import { SmoothExpand } from "./components/SmoothExpand";
 import { MemoryJourney } from "./components/MemoryJourney";
 import { setLanguage } from "./i18n";
 import { reloadOnceForChunkError } from "./lib/resilience";
+import { useModalFocus } from "./lib/useModalFocus";
 
 // Heavy views load on demand so the landing page ships a small bundle.
 // A deploy replaces hashed chunks; a long-inactive tab navigating later can
@@ -125,6 +126,8 @@ export default function App() {
   // registration opens the complete-profile prompt once it loads.
   const [ownProfile, setOwnProfile] = useState<UserProfile | null>(null);
   const [profileOpen, setProfileOpen] = useState<{ prompt: boolean } | null>(null);
+  // CP30: teacher Notes mount (chunk + API) only when opened, not on login.
+  const [teacherNotesOpen, setTeacherNotesOpen] = useState(false);
   const justRegisteredRef = useRef(false);
   const [setupPreset, setSetupPreset] = useState<RecommendedSubject | undefined>();
   const [setupReturnScreen, setSetupReturnScreen] = useState<Screen>("subjects");
@@ -248,8 +251,15 @@ export default function App() {
   }, [loading]);
 
   useEffect(() => {
-    document.title = "MindTrack AI";
-  }, [i18n.language, t]);
+    if (!user || showLanding) {
+      document.title = "MindTrack AI — Adaptive Tutoring";
+    } else if (user.role === "TEACHER") {
+      document.title = `${t("teacher.workspace")} · MindTrack AI`;
+    } else {
+      const item = navItems.find((entry) => entry.id === screen);
+      document.title = item ? `${t(item.label)} · MindTrack AI` : "MindTrack AI";
+    }
+  }, [i18n.language, t, user, screen, showLanding]);
 
   useEffect(() => {
     if (!mobileNav) return;
@@ -314,6 +324,7 @@ export default function App() {
     setShowSetup(false);
     setOwnProfile(null);
     setProfileOpen(null);
+    setTeacherNotesOpen(false);
     justRegisteredRef.current = false;
     setShowLanding(false);
     setAuthMode("landing");
@@ -506,8 +517,31 @@ export default function App() {
           </div>
           <Suspense fallback={<ViewFallback />}>
             <BatchNetworkTeacher key={user.id} userName={user.name} />
-            <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 sm:px-6 lg:px-8"><NotesFlashcards key={`notes-${user.id}`} /></div>
           </Suspense>
+          <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 sm:px-6 lg:px-8">
+            <button
+              type="button"
+              onClick={() => setTeacherNotesOpen((open) => !open)}
+              aria-expanded={teacherNotesOpen}
+              aria-controls="teacher-notes-panel"
+              className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[22px] border border-[#e3dfd2] bg-white/80 px-5 py-4 text-left shadow-[0_8px_28px_rgba(42,45,36,.045)] backdrop-blur-[14px] transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] sm:px-6"
+            >
+              <span className="min-w-0">
+                <span className="flex items-center gap-2 font-semibold text-[#2a2d24]">
+                  <BookOpen className="h-5 w-5 shrink-0 text-[#3c4f3a]" aria-hidden="true" />{t("nav.notes")}
+                </span>
+                <span className="mt-1 block text-sm leading-relaxed text-[#65685c]">{t("notes.subtitle")}</span>
+              </span>
+              <ChevronDown className={`h-5 w-5 shrink-0 text-[#3c4f3a] transition-transform duration-300 motion-reduce:transition-none ${teacherNotesOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+            {teacherNotesOpen && (
+              <div id="teacher-notes-panel" className="mt-5">
+                <Suspense fallback={<ViewFallback />}>
+                  <NotesFlashcards key={`notes-${user.id}`} />
+                </Suspense>
+              </div>
+            )}
+          </div>
         </main>
         {profileOpen && (
           <ProfileModal
@@ -579,7 +613,7 @@ export default function App() {
               onClick={() => setShowLanding(true)}
               aria-label={t("landing.backToLanding")}
               title={t("landing.backToLanding")}
-              className="btn-secondary btn-pill min-h-9 px-2.5 py-1 text-[11px] font-medium text-[#4c5044] shadow-none"
+              className="btn-secondary btn-pill min-h-11 px-3 py-1 text-[11px] font-medium text-[#4c5044] shadow-none"
             >
               <ArrowLeft className="h-4 w-4" strokeWidth={1.8} />
               <span className="hidden md:inline">{t("landing.backShort")}</span>
@@ -879,7 +913,7 @@ function HomeView({
           <p className="text-sm font-semibold text-[#2a2d24]">{t("home.todaySignal")}</p>
           <p className="mt-6 text-5xl font-semibold tracking-tight text-[#3c4f3a]">{activeMisconceptions}</p>
           <p className="mt-2 text-sm leading-relaxed text-[#65685c]">{t("home.activeConcepts")}</p>
-          <button type="button" onClick={onTutor} className="btn-quiet mt-6 min-h-10 px-0 text-sm">
+          <button type="button" onClick={onTutor} className="btn-quiet mt-6 min-h-11 px-0 text-sm">
             {t("home.practice")} <ChevronRight className="h-4 w-4" strokeWidth={1.9} />
           </button>
         </Surface>
@@ -897,7 +931,7 @@ function HomeView({
           <ul className="mt-4 space-y-3">{revision.items.slice(0,5).map(item=>(
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e7e2d4] bg-white/60 px-4 py-3">
               <div><p className="text-sm font-semibold text-[#2a2d24]">{item.topic} · {item.status}</p><p className="text-xs text-[#65685c]">{item.description} · {item.overdueDays>0?t("revision.overdue",{count:item.overdueDays}):t("revision.due")}</p></div>
-              <button type="button" onClick={onTutor} className="btn-primary min-h-10 px-4 text-sm">{t("revision.practice")}</button>
+              <button type="button" onClick={onTutor} className="btn-primary min-h-11 px-4 text-sm">{t("revision.practice")}</button>
             </li>))}</ul>)}
       </Surface>
 
@@ -939,7 +973,7 @@ function HomeView({
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight text-[#2a2d24]">{t("home.yourSubjects")}</h2>
-          <button type="button" onClick={onSubjects} className="btn-quiet min-h-10 px-2 text-sm">
+          <button type="button" onClick={onSubjects} className="btn-quiet min-h-11 px-2 text-sm">
             {t("home.viewLibrary")} <ChevronRight className="h-4 w-4" strokeWidth={1.9} />
           </button>
         </div>
@@ -967,7 +1001,7 @@ function HomeView({
                       <button
                         type="button"
                         onClick={() => onSelect(subject)}
-                        className="btn-quiet min-h-9 px-2 text-xs"
+                        className="btn-quiet min-h-11 px-2 text-xs"
                       >
                         {t("subjects.library.openSubject")} <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.9} />
                       </button>
@@ -1109,7 +1143,7 @@ function SubjectsView({
             <Search className="mx-auto h-7 w-7 text-[#3c4f3a]" strokeWidth={1.6} />
             <h3 className="mt-3 text-base font-semibold text-[#2a2d24]">{t("subjects.library.noResultsTitle")}</h3>
             <p className="mt-1 text-xs text-[#65685c]">{t("subjects.library.noResultsCopy")}</p>
-            <button type="button" onClick={() => setQuery("")} className="btn-secondary mt-4 min-h-10 px-4 text-xs">
+            <button type="button" onClick={() => setQuery("")} className="btn-secondary mt-4 min-h-11 px-4 text-xs">
               {t("subjects.library.clearSearch")}
             </button>
           </div>
@@ -1177,10 +1211,10 @@ function SubjectsView({
                   </div>
 
                   <div className="mt-5 grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => { onSelect(subject); onOpenSubject(subject); }} className="btn-secondary min-h-10 px-3 py-2 text-xs">
+                    <button type="button" onClick={() => { onSelect(subject); onOpenSubject(subject); }} className="btn-secondary min-h-11 px-3 py-2 text-xs">
                       {t("subjects.library.openSubject")}
                     </button>
-                    <button type="button" onClick={() => onStartLearning(subject)} className="btn-primary min-h-10 px-3 py-2 text-xs">
+                    <button type="button" onClick={() => onStartLearning(subject)} className="btn-primary min-h-11 px-3 py-2 text-xs">
                       {t("subjects.library.startLearning")}
                     </button>
                   </div>
@@ -1238,7 +1272,7 @@ function SubjectsView({
                 <button
                   type="button"
                   onClick={() => setPendingDeleteSubject(selected)}
-                  className="btn-destructive inline-flex min-h-10 shrink-0 items-center gap-2 self-start rounded-xl px-3 py-2 text-xs font-semibold"
+                  className="btn-destructive inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-xl px-3 py-2 text-xs font-semibold"
                 >
                   <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} /> {t("subjects.library.deleteSubject")}
                 </button>
@@ -1269,7 +1303,7 @@ function SubjectsView({
                             type="button"
                             aria-label={`${t("subjects.library.removeTopic")}: ${topic.title}`}
                             onClick={() => setPendingRemoveTopic({ subjectId: selected.id, topicId: topic.id, title: topic.title })}
-                            className="btn-destructive inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-semibold"
+                            className="btn-destructive inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-semibold"
                           >
                             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
                             <span>{t("subjects.library.removeTopic")}</span>
@@ -1403,7 +1437,7 @@ function TutorView({
             type="button"
             onClick={() => setShowRecommendations((current) => !current)}
             aria-expanded={showRecommendations}
-            className="btn-quiet min-h-10 px-1.5 text-sm"
+            className="btn-quiet min-h-11 px-1.5 text-sm"
           >
             {showRecommendations ? t("tutor.hideRecommendations") : t("tutor.browseRecommendations")}
           </button>
@@ -1483,6 +1517,7 @@ function SettingsView({ user, onLanguage, onDeleted }: { user: AuthUser; onLangu
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const canDelete = password.length > 0 && typed === "DELETE" && !deleting;
+  const deleteDialogRef = useModalFocus<HTMLDivElement>(confirmOpen, () => setConfirmOpen(false), { escapeEnabled: !deleting, lockScroll: true });
 
   async function handleDeleteAccount() {
     if (!canDelete) return;
@@ -1544,13 +1579,14 @@ function SettingsView({ user, onLanguage, onDeleted }: { user: AuthUser; onLangu
         </button>
       </section>
       {confirmOpen && createPortal(
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#2a2d24]/50 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
+        <div ref={deleteDialogRef} tabIndex={-1} className="fixed inset-0 z-[90] flex items-center justify-center bg-[#2a2d24]/50 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
           <div className="w-full max-w-md rounded-[28px] bg-[#FFFDF6] p-6 shadow-2xl">
             <h3 id="delete-account-title" className="text-lg font-semibold text-[#6B3A36]">{t("settings.deleteConfirmTitle")}</h3>
             <p className="mt-2 text-sm leading-relaxed text-[#65685c]">{t("settings.deleteConfirmCopy")}</p>
             <label className="mt-5 block text-sm font-semibold text-[#2a2d24]" htmlFor="delete-password">{t("settings.deletePasswordLabel")}</label>
             <input
               id="delete-password"
+              data-autofocus
               type="password"
               autoComplete="current-password"
               value={password}

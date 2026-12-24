@@ -1,9 +1,5 @@
 @import "tailwindcss";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
 @theme {
   --color-primary-accent: #3c4f3a;
   --color-primary-text: #2a2d24;
@@ -422,7 +418,7 @@ button {
 }
 
 .input-field::placeholder {
-  color: #8b938d;
+  color: #5f6357;
 }
 
 .input-field:focus {
@@ -677,7 +673,7 @@ button {
   border-radius: 1rem;
   background-color: #fbf8f0;
 }
-.auth-input::placeholder { color: #a39e8d; }
+.auth-input::placeholder { color: #6b6e61; }
 .auth-card { animation: auth-card-in 0.6s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
 @keyframes auth-card-in {
   from { opacity: 0; transform: translateY(14px); }
@@ -1218,7 +1214,7 @@ html.tab-hidden .boot-loader__bar-fill {
   --mt-ink: #23261e;
   --mt-ink-2: #4c5044;
   --mt-muted: #6b6e61;
-  --mt-faint: #8a8d7f;
+  --mt-faint: #5f6357; /* CP30: 3.33 -> 6.06 contrast on paper */
   --mt-line: #e4e0d1;
   --mt-line-soft: #efecdf;
   --mt-sage: #3c4f3a;

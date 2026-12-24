@@ -1134,6 +1134,17 @@
     "know": "I know this",
     "learning": "Still learning",
     "noCards": "No flashcards yet. Generate from a note, a topic, or your mistakes.",
-    "error": "Something went wrong. Try again."
+    "error": "Something went wrong. Try again.",
+    "titleLabel": "Title",
+    "textLabel": "Your notes",
+    "topicLabel": "Topic",
+    "loading": "Loading your notes and flashcards…",
+    "loadError": "Could not load your notes and flashcards.",
+    "noNotes": "No notes yet. Paste notes, upload a file, or photograph a page above.",
+    "reviewDone": "Review complete",
+    "reviewDoneCopy": "You reviewed {{count}} flashcards. Nice work — they will come back when they are due.",
+    "reviewAgain": "Review again",
+    "cardFront": "Question",
+    "cardBack": "Answer"
   }
 }

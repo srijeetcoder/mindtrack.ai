@@ -116,7 +116,7 @@ function SyncPill({
           type="button"
           onClick={onRetry}
           disabled={retrying}
-          className="inline-flex min-h-7 items-center gap-1 rounded-full bg-white/70 px-2.5 py-1 font-bold text-[#8a3b2e] transition hover:bg-white disabled:opacity-60"
+          className="inline-flex min-h-11 items-center gap-1 rounded-full bg-white/70 px-2.5 py-1 font-bold text-[#8a3b2e] transition hover:bg-white disabled:opacity-60"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${retrying ? "motion-safe:animate-spin" : ""}`} aria-hidden />
           {t("mock.memoryRetry")}
@@ -350,7 +350,7 @@ function ResultView({
                     type="button"
                     disabled={!onPracticeTopic}
                     onClick={() => onPracticeTopic?.(topic)}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#d8cfb4] bg-[#fbf7ea] px-3 py-1.5 text-sm font-medium text-[#5c4a17] transition enabled:hover:-translate-y-0.5 enabled:hover:shadow-md disabled:cursor-default"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#d8cfb4] bg-[#fbf7ea] px-3 py-1.5 text-sm font-medium text-[#5c4a17] transition enabled:hover:-translate-y-0.5 enabled:hover:shadow-md disabled:cursor-default"
                   >
                     <Sparkles className="h-3.5 w-3.5" aria-hidden />
                     {topic}
@@ -378,7 +378,7 @@ function ResultView({
                 role="tab"
                 aria-selected={filter === id}
                 onClick={() => setFilter(id)}
-                className={`min-h-9 rounded-full px-3.5 capitalize py-1.5 text-sm font-semibold transition ${
+                className={`min-h-11 rounded-full px-3.5 capitalize py-1.5 text-sm font-semibold transition ${
                   filter === id ? "bg-[#3c4f3a] text-white shadow" : "text-[#65685c] hover:text-[#2a2d24]"
                 }`}
               >
@@ -479,7 +479,7 @@ function ResultView({
                       <button
                         type="button"
                         onClick={() => onPracticeTopic(item.topic)}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-[12px] bg-[#3c4f3a] px-3.5 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-[12px] bg-[#3c4f3a] px-3.5 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5"
                       >
                         <Target className="h-4 w-4" aria-hidden />
                         {t("mock.practiceWeak", { topic: item.topic })}
@@ -649,7 +649,7 @@ export function MockExamsView({
             <button
               key={q.id}
               type="button"
-              className={`h-9 w-9 rounded-full border text-xs ${
+              className={`h-11 w-11 rounded-full border text-xs ${
                 i === position ? "border-[#3c4f3a] bg-[#eef0e4]" : ""
               }`}
               onClick={() => setPosition(i)}
@@ -912,7 +912,7 @@ export function MockExamsView({
                 type="button"
                 aria-pressed={!topicIds.length}
                 onClick={() => setTopicIds([])}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-semibold transition motion-safe:active:scale-[.97] ${
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-semibold transition motion-safe:active:scale-[.97] ${
                   !topicIds.length
                     ? "border-[#3c4f3a] bg-[#3c4f3a] text-white shadow-md"
                     : "border-[#e3dfd2] bg-white/70 text-[#65685c] hover:border-[#ccd2b8] hover:text-[#2a2d24]"
@@ -933,7 +933,7 @@ export function MockExamsView({
                         selected ? topicIds.filter((id) => id !== topic.id) : [...topicIds, topic.id],
                       )
                     }
-                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition motion-safe:active:scale-[.97] ${
+                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition motion-safe:active:scale-[.97] ${
                       selected
                         ? "border-[#3c4f3a] bg-[#eef0e4] text-[#2e4034] shadow-sm ring-1 ring-[#3c4f3a]"
                         : "border-[#e3dfd2] bg-white/70 text-[#65685c] hover:border-[#ccd2b8] hover:text-[#2a2d24]"

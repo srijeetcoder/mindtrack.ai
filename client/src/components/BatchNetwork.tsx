@@ -501,7 +501,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   const batchList = (
     <>
       {loading ? <Loading label={t("teacher.loading")} />
-      : batches.length === 0 ? <p className={`mt-3 ${muted}`}>{t("teacher.noBatches")}</p>
+      : batches.length === 0 ? <p className="empty-state mt-3">{t("teacher.noBatches")}</p>
       : (
         <ul className="mt-4 space-y-2">
           {batches.map((batch) => (
@@ -532,7 +532,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
   );
 
   const mistakesList = detailLoading ? <Loading label={t("teacher.loading")} />
-    : mistakes.length === 0 ? <p className={`mt-3 ${muted}`}>{t("teacher.noMistakes")}</p>
+    : mistakes.length === 0 ? <p className="empty-state mt-3">{t("teacher.noMistakes")}</p>
     : (
       <ol className="mt-4 space-y-3">
         {mistakes.map((m, i) => (
@@ -673,7 +673,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
                     <p className="text-sm font-semibold">{mistakes[0].topic} · {t("teacher.studentsAffected", { count: mistakes[0].totalStudents })}</p>
                     <p className="mt-1.5 text-sm leading-relaxed text-[#4c5044]">{mistakes[0].description}</p>
                   </div>
-                ) : <p className={`mt-3 ${muted}`}>{t("teacher.noTopMistake")}</p>}
+                ) : <p className="empty-state mt-3">{t("teacher.noTopMistake")}</p>}
               </section>
               <section className={card}>
                 <h2 className="font-semibold">{t("teacher.quickActions")}</h2>
@@ -738,7 +738,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
             <section className={card} aria-labelledby="teacher-students-title">
               <h2 id="teacher-students-title" className="font-semibold">{t("teacher.students")} ({students.length})</h2>
               {detailLoading ? <Loading label={t("teacher.loading")} />
-              : students.length === 0 ? <p className={`mt-3 ${muted}`}>{t("teacher.noStudents")}</p>
+              : students.length === 0 ? <p className="empty-state mt-3">{t("teacher.noStudents")}</p>
               : (
                 <ul className="mt-4 divide-y divide-[#EFEEE8]">
                   {students.map((student) => (
@@ -794,7 +794,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
               <h2 id="teacher-notes-title" className="flex items-center gap-2 font-semibold"><BookOpen className="h-4 w-4 text-[#3c4f3a]" />{t("teacher.notes")}</h2>
               <p className="mt-1 text-xs text-[#65685c]">{t("teacher.notesCopy")}</p>
               {detailLoading ? <Loading label={t("teacher.loading")} />
-              : materials.length === 0 ? <p className={`mt-3 ${muted}`}>{t("teacher.noNotes")}</p>
+              : materials.length === 0 ? <p className="empty-state mt-3">{t("teacher.noNotes")}</p>
               : (
                 <ul className="mt-4 divide-y divide-[#EFEEE8]">
                   {materials.map((material) => (
@@ -865,7 +865,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
               <section className={card} aria-labelledby="teacher-announce-title">
                 <h2 id="teacher-announce-title" className="flex items-center gap-2 font-semibold"><Megaphone className="h-4 w-4 text-[#3c4f3a]" />{t("teacher.announcements")}</h2>
                 {detailLoading ? <Loading label={t("teacher.loading")} />
-                : announcements.length === 0 ? <p className={`mt-3 ${muted}`}>{t("teacher.noAnnouncements")}</p>
+                : announcements.length === 0 ? <p className="empty-state mt-3">{t("teacher.noAnnouncements")}</p>
                 : (
                   <ul className="mt-4 space-y-3">
                     {[...announcements].reverse().map((m) => (
@@ -888,7 +888,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
 
               <section className={card} aria-labelledby="teacher-direct-title">
                 <h2 id="teacher-direct-title" className="flex items-center gap-2 font-semibold"><MessageCircle className="h-4 w-4 text-[#3c4f3a]" />{t("teacher.directMessages")}</h2>
-                {students.length === 0 ? <p className={`mt-3 ${muted}`}>{t("teacher.noStudents")}</p> : (
+                {students.length === 0 ? <p className="empty-state mt-3">{t("teacher.noStudents")}</p> : (
                   <>
                     <label htmlFor="chat-student" className="mt-4 block text-[13px] font-semibold">{t("teacher.chooseStudent")}</label>
                     <select
@@ -899,7 +899,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
                       {students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                     {detailLoading ? <Loading label={t("teacher.loading")} />
-                    : thread.length === 0 ? <p className={`mt-4 ${muted}`}>{t("teacher.noMessages")}</p>
+                    : thread.length === 0 ? <p className="empty-state mt-4">{t("teacher.noMessages")}</p>
                     : (
                       <ul ref={teacherThreadRef} className="mt-4 space-y-2.5" aria-live="polite">
                         {thread.map((m) => {
@@ -908,7 +908,7 @@ export function TeacherDashboard({ userName }: { userName: string }) {
                             <li key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                               <div className={`max-w-[85%] rounded-2xl px-4 py-3 sm:max-w-[70%] ${mine ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6] text-[#2a2d24]"}`}>
                                 <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed">{m.body}</p>
-                                <p className={`mt-1.5 text-[11px] ${mine ? "text-white/70" : "text-[#65685c]"}`}>
+                                <p className={`mt-1.5 text-[11px] ${mine ? "text-white/85" : "text-[#65685c]"}`}>
                                   {mine ? t("teacher.you") : m.sender.name} · {new Date(m.createdAt).toLocaleString()}
                                   {!mine && !m.readAt ? ` · ${t("teacher.unread")}` : ""}
                                 </p>
@@ -1138,7 +1138,7 @@ export function StudentBatchSection() {
           </p>
         ))}
         {loading ? <Loading label={t("batches.loading")} /> : batches.length === 0 ? (
-          <p className={`mt-4 ${muted}`}>{t("batches.none")}</p>
+          <p className="empty-state mt-4">{t("batches.none")}</p>
         ) : (
           <div className="mt-4 flex flex-wrap items-center gap-2" role="tablist" aria-label={t("batches.selectBatch")}>
             {batches.map((batch) => (
@@ -1177,7 +1177,7 @@ export function StudentBatchSection() {
         <div className="grid gap-5 lg:grid-cols-2">
           <section className={card} aria-labelledby="mates-title">
             <h3 id="mates-title" className="flex items-center gap-2 font-semibold"><Users className="h-5 w-5 text-[#3c4f3a]" />{t("batches.mates")}<span className="text-sm font-normal text-[#65685c]">{t("batches.matesCount", { count: mates.length })}</span></h3>
-            {mates.length === 0 ? <p className={`mt-3 ${muted}`}>{t("batches.matesNone")}</p> : (
+            {mates.length === 0 ? <p className="empty-state mt-3">{t("batches.matesNone")}</p> : (
               <ul className="mt-4 space-y-2">
                 {mates.map((mate) => (
                   <li key={mate.id} className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-[#e3dfd2] bg-[#FFFDF6] px-4 py-2.5">
@@ -1199,7 +1199,7 @@ export function StudentBatchSection() {
 
           <section className={card} aria-labelledby="announce-title">
             <h3 id="announce-title" className="flex items-center gap-2 font-semibold"><Megaphone className="h-5 w-5 text-[#3c4f3a]" />{t("batches.announcements")}</h3>
-            {announcements.length === 0 ? <p className={`mt-3 ${muted}`}>{t("batches.announcementsNone")}</p> : (
+            {announcements.length === 0 ? <p className="empty-state mt-3">{t("batches.announcementsNone")}</p> : (
               <ul className="mt-4 space-y-3">
                 {[...announcements].reverse().map((m) => (
                   <li key={m.id} className="rounded-2xl border border-[#D8DFC9] bg-[#F2F5EA] px-4 py-3">
@@ -1213,7 +1213,7 @@ export function StudentBatchSection() {
 
           <section className={`${card} lg:col-span-2`} aria-labelledby="notes-title">
             <h3 id="notes-title" className="flex items-center gap-2 font-semibold"><NotebookPen className="h-5 w-5 text-[#3c4f3a]" />{t("batches.notes")}</h3>
-            {materials.length === 0 ? <p className={`mt-3 ${muted}`}>{t("batches.notesNone")}</p> : (
+            {materials.length === 0 ? <p className="empty-state mt-3">{t("batches.notesNone")}</p> : (
               <ul className="mt-4 space-y-3">
                 {materials.map((mat) => {
                   const isLink = mat.kind === "LINK" && mat.content && /^https?:\/\//i.test(mat.content.trim());
@@ -1254,7 +1254,7 @@ export function StudentBatchSection() {
           <section className={`${card} lg:col-span-2`} aria-labelledby="messages-title">
             <h3 id="messages-title" className="flex items-center gap-2 font-semibold"><MessageCircle className="h-5 w-5 text-[#3c4f3a]" />{t("batches.messages")}</h3>
             {liveError ? <p role="alert" className="alert-error mt-3 px-4 py-3 text-sm">{t("batches.liveError")}</p> : liveAt && <p role="status" className="mt-3 px-1 text-xs font-medium text-[#65685c]"><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#5a7d4f] align-middle" />{t("batches.liveUpdated", { time: liveAt })}</p>}
-            {thread.length === 0 ? <p className={`mt-3 ${muted}`}>{t("batches.messagesNone")}</p> : (
+            {thread.length === 0 ? <p className="empty-state mt-3">{t("batches.messagesNone")}</p> : (
               <ul ref={studentThreadRef} className="mt-4 space-y-2.5" aria-live="polite">
                 {thread.map((m) => {
                   const mine = m.sender.role === "STUDENT";
@@ -1263,7 +1263,7 @@ export function StudentBatchSection() {
                       <div className={`max-w-[85%] rounded-2xl px-4 py-3 sm:max-w-[70%] ${mine ? "bg-[#3c4f3a] text-white" : "border border-[#e3dfd2] bg-[#FFFDF6]"}`}>
                         {!mine && <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-[#3c4f3a]">{m.sender.name} · {t("batches.teacherLabel")}</p>}
                         <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed">{m.body}</p>
-                        <p className={`mt-1 text-[11px] ${mine ? "text-white/70" : "text-[#65685c]"}`}>{fmtTime(m.createdAt)}</p>
+                        <p className={`mt-1 text-[11px] ${mine ? "text-white/85" : "text-[#65685c]"}`}>{fmtTime(m.createdAt)}</p>
                       </div>
                     </li>
                   );

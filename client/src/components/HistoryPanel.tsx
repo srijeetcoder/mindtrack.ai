@@ -81,7 +81,7 @@ td{padding:9px 10px;border-bottom:1px solid #efecdf;vertical-align:top;color:#4c
 .notes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .note{border:1px solid #e4e0d1;border-left:3px solid #3c4f3a;border-radius:12px;padding:14px 16px;background:#fff}
 .note h3{margin:0 0 6px;font-size:13px}.note p{margin:0;color:#4c5044;font-size:13px}
-footer{margin-top:36px;padding-top:14px;border-top:1px solid #e4e0d1;font-size:11.5px;color:#8a8d7f;display:flex;justify-content:space-between;gap:16px}
+footer{margin-top:36px;padding-top:14px;border-top:1px solid #e4e0d1;font-size:11.5px;color:#5f6357;display:flex;justify-content:space-between;gap:16px}
 section,.tile,.note,.subj,tr{break-inside:avoid}thead{display:table-header-group}
 @media(max-width:640px){.sheet{margin:0;padding:28px 20px}.tiles{grid-template-columns:1fr 1fr}.notes{grid-template-columns:1fr}header{flex-direction:column}.head-meta{text-align:left}}
 @media print{body{background:#fff}.sheet{max-width:none;margin:0;padding:0;box-shadow:none}footer{position:fixed;left:0;right:0;bottom:0;margin:0;background:#fff}}
@@ -244,8 +244,8 @@ ${tile(t("report.mocks"), String(report.mockExams.length), report.mockExams[0]?.
               <p className="mt-0.5 text-xs text-[#65685c]">{t("report.generated")}: {new Date(report.generatedAt).toLocaleString(lang === "bn" ? "bn-IN" : "en-IN")}</p>
             </div>
             <div className="report-actions flex gap-2">
-              <button type="button" onClick={downloadReport} className="btn-secondary min-h-10 px-4 text-sm">{t("report.download")}</button>
-              <button type="button" onClick={printReport} className="btn-primary min-h-10 px-4 text-sm">{t("report.print")}</button>
+              <button type="button" onClick={downloadReport} className="btn-secondary min-h-11 px-4 text-sm">{t("report.download")}</button>
+              <button type="button" onClick={printReport} className="btn-primary min-h-11 px-4 text-sm">{t("report.print")}</button>
             </div>
           </div>
 
@@ -335,7 +335,7 @@ ${tile(t("report.mocks"), String(report.mockExams.length), report.mockExams[0]?.
               <p className="mt-1 text-[13px] leading-relaxed text-[#4c5044]">{report.attempts.accuracy !== null ? t("report.parentNoteBody", { name: report.student?.name ?? "", accuracy: report.attempts.accuracy }) : t("report.parentNoteEmpty")}</p>
             </div>
           </div>
-          <p className="mt-5 border-t border-[#EFEEE8] pt-3 text-[11.5px] text-[#8a8d7f]">{t("report.footer")}</p>
+          <p className="mt-5 border-t border-[#EFEEE8] pt-3 text-[11.5px] text-[#5f6357]">{t("report.footer")}</p>
         </section>
         );
       })()}
@@ -637,7 +637,7 @@ ${tile(t("report.mocks"), String(report.mockExams.length), report.mockExams[0]?.
                           setSyncingId(null);
                         }
                       }}
-                      className="btn-secondary min-h-9 px-3 py-1.5 text-[11px]"
+                      className="btn-secondary min-h-11 px-3 py-1.5 text-[11px]"
                     >
                       {syncingId === a.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                       {syncingId === a.id ? t("history.retrySyncing") : t("history.retrySync")}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GraduationCap, Loader2, Lock, School, Sparkles, X } from "lucide-react";
 import { api, type AvatarColor, type UserProfile } from "../lib/api";
+import { useModalFocus } from "../lib/useModalFocus";
 
 /**
  * CP25 profiles: avatar chip, view/edit modal, and the incomplete-profile
@@ -14,7 +15,7 @@ export const AVATAR_COLORS: AvatarColor[] = [
 ];
 
 const AVATAR_BG: Record<AvatarColor, string> = {
-  sage: "#3c4f3a", gold: "#b98a2f", clay: "#b0563a", sky: "#4a7396",
+  sage: "#3c4f3a", gold: "#8a6414", clay: "#b0563a", sky: "#4a7396",
   plum: "#7a4a6e", teal: "#2f7a72", rose: "#b04a5e", slate: "#5a6472",
 };
 
@@ -110,18 +111,13 @@ export function ProfileModal({
     return () => { alive = false; };
   }, [userId, isSelf, t]);
 
+  // CP30: initial focus, Tab trap, Escape, focus return.
+  const dialogRef = useModalFocus<HTMLDivElement>(true, onClose);
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, []);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -156,6 +152,7 @@ export function ProfileModal({
 
   return (
     <div
+      ref={dialogRef} tabIndex={-1}
       className="fixed inset-0 z-[90] flex items-end justify-center bg-[#2a2d24]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}

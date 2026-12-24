@@ -157,7 +157,7 @@ export function RecommendedSubjects({
                   if (saved && onOpenSaved) onOpenSaved(saved);
                   else onCreate({ ...item, name: item.name });
                 }}
-                className="btn-secondary min-h-10 px-3 py-2 text-xs"
+                className="btn-secondary min-h-11 px-3 py-2 text-xs"
               >
                 {t("subjects.catalog.openSaved")}
               </button>
@@ -167,7 +167,7 @@ export function RecommendedSubjects({
                   selectCatalogItem(item);
                   onCreate(item);
                 }}
-                className="btn-quiet min-h-10 px-2.5 py-2 text-xs"
+                className="btn-quiet min-h-11 px-2.5 py-2 text-xs"
               >
                 {t("subjects.catalog.addCopy")}
               </button>
@@ -180,14 +180,14 @@ export function RecommendedSubjects({
                   selectCatalogItem(item);
                   onCreate(item);
                 }}
-                className="btn-secondary min-h-10 px-3 py-2 text-xs"
+                className="btn-secondary min-h-11 px-3 py-2 text-xs"
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={1.9} /> {t("subjects.catalog.setup")}
               </button>
               <button
                 type="button"
                 onClick={() => selectCatalogItem(item)}
-                className="btn-quiet min-h-10 px-2.5 py-2 text-xs"
+                className="btn-quiet min-h-11 px-2.5 py-2 text-xs"
               >
                 {t("subjects.recommended.details")}
               </button>
@@ -377,7 +377,7 @@ export function RecommendedSubjects({
                 key={`list-${subject.id}`}
                 onClick={() => setSelectedKey(subject.id as CatalogKey)}
                 aria-pressed={isSelected}
-                className={`min-h-10 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] focus-visible:ring-offset-2 ${
+                className={`min-h-11 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a] focus-visible:ring-offset-2 ${
                   isSelected
                     ? "bg-[#3c4f3a] text-white"
                     : "border border-transparent bg-[#F5F4EF] text-[#65685c] hover:border-[#dde0cd] hover:text-[#2a2d24]"
@@ -431,7 +431,7 @@ export function RecommendedSubjects({
               <Search className="mx-auto h-7 w-7 text-[#3c4f3a]" strokeWidth={1.6} />
               <p className="mt-3 text-sm font-semibold text-[#2a2d24]">{t("subjects.catalog.noResults")}</p>
               <p className="mt-1 text-xs text-[#65685c]">{t("subjects.catalog.emptyQueryHint")}</p>
-              <button type="button" onClick={() => setCatalogQuery("")} className="btn-secondary mt-4 min-h-10 px-4 text-xs">
+              <button type="button" onClick={() => setCatalogQuery("")} className="btn-secondary mt-4 min-h-11 px-4 text-xs">
                 {t("common.clearSearch")}
               </button>
             </div>

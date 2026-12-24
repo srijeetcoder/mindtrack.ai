@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import en from "../locales/en.json";
 import bn from "../locales/bn.json";
 import { api, type Subject } from "../lib/api";
+import { useModalFocus } from "../lib/useModalFocus";
 import type { RecommendedSubject } from "./RecommendedSubjects";
 
 type CatalogKey = keyof typeof en.subjects.catalog.items;
@@ -62,19 +63,14 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
     setError("");
   }, [open, preset]);
 
+  // CP30: initial focus (subject name), Tab trap, Escape, focus return.
+  const dialogRef = useModalFocus<HTMLDivElement>(open, onClose, { escapeEnabled: !loading });
   useEffect(() => {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !loading) onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, loading, onClose]);
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [open]);
 
   const duplicateSubject = useMemo(() => {
     const normalized = name.trim().toLowerCase();
@@ -175,6 +171,8 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center smooth-scroll overflow-y-auto bg-[#2a2d24]/45 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
@@ -250,6 +248,7 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
                 {t("subjects.setup.name")}
                 <input
                   required
+                  data-autofocus
                   value={name}
                   onChange={(e) => { setName(e.target.value); setDuplicateAcknowledged(false); }}
                   placeholder={t("subjects.setup.namePlaceholder")}
