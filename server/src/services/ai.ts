@@ -97,6 +97,12 @@ export interface TranslateContentInput {
   items: Array<{ key: string; text: string }>;
 }
 
+export const notesAnalysisSchema=z.object({
+ summary:z.string().min(1).max(2000),keyConcepts:z.array(z.string().max(300)).max(12).default([]),
+ commonTraps:z.array(z.string().max(300)).max(8).default([]),practiceQuestions:z.array(z.string().max(500)).max(8).default([]),
+ extractedText:z.string().max(20000).default(""),extractedQuestion:z.string().max(2000).nullable().default(null),
+ hint:z.string().max(1000).nullable().default(null),solutionSteps:z.array(z.string().max(500)).max(10).default([])});
+export type NotesAnalysis=z.infer<typeof notesAnalysisSchema>;
 export interface AIProvider {
   generateMockQuestions?(input: { subject: string; topics: string[]; count: number; difficulty: "EASY" | "MEDIUM" | "HARD" }): Promise<unknown>;
   generateQuestion(input: GenerateQuestionInput): Promise<GeneratedQuestion>;
@@ -104,6 +110,8 @@ export interface AIProvider {
   evaluateTeachBack?(input: EvaluateTeachBackInput): Promise<TeachBackEvaluation>;
   translateContent?(input: TranslateContentInput): Promise<ContentTranslation[]>;
   extractQuestionImage?(input:{mimeType:string;imageBase64:string;language:"en"|"bn"}):Promise<{questionText:string;topic:string}>;
+  analyzeNotes?(input:{text?:string;mimeType?:string;imageBase64?:string;language:"en"|"bn"}):Promise<NotesAnalysis>;
+  generateFlashcards?(input:{sourceText:string;topic:string;count:number;language:"en"|"bn"}):Promise<Array<{front:string;back:string;topic:string}>>;
 }
 
 const GENERATED_QUESTION_JSON_SCHEMA = {
@@ -290,9 +298,57 @@ function generationConfig(task: Parameters<typeof generationTuning>[0]) {
   return { temperature: t.temperature, max_output_tokens: t.maxOutputTokens, thinking_level: t.thinkingLevel };
 }
 
+
+/**
+ * CP29 optional free-tier provider fallback (text tasks only).
+ * Geniffy is memory, independent of the LLM provider. No key is required:
+ * providers activate only when BOTH key + model env vars are set, and are
+ * tried in order after Gemini fails with 429/5xx/unavailable. Vision stays
+ * Gemini-only (image notes/picture) unless OPENROUTER_VISION_MODEL is set
+ * with OPENROUTER_API_KEY. Output is JSON-parsed + Zod-validated by callers.
+ */
+interface FallbackProvider { name: string; url: string; key: string; model: string }
+export function fallbackProviders(): FallbackProvider[] {
+  const defs: Array<[string, string, string | undefined, string | undefined]> = [
+    ["groq", "https://api.groq.com/openai/v1/chat/completions", process.env.GROQ_API_KEY, process.env.GROQ_MODEL],
+    ["cerebras", "https://api.cerebras.ai/v1/chat/completions", process.env.CEREBRAS_API_KEY, process.env.CEREBRAS_MODEL],
+    ["openrouter", "https://openrouter.ai/api/v1/chat/completions", process.env.OPENROUTER_API_KEY, process.env.OPENROUTER_MODEL],
+    ["mistral", "https://api.mistral.ai/v1/chat/completions", process.env.MISTRAL_API_KEY, process.env.MISTRAL_MODEL],
+    ["github-models", "https://models.github.ai/inference/chat/completions", process.env.GITHUB_MODELS_TOKEN, process.env.GITHUB_MODELS_MODEL],
+  ];
+  const out = defs.filter((d) => d[2]?.trim() && d[3]?.trim())
+    .map(([name, url, key, model]) => ({ name, url, key: key!.trim(), model: model!.trim() }));
+  if (process.env.CLOUDFLARE_API_TOKEN?.trim() && process.env.CLOUDFLARE_ACCOUNT_ID?.trim() && process.env.CLOUDFLARE_MODEL?.trim()) {
+    out.push({ name: "cloudflare", url: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID.trim()}/ai/v1/chat/completions`, key: process.env.CLOUDFLARE_API_TOKEN.trim(), model: process.env.CLOUDFLARE_MODEL.trim() });
+  }
+  return out;
+}
+export async function fallbackJson(prompt: string): Promise<unknown> {
+  let lastError: unknown = new Error("No fallback provider configured");
+  for (const provider of fallbackProviders()) {
+    try {
+      const res = await fetch(provider.url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${provider.key}` },
+        body: JSON.stringify({ model: provider.model, temperature: 0.2, max_tokens: 1800,
+          response_format: { type: "json_object" },
+          messages: [{ role: "system", content: "Return ONLY valid JSON matching the requested fields." }, { role: "user", content: prompt }] }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) throw new Error(`${provider.name} ${res.status}`);
+      const data = await res.json() as { choices?: Array<{ message?: { content?: string } }> };
+      const text = data.choices?.[0]?.message?.content ?? "";
+      return JSON.parse(text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, ""));
+    } catch (err) { lastError = err; }
+  }
+  throw lastError;
+}
+const isRateOrUnavailable = (err: unknown) => /429|rate limit|resource exhausted|unavailable|503|502/i.test(err instanceof Error ? err.message : String(err));
+
 export class GeminiProvider implements AIProvider {
   private readonly client: GoogleGenAI;
   private readonly model: string;
+  private readonly liteModel: string;
 
   constructor(apiKey?: string, model?: string) {
     const key = apiKey ?? process.env.GEMINI_API_KEY;
@@ -302,6 +358,8 @@ export class GeminiProvider implements AIProvider {
     // Uses Google Gemini Developer API (not Vertex AI) with v1beta for response_mime_type support
     this.client = new GoogleGenAI({ apiKey: key, apiVersion: "v1beta" });
     this.model = model ?? process.env.LLM_MODEL ?? "gemini-4-hydrogen";
+    // CP29 free-tier routing: cheap/fast model for extraction + flashcards.
+    this.liteModel = process.env.GEMINI_LITE_MODEL ?? "gemini-3.5-flash-lite";
   }
 
   private async createInteraction(params: Parameters<GoogleGenAI["interactions"]["create"]>[0]) {
@@ -372,6 +430,35 @@ export class GeminiProvider implements AIProvider {
       if(!parsed.questionText?.trim()) throw new Error("No question text found in image");
       return {questionText:parsed.questionText.trim(),topic:(parsed.topic||"Photo question").trim()};
     }catch(err){this.handleApiError(err)}
+  }
+
+  async analyzeNotes(input:{text?:string;mimeType?:string;imageBase64?:string;language:"en"|"bn"}):Promise<NotesAnalysis>{
+    const schema={type:"object",properties:{summary:{type:"string"},keyConcepts:{type:"array",items:{type:"string"}},commonTraps:{type:"array",items:{type:"string"}},practiceQuestions:{type:"array",items:{type:"string"}},extractedText:{type:"string"},extractedQuestion:{type:["string","null"]},hint:{type:["string","null"]},solutionSteps:{type:"array",items:{type:"string"}}},required:["summary","keyConcepts","commonTraps","practiceQuestions","extractedText","extractedQuestion","hint","solutionSteps"]};
+    const prompt=`Analyze these study notes${input.imageBase64?" from the image (transcribe visible text into extractedText)":""}. Summary <=120 words. Key concepts, common traps students fall into, practice questions. If a question is present, extractedQuestion + one hint (not full answer first) + solutionSteps. Ground only in the notes; do not invent. Language: ${input.language==="bn"?"Bengali":"English"}.`;
+    const contents:unknown[]=[{text:prompt}];
+    if(input.text) contents.push({text:input.text.slice(0,30000)});
+    if(input.imageBase64&&input.mimeType) contents.push({inlineData:{mimeType:input.mimeType,data:input.imageBase64}});
+    try{
+      const r=await withRetry(async()=>this.client.models.generateContent({model:this.liteModel,contents:contents as never,config:{responseMimeType:"application/json",responseSchema:schema as never,temperature:0.2,maxOutputTokens:1800,thinkingConfig:{thinkingLevel:"low" as never}}}),{label:"gemini-notes"});
+      return notesAnalysisSchema.parse(JSON.parse(r.text??"{}"));
+    }catch(err){
+      if(!input.imageBase64 && isRateOrUnavailable(err) && fallbackProviders().length){
+        return notesAnalysisSchema.parse(await fallbackJson(`${prompt}\nNotes:\n${(input.text??"").slice(0,30000)}\nJSON fields: summary,keyConcepts[],commonTraps[],practiceQuestions[],extractedText,extractedQuestion,hint,solutionSteps[]`));
+      }
+      this.handleApiError(err)}
+  }
+  async generateFlashcards(input:{sourceText:string;topic:string;count:number;language:"en"|"bn"}){
+    const schema={type:"object",properties:{cards:{type:"array",items:{type:"object",properties:{front:{type:"string"},back:{type:"string"},topic:{type:"string"}},required:["front","back","topic"]}}},required:["cards"]};
+    try{
+      const r=await withRetry(async()=>this.client.models.generateContent({model:this.liteModel,contents:`Create exactly ${input.count} flashcards about ${input.topic} from this source. Front: short question. Back: concise answer <=40 words. Language ${input.language}. Source:\n${input.sourceText.slice(0,12000)}`,config:{responseMimeType:"application/json",responseSchema:schema as never,temperature:0.3,maxOutputTokens:1500,thinkingConfig:{thinkingLevel:"minimal" as never}}}),{label:"gemini-cards"});
+      const parsed=JSON.parse(r.text??"{}") as {cards?:Array<{front:string;back:string;topic:string}>};
+      return (parsed.cards??[]).filter(c=>c.front?.trim()&&c.back?.trim()).slice(0,input.count);
+    }catch(err){
+      if(isRateOrUnavailable(err) && fallbackProviders().length){
+        const parsed=await fallbackJson(`Create exactly ${input.count} flashcards about ${input.topic}. JSON {"cards":[{"front","back","topic"}]}. Language ${input.language}. Source:\n${input.sourceText.slice(0,12000)}`) as {cards?:Array<{front:string;back:string;topic:string}>};
+        return (parsed.cards??[]).filter(c=>c.front?.trim()&&c.back?.trim()).slice(0,input.count);
+      }
+      this.handleApiError(err)}
   }
   async generateQuestion(input: GenerateQuestionInput): Promise<GeneratedQuestion> {
     const langInstruction =

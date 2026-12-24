@@ -11,6 +11,7 @@ import memoryRouter from "./routes/memory.js";
 import teacherRouter from "./routes/teacher.js";
 import peerChatRouter from "./routes/peerChat.js";
 import profileRouter from "./routes/profile.js";
+import notesRouter from "./routes/notes.js";
 import subjectRouter from "./routes/subject.js";
 import studyPlanRouter from "./routes/studyPlan.js";
 import mockExamRouter from "./routes/mockExam.js";
@@ -83,6 +84,7 @@ app.use(
   })
 );
 app.use("/api/tutor/extract-question", express.json({ limit: "5mb" }));
+app.use("/api/notes", express.json({ limit: "5mb" }));
 app.use(express.json({ limit: "256kb" }));
 
 // Rate limits (in-memory sliding windows; see services/rateLimit.ts).
@@ -96,7 +98,7 @@ const aiLimiter = createRateLimiter({ limit: isTestEnv ? 100_000 : 30, windowMs:
 const HEALTH_PATHS = new Set(["/healthz", "/readyz", "/api/health"]);
 
 function isAiEndpoint(req: Request): boolean {
-  if (req.path.startsWith("/api/tutor")) return true;
+  if (req.path.startsWith("/api/tutor") || req.path.startsWith("/api/notes")) return true;
   if (req.path.startsWith("/api/memory") || req.path.startsWith("/api/videos")) return true;
   if (req.method === "POST" && /^\/api\/subjects\/[^/]+\/analyze/.test(req.path)) return true;
   if (req.method === "POST" && /^\/api\/teacher\/batches\/[^/]+\/materials$/.test(req.path)) return true;
@@ -155,7 +157,7 @@ function wrapAsyncRoutes(router: { stack?: Array<{ route?: { stack: Array<{ hand
     }
   }
 }
-[authRouter, tutorRouter, memoryRouter, teacherRouter, peerChatRouter, profileRouter, subjectRouter, studyPlanRouter, mockExamRouter, videosRouter, accountRouter, adminRouter]
+[authRouter, tutorRouter, memoryRouter, teacherRouter, peerChatRouter, profileRouter, notesRouter, subjectRouter, studyPlanRouter, mockExamRouter, videosRouter, accountRouter, adminRouter]
   .forEach((r) => wrapAsyncRoutes(r as never));
 
 app.use(blockJudgeMutations);
@@ -165,6 +167,7 @@ app.use("/api/memory", memoryRouter);
 app.use("/api/teacher", teacherRouter);
 app.use("/api/peer-chat", peerChatRouter);
 app.use("/api/profile", profileRouter);
+app.use("/api/notes", notesRouter);
 app.use("/api/subjects", subjectRouter);
 app.use("/api/study-plans", studyPlanRouter);
 app.use("/api/mock-exams", mockExamRouter);

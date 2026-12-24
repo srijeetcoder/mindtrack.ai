@@ -56,6 +56,8 @@ export async function executeForgetMe(
     prisma.peerMessage.deleteMany({ where: { OR: [{ senderId: studentId }, { recipientId: studentId }] } }),
     prisma.userKey.deleteMany({ where: { userId: studentId } }),
     prisma.profile.deleteMany({ where: { userId: studentId } }),
+    prisma.flashcard.deleteMany({ where: { ownerId: studentId } }),
+    prisma.note.deleteMany({ where: { ownerId: studentId } }),
     prisma.batchMessage.deleteMany({ where: { OR: [{ senderId: studentId }, { recipientId: studentId }] } }),
     prisma.batch.deleteMany({ where: { teacherId: studentId } }),
     prisma.user.delete({ where: { id: studentId } }),

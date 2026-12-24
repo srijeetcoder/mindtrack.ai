@@ -45,6 +45,7 @@ const SubjectSetupModal = lazyWithReload(() => import("./components/SubjectSetup
 const StudyPlanView = lazyWithReload(() => import("./components/StudyPlanView").then((m) => ({ default: m.StudyPlanView })));
 const BatchNetworkTeacher = lazyWithReload(() => import("./components/BatchNetwork").then((m) => ({ default: m.TeacherDashboard })));
 const StudentBatchSection = lazyWithReload(() => import("./components/BatchNetwork").then((m) => ({ default: m.StudentBatchSection })));
+const NotesFlashcards = lazyWithReload(() => import("./components/NotesFlashcards").then((m) => ({ default: m.NotesFlashcards })));
 const PeerChat = lazyWithReload(() => import("./components/PeerChat").then((m) => ({ default: m.PeerChat })));
 const TopicSuggestionPanel = lazyWithReload(() => import("./components/TopicSuggestionPanel").then((m) => ({ default: m.TopicSuggestionPanel })));
 
@@ -55,12 +56,13 @@ import { api, ApiError, getStoredToken, setStoredToken, type AuthUser, type Dash
 import { ProfileAvatar, ProfileBanner, ProfileModal } from "./components/Profile";
 import { asLanguage, formatDate, prefersReducedMotion, scrollToSection } from "./lib/format";
 
-type Screen = "home" | "subjects" | "tutor" | "plan" | "mock" | "progress" | "memory" | "batch" | "chat" | "settings";
+type Screen = "home" | "subjects" | "tutor" | "notes" | "plan" | "mock" | "progress" | "memory" | "batch" | "chat" | "settings";
 
 const navItems: Array<{ id: Screen; label: string; icon: typeof Compass }> = [
   { id: "home", label: "nav.home", icon: LayoutDashboard },
   { id: "subjects", label: "nav.subjects", icon: BookOpen },
   { id: "tutor", label: "nav.tutor", icon: Brain },
+  { id: "notes", label: "nav.notes", icon: BookOpen },
   { id: "plan", label: "nav.plan", icon: Target },
   { id: "mock", label: "nav.mock", icon: Target },
   { id: "progress", label: "nav.progress", icon: BarChart3 },
@@ -504,6 +506,7 @@ export default function App() {
           </div>
           <Suspense fallback={<ViewFallback />}>
             <BatchNetworkTeacher key={user.id} userName={user.name} />
+            <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 sm:px-6 lg:px-8"><NotesFlashcards key={`notes-${user.id}`} /></div>
           </Suspense>
         </main>
         {profileOpen && (
@@ -761,6 +764,7 @@ export default function App() {
             </Suspense>
           )}
 
+          {screen === "notes" && <Suspense fallback={<ViewFallback />}><NotesFlashcards key={user.id} /></Suspense>}
           {screen === "batch" && <Suspense fallback={<ViewFallback />}><StudentBatchSection key={user.id} /></Suspense>}
           {screen === "chat" && <Suspense fallback={<ViewFallback />}><PeerChat key={user.id} userId={user.id} /></Suspense>}
           {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} onDeleted={logout} />}

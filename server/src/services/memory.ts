@@ -331,3 +331,9 @@ export async function recall_batch_context(
   const batchMem = batch_space_for(batchId);
   return withRetry(() => batchMem.context(questionOrTopic), { label: "geniffy-context" });
 }
+
+export async function add_note_memory(ownerId: string, batchId: string | null, title: string, text: string): Promise<void> {
+  const mem = batchId ? batch_space_for(batchId) : space_for(ownerId);
+  const source = await mem.memories.add({ text: `Study notes analysis: ${title}\n\n${text}`, title, labels: { channel: "notes-analysis" } });
+  await withRetry(() => mem.sources.wait(source.id), { label: "geniffy-wait" });
+}

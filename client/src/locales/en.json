@@ -174,7 +174,8 @@
     "settings": "Settings",
     "mock": "Mock Exams",
     "batch": "My Batch",
-    "chat": "Chat"
+    "chat": "Chat",
+    "notes": "Notes & Flashcards"
   },
   "auth": {
     "loginTab": "Sign In",
@@ -1106,5 +1107,33 @@
     "saving": "Saving…",
     "saveError": "Could not save your profile. Please try again.",
     "saved": "Profile saved"
+  },
+  "notes": {
+    "title": "Notes & picture analysis",
+    "subtitle": "Paste notes, upload .txt/.md, or photograph a page or question. AI summarizes, finds traps, and saves it to memory.",
+    "titlePlaceholder": "Title (e.g. Fractions revision)",
+    "textPlaceholder": "Paste your notes here…",
+    "analyze": "Analyze notes",
+    "upload": "Upload file or photo",
+    "fileHint": ".txt/.md or JPEG/PNG/WebP photo under 3 MB. PDF is not supported yet.",
+    "pdfUnsupported": "PDF notes are not supported yet. Upload .txt/.md text or a photo of the page.",
+    "fileError": "Use a .txt/.md file or a JPEG/PNG/WebP photo under 3 MB.",
+    "untitled": "My notes",
+    "question": "Question found",
+    "hint": "Hint",
+    "concepts": "Key concepts",
+    "traps": "Common traps",
+    "practice": "Practice questions",
+    "makeCards": "Make flashcards",
+    "flashcards": "Flashcards",
+    "due": "{{count}} due for review",
+    "topicPlaceholder": "Topic for flashcards",
+    "fromTopic": "From topic",
+    "fromMistakes": "From my mistakes",
+    "flip": "Tap to flip",
+    "know": "I know this",
+    "learning": "Still learning",
+    "noCards": "No flashcards yet. Generate from a note, a topic, or your mistakes.",
+    "error": "Something went wrong. Try again."
   }
 }

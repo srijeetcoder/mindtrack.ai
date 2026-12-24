@@ -67,6 +67,8 @@ model User {
   profile            Profile?
   sentPeerMessages   PeerMessage[] @relation("SentPeerMessages")
   receivedPeerMessages PeerMessage[] @relation("ReceivedPeerMessages")
+  notes Note[] @relation("OwnedNotes")
+  flashcards Flashcard[] @relation("OwnedFlashcards")
 }
 
 model Batch {
@@ -86,6 +88,7 @@ model Batch {
   subjects           Subject[]
   messages           BatchMessage[]
   peerMessages       PeerMessage[]
+  notes              Note[]
 }
 
 model Enrollment {
@@ -605,4 +608,47 @@ model Profile {
   profileCompletedAt DateTime?
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
+}
+
+// CP29 notes AI + flashcards. JSON-string arrays for SQLite/Postgres parity.
+model Note {
+  id String @id @default(cuid())
+  ownerId String
+  owner User @relation("OwnedNotes", fields:[ownerId], references:[id], onDelete:Cascade)
+  batchId String?
+  batch Batch? @relation(fields:[batchId], references:[id], onDelete:Cascade)
+  title String
+  sourceType String @default("TEXT") // TEXT | IMAGE
+  contentText String
+  contentHash String
+  summary String
+  keyConcepts String @default("[]")
+  commonTraps String @default("[]")
+  practiceQuestions String @default("[]")
+  extractedQuestion String?
+  hint String?
+  solutionSteps String @default("[]")
+  geniffyStatus String @default("pending")
+  createdAt DateTime @default(now())
+  flashcards Flashcard[]
+  @@unique([ownerId, contentHash])
+  @@index([batchId, createdAt])
+}
+model Flashcard {
+  id String @id @default(cuid())
+  ownerId String
+  owner User @relation("OwnedFlashcards", fields:[ownerId], references:[id], onDelete:Cascade)
+  noteId String?
+  note Note? @relation(fields:[noteId], references:[id], onDelete:SetNull)
+  front String
+  back String
+  topic String @default("")
+  source String @default("topic") // note | misconceptions | topic | picture
+  intervalDays Int @default(0)
+  reviews Int @default(0)
+  lapses Int @default(0)
+  dueAt DateTime @default(now())
+  lastReviewedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([ownerId, dueAt])
 }

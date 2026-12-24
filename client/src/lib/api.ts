@@ -702,6 +702,20 @@ export const api = {
   submitMockExam(id: string) {
     return apiFetch<MockExamResult>(`/api/mock-exams/${id}/submit`, { method: "POST" });
   },
+  createNote(payload: { title: string; text?: string; mimeType?: string; imageBase64?: string; language: "en" | "bn" }) {
+    return apiFetch<{ note: StudyNote; cached: boolean }>("/api/notes", { method: "POST", body: JSON.stringify(payload) });
+  },
+  listNotes() { return apiFetch<{ notes: StudyNote[] }>("/api/notes"); },
+  noteFlashcards(id: string, language: "en" | "bn") {
+    return apiFetch<{ flashcards: Flashcard[]; cached: boolean }>(`/api/notes/${id}/flashcards`, { method: "POST", body: JSON.stringify({ language }) });
+  },
+  listFlashcards() { return apiFetch<{ flashcards: Flashcard[] }>("/api/notes/flashcards/list"); },
+  generateFlashcards(payload: { source: "topic" | "misconceptions"; topic?: string; language: "en" | "bn" }) {
+    return apiFetch<{ flashcards: Flashcard[] }>("/api/notes/flashcards/generate", { method: "POST", body: JSON.stringify(payload) });
+  },
+  reviewFlashcard(id: string, result: "know" | "learning") {
+    return apiFetch<{ flashcard: Flashcard }>(`/api/notes/flashcards/${id}/review`, { method: "PATCH", body: JSON.stringify({ result }) });
+  },
   retryMockExamMemory(id: string) {
     return apiFetch<{ status: string; geniffySyncStatus?: string }>(
       `/api/mock-exams/${id}/memory/retry`,
@@ -741,3 +755,6 @@ export type MockExamResult = {
     response?: string | null;
   }>;
 };
+
+export interface StudyNote { id: string; title: string; sourceType: string; summary: string; keyConcepts: string[]; commonTraps: string[]; practiceQuestions: string[]; extractedQuestion: string | null; hint: string | null; solutionSteps: string[]; geniffyStatus: string; createdAt: string }
+export interface Flashcard { id: string; front: string; back: string; topic: string; source: string; intervalDays: number; dueAt: string; reviews: number }
