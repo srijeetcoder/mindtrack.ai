@@ -4,7 +4,7 @@ import { MathText } from "./components/MathText";
 import {
   BarChart3, BookOpen, Brain, ChevronRight, CircleUserRound, Compass, FolderPlus,
   ArrowLeft, GraduationCap, History, Languages, LayoutDashboard, LogOut, Plus, RotateCcw, Search,
-  Settings, Sparkles, Target, Trash2, Users, X,
+  Settings, Sparkles, Target, Trash2, Users, X, MessageCircle,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { BootLoader } from "./components/BootLoader";
@@ -45,6 +45,7 @@ const SubjectSetupModal = lazyWithReload(() => import("./components/SubjectSetup
 const StudyPlanView = lazyWithReload(() => import("./components/StudyPlanView").then((m) => ({ default: m.StudyPlanView })));
 const BatchNetworkTeacher = lazyWithReload(() => import("./components/BatchNetwork").then((m) => ({ default: m.TeacherDashboard })));
 const StudentBatchSection = lazyWithReload(() => import("./components/BatchNetwork").then((m) => ({ default: m.StudentBatchSection })));
+const PeerChat = lazyWithReload(() => import("./components/PeerChat").then((m) => ({ default: m.PeerChat })));
 const TopicSuggestionPanel = lazyWithReload(() => import("./components/TopicSuggestionPanel").then((m) => ({ default: m.TopicSuggestionPanel })));
 
 function ViewFallback() {
@@ -53,7 +54,7 @@ function ViewFallback() {
 import { api, ApiError, getStoredToken, setStoredToken, type AuthUser, type DashboardResponse, type MistakeReplayResponse, type RevisionQueueResponse, type Subject } from "./lib/api";
 import { asLanguage, formatDate, prefersReducedMotion, scrollToSection } from "./lib/format";
 
-type Screen = "home" | "subjects" | "tutor" | "plan" | "mock" | "progress" | "memory" | "batch" | "settings";
+type Screen = "home" | "subjects" | "tutor" | "plan" | "mock" | "progress" | "memory" | "batch" | "chat" | "settings";
 
 const navItems: Array<{ id: Screen; label: string; icon: typeof Compass }> = [
   { id: "home", label: "nav.home", icon: LayoutDashboard },
@@ -64,6 +65,7 @@ const navItems: Array<{ id: Screen; label: string; icon: typeof Compass }> = [
   { id: "progress", label: "nav.progress", icon: BarChart3 },
   { id: "memory", label: "nav.memory", icon: History },
   { id: "batch", label: "nav.batch", icon: Users },
+  { id: "chat", label: "nav.chat", icon: MessageCircle },
   { id: "settings", label: "nav.settings", icon: Settings },
 ];
 
@@ -696,7 +698,8 @@ export default function App() {
             </Suspense>
           )}
 
-          {screen === "batch" && <Suspense fallback={<ViewFallback />}><StudentBatchSection /></Suspense>}
+          {screen === "batch" && <Suspense fallback={<ViewFallback />}><StudentBatchSection key={user.id} /></Suspense>}
+          {screen === "chat" && <Suspense fallback={<ViewFallback />}><PeerChat key={user.id} userId={user.id} /></Suspense>}
           {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} onDeleted={logout} />}
           </div>
           {tutorVisited && (

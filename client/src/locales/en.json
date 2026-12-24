@@ -160,7 +160,8 @@
     "memory": "What MindTrack Remembers",
     "settings": "Settings",
     "mock": "Mock Exams",
-    "batch": "My Batch"
+    "batch": "My Batch",
+    "chat": "Chat"
   },
   "auth": {
     "loginTab": "Sign In",
@@ -999,5 +1000,25 @@
     "subjects": "Subjects",
     "mocks": "Mock exams",
     "generated": "Generated"
+  },
+  "peerChat": {
+    "title": "Chat with batchmates",
+    "copy": "End-to-end encrypted. Only you and your batchmate can read these messages — your teacher cannot, and the server stores only ciphertext.",
+    "deviceWarning": "Your private key stays on this device/browser. Clearing site data or switching device means old messages cannot be decrypted there.",
+    "loading": "Loading chat…",
+    "noBatch": "Join a batch first to chat with batchmates.",
+    "noPeers": "No batchmates yet. When classmates join your batch, they appear here.",
+    "choosePeer": "Choose a batchmate",
+    "peerNoKey": "has not opened Chat yet, so encryption keys are not ready. Ask them to open Chat once.",
+    "noMessages": "No messages yet. Say hello.",
+    "placeholder": "Message your batchmate…",
+    "send": "Send",
+    "sending": "Sending…",
+    "unread": "unread",
+    "you": "You",
+    "loadError": "Could not load chat. Please refresh.",
+    "sendError": "Could not send. Please try again.",
+    "decryptError": "Could not decrypt on this device.",
+    "encrypted": "Encrypted"
   }
 }

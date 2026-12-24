@@ -779,8 +779,12 @@ export function StudentBatchSection() {
   const fmtTime = (iso: string) => new Date(iso).toLocaleString(i18n.language === "bn" ? "bn-IN" : "en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
   const loadBatches = useCallback(async (keepId?: string) => {
-    const { batches: list } = await api.myBatches();
-    setBatches(list);
+    let { batches: list } = await api.myBatches();
+    if (list.length === 0) { // one retry: fresh join/account switch can race
+      await new Promise((r) => setTimeout(r, 800));
+      list = (await api.myBatches()).batches;
+    }
+    setBatches((prev) => (list.length === 0 && prev.length > 0 ? prev : list));
     setSelectedId((prev) => keepId ?? (prev && list.some((b) => b.id === prev) ? prev : list[0]?.id ?? null));
     return list;
   }, []);
@@ -835,7 +839,7 @@ export function StudentBatchSection() {
     const [list, m, n, msg] = await Promise.allSettled([
       api.myBatches(), api.batchMates(batchId), api.batchMaterials(batchId), api.batchMessages(batchId),
     ]);
-    if (list.status === "fulfilled") setIfChanged(setBatches, list.value.batches);
+    if (list.status === "fulfilled" && list.value.batches.length > 0) setIfChanged(setBatches, list.value.batches);
     if (m.status === "fulfilled") setIfChanged(setMates, m.value.mates);
     if (n.status === "fulfilled") setIfChanged(setMaterials, n.value.materials);
     if (msg.status === "fulfilled") applyStudentMessages(batchId, msg.value.messages);

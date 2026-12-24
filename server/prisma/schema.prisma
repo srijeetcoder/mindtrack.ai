@@ -58,6 +58,9 @@ model User {
   sentMessages       BatchMessage[] @relation("SentBatchMessages")
   receivedMessages   BatchMessage[] @relation("ReceivedBatchMessages")
   uploadedMaterials  BatchMaterial[] @relation("UploadedMaterials")
+  peerKey            UserKey?
+  sentPeerMessages   PeerMessage[] @relation("SentPeerMessages")
+  receivedPeerMessages PeerMessage[] @relation("ReceivedPeerMessages")
 }
 
 model Batch {
@@ -76,6 +79,7 @@ model Batch {
   generatedQuestions GeneratedQuestion[]
   subjects           Subject[]
   messages           BatchMessage[]
+  peerMessages       PeerMessage[]
 }
 
 model Enrollment {
@@ -551,4 +555,29 @@ model AuthOtp {
   createdAt  DateTime  @default(now())
 
   @@index([email, purpose])
+}
+
+model UserKey {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicKey String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PeerMessage {
+  id          String    @id @default(cuid())
+  batchId     String
+  batch       Batch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  senderId    String
+  sender      User      @relation("SentPeerMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  recipientId String
+  recipient   User      @relation("ReceivedPeerMessages", fields: [recipientId], references: [id], onDelete: Cascade)
+  ciphertext  String
+  iv          String
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+
+  @@index([batchId, senderId, recipientId, createdAt])
+  @@index([recipientId, readAt])
 }

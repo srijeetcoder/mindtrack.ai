@@ -257,6 +257,8 @@ export interface BatchMessage {
 }
 export interface MyBatch { id: string; name: string; code: string; teacher: { id: string; name: string }; joinedAt: string }
 export interface BatchMate { id: string; name: string; joinedAt: string; isYou: boolean }
+export interface Peer { id: string; name: string; batchId: string; batchName: string; publicKey: string | null; unread: number }
+export interface PeerMessage { id: string; batchId: string; senderId: string; recipientId: string; ciphertext: string; iv: string; createdAt: string; readAt: string | null }
 
 export interface AuthResponse { token: string; user: AuthUser }
 export type RegisterResponse = AuthResponse | { requiresVerification: true; email: string };
@@ -401,6 +403,11 @@ export const api = {
   markBatchMessageRead(batchId: string, messageId: string) {
     return apiFetch<{ ok: boolean }>(`/api/auth/my-batches/${batchId}/messages/${messageId}/read`, { method: "PATCH" });
   },
+  publishPeerKey(publicKey: string) { return apiFetch<{ ok: boolean }>("/api/peer-chat/key", { method: "POST", body: JSON.stringify({ publicKey }) }); },
+  peers() { return apiFetch<{ batches: Array<{id:string;name:string}>; peers: Peer[] }>("/api/peer-chat/peers"); },
+  peerMessages(batchId: string, peerId: string) { return apiFetch<{ messages: PeerMessage[] }>(`/api/peer-chat/messages/${batchId}/${peerId}`); },
+  sendPeerMessage(batchId: string, peerId: string, ciphertext: string, iv: string) { return apiFetch<{ message: PeerMessage }>(`/api/peer-chat/messages/${batchId}/${peerId}`, { method: "POST", body: JSON.stringify({ ciphertext, iv }) }); },
+  markPeerRead(messageId: string) { return apiFetch<{ ok: boolean }>(`/api/peer-chat/messages/${messageId}/read`, { method: "PATCH" }); },
   teacherBatches() {
     return apiFetch<{ batches: Batch[] }>("/api/teacher/batches");
   },
