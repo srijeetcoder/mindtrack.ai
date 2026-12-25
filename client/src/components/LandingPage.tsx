@@ -50,6 +50,37 @@ function useReveal() {
   return ref;
 }
 
+const SNOWFLAKES = Array.from({ length: 36 }, (_, i) => ({
+  left: `${(i * 29 + 7) % 100}%`,
+  size: `${3 + (i % 4)}px`,
+  delay: `${-(i * 1.37) % 18}s`,
+  duration: `${13 + (i % 7) * 2.1}s`,
+  drift: `${((i % 5) - 2) * 14}px`,
+  opacity: 0.28 + (i % 5) * 0.09,
+}));
+
+function ChristmasSnow() {
+  return (
+    <div className="christmas-snow" aria-hidden="true">
+      {SNOWFLAKES.map((flake, i) => (
+        <span
+          key={i}
+          className="christmas-snow__flake"
+          style={{
+            left: flake.left,
+            width: flake.size,
+            height: flake.size,
+            opacity: flake.opacity,
+            animationDelay: flake.delay,
+            animationDuration: flake.duration,
+            "--snow-drift": flake.drift,
+          } as React.CSSProperties}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpenDashboard }: LandingPageProps) {
   const { t, i18n } = useTranslation();
   const ref = useReveal();
@@ -64,6 +95,7 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
       <div className="dashboard-atmosphere" aria-hidden="true">
         <span className="dashboard-orb" /><span className="dashboard-orb" /><span className="dashboard-orb" />
       </div>
+      <ChristmasSnow />
 
       <header className="landing-header-in relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-8">
         <div className="flex items-center gap-2.5">

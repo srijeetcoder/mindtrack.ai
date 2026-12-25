@@ -819,6 +819,39 @@ button {
   .corner-chip--bl, .corner-chip--br { display: none; }
 }
 
+/* Subtle Christmas snow — landing only, behind content, transform-only. */
+.christmas-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.christmas-snow__flake {
+  position: absolute;
+  top: -2vh;
+  border-radius: 999px;
+  background: #fffdf8;
+  box-shadow: 0 0 6px rgb(255 253 248 / 55%);
+  animation-name: christmas-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+.christmas-snow__flake:nth-child(6n) { background: #e9dfc8; }
+.christmas-snow__flake:nth-child(8n) { background: #dfe8d8; }
+@keyframes christmas-snow-fall {
+  0% { transform: translate3d(0, -3vh, 0); }
+  50% { transform: translate3d(var(--snow-drift, 12px), 52vh, 0); }
+  100% { transform: translate3d(calc(var(--snow-drift, 12px) * -0.6), 105vh, 0); }
+}
+@media (max-width: 640px) {
+  .christmas-snow__flake:nth-child(n + 19) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snow { display: none; }
+}
+
 /* Hero showcase — shuffling cases, hover tilt, typing caret.
    Transform/opacity only; tilt vars are set from rAF-throttled pointermove
    on fine pointers only, chips drift a few px further for depth. */
