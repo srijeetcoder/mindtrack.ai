@@ -454,8 +454,8 @@ export class GeminiProvider implements AIProvider {
       : "None";
 
     const targetBlock = input.targetMisconception
-      ? `Target this active student misconception: "${input.targetMisconception.misconceptionKey}" (${input.targetMisconception.description}). Generate a diagnostic question that directly tests whether the student has overcome this misconception (for example, adding fractions with unlike denominators if the key is fractions_add_denominators).`
-      : `Generate a clear foundational question for topic "${input.topic}" (e.g., for Fractions, ask to add two fractions with unlike denominators like 1/2 + 1/3).`;
+      ? `Target this active student misconception: "${input.targetMisconception.misconceptionKey}" (${input.targetMisconception.description}). Generate a diagnostic question within the selected topic "${input.topic}" that directly tests whether the student has overcome this misconception.`
+      : `Generate a clear foundational question strictly within the selected topic "${input.topic}".`;
 
     let interaction;
     try {
@@ -464,14 +464,15 @@ export class GeminiProvider implements AIProvider {
         system_instruction:
           "You are MindTrack AI, an adaptive STEM & programming tutor. " +
           "Ask exactly one question with a single clear correct answer, solvable from the topic and batch context; do not invent syllabus content beyond them. " +
+          "The selected topic is a hard boundary: the question must belong to that topic even if the memory briefing or batch context mentions other topics. Ignore unrelated memories from other topics. " +
           "Keep questionText to 1-2 sentences. Give at most 2 hints, each under 15 words, that nudge without revealing the answer or method steps. " +
           "Set topic exactly to the requested topic. Set targetedMisconceptionKey exactly to the target key when one is given, otherwise null. " +
           "Return ONLY valid JSON matching the requested schema. " +
           langInstruction,
         generation_config: generationConfig("question"),
         input: [
-          `Topic: ${input.topic}`,
-          `Student Memory Briefing (historical context):\n${trimContext(input.studentBriefing, 5000) || "No prior memories."}`,
+          `Selected Topic (hard boundary): ${input.topic}`,
+          `Student Memory Briefing (historical context; ignore anything about other topics):\n${trimContext(input.studentBriefing, 5000) || "No prior memories."}`,
           `Batch Curriculum Context:\n${trimContext(input.batchContext, 3500) || "Standard curriculum."}`,
           `Active Misconceptions (authoritative, from SQLite):\n${activeMisconceptionsText}`,
           targetBlock,
@@ -632,14 +633,14 @@ export class GeminiProvider implements AIProvider {
       .map((m) => `- ${m.misconceptionKey} (${trimContext(m.description, 200)}): ${m.status}, streak=${m.correctTargetedStreak}`)
       .join("\n") || "None";
     const target = input.targetMisconception
-      ? `Target this active student misconception: "${input.targetMisconception.misconceptionKey}" (${input.targetMisconception.description}). Generate a diagnostic question that directly tests whether the student has overcome it.`
-      : `Generate a clear foundational question for topic "${input.topic}".`;
+      ? `Target this active student misconception: "${input.targetMisconception.misconceptionKey}" (${input.targetMisconception.description}). Generate a diagnostic question within the selected topic "${input.topic}" that directly tests whether the student has overcome it.`
+      : `Generate a clear foundational question strictly within the selected topic "${input.topic}".`;
     const { data, meta } = await runRoutedJsonTask("tutor_question", {
-      system: "You are MindTrack AI, an adaptive STEM & programming tutor. Ask exactly one question with a single clear correct answer, solvable from the topic and batch context; do not invent syllabus content beyond them. Keep questionText to 1-2 sentences. Give at most 2 hints, each under 15 words, that nudge without revealing the answer or method steps. Set topic exactly to the requested topic. Set targetedMisconceptionKey exactly to the target key when one is given, otherwise null. " +
+      system: "You are MindTrack AI, an adaptive STEM & programming tutor. Ask exactly one question with a single clear correct answer, solvable from the topic and batch context; do not invent syllabus content beyond them. The selected topic is a hard boundary: the question must belong to that topic even if the memory briefing or batch context mentions other topics. Ignore unrelated memories from other topics. Keep questionText to 1-2 sentences. Give at most 2 hints, each under 15 words, that nudge without revealing the answer or method steps. Set topic exactly to the requested topic. Set targetedMisconceptionKey exactly to the target key when one is given, otherwise null. " +
         (input.language === "bn" ? "Write questionText and hints in Bengali (bn)." : "Write questionText and hints in English (en)."),
       prompt: [
-        `Topic: ${input.topic}`,
-        `Student Memory Briefing (historical context):\n${trimContext(input.studentBriefing, 5000) || "No prior memories."}`,
+        `Selected Topic (hard boundary): ${input.topic}`,
+        `Student Memory Briefing (historical context; ignore anything about other topics):\n${trimContext(input.studentBriefing, 5000) || "No prior memories."}`,
         `Batch Curriculum Context:\n${trimContext(input.batchContext, 3500) || "Standard curriculum."}`,
         `Active Misconceptions (authoritative, from database):\n${active}`,
         target,

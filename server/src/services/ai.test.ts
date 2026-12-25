@@ -95,6 +95,36 @@ describe("Gemini AI service & Zod validation", () => {
     expect(callArgs.input).toContain("fractions_add_denominators");
   });
 
+  it("keeps the selected topic as a hard boundary over unrelated memory", async () => {
+    const provider = new GeminiProvider("test-gemini-key", "gemini-4-hydrogen");
+    const createMock = vi.fn().mockResolvedValue({
+      outputs: [{ type: "text", text: JSON.stringify({
+        questionText: "Which of these is irrational: 0.5, sqrt(2), or 3?",
+        topic: "Real Numbers",
+        hints: ["Irrational numbers cannot be written as a simple fraction."],
+        targetedMisconceptionKey: null,
+      }) }],
+    });
+    (provider as unknown as { client: { interactions: { create: typeof createMock } } })
+      .client.interactions.create = createMock;
+
+    const result = await provider.generateQuestion({
+      topic: "Real Numbers",
+      language: "en",
+      studentBriefing: "In Fractions, the student previously added denominators directly.",
+      batchContext: "Fractions revision was covered earlier.",
+      activeMisconceptions: [],
+      targetMisconception: null,
+    });
+
+    expect(result.topic).toBe("Real Numbers");
+    const callArgs = createMock.mock.calls[0][0];
+    expect(callArgs.system_instruction).toContain("selected topic is a hard boundary");
+    expect(callArgs.system_instruction).toContain("Ignore unrelated memories from other topics");
+    expect(callArgs.input).toContain("Selected Topic (hard boundary): Real Numbers");
+    expect(callArgs.input).not.toContain("1/2 + 1/3");
+  });
+
   it("rejects non-JSON output from Gemini Interactions API", async () => {
     const provider = new GeminiProvider("test-gemini-key");
     const createMock = vi.fn().mockResolvedValue({
