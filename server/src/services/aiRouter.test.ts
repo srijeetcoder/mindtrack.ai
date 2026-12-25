@@ -194,6 +194,7 @@ describe("CP31 shared-memory AI model mesh", () => {
     expect(createMock).toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(fetchBody(fetchMock.mock.calls[0]))).toContain("selected topic is a hard boundary");
+    expect(JSON.stringify(fetchBody(fetchMock.mock.calls[0]))).toContain("question must be self-contained");
     expect(result).toMatchObject({ aiProvider: "groq", aiModel: "groq-test-model" });
   });
 

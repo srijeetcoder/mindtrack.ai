@@ -154,6 +154,23 @@ const GENERATED_QUESTION_JSON_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+
+export function assertSelfContainedQuestion(questionText: string): void {
+  const question = questionText.trim();
+  if (question.length < 12) {
+    throw new Error("AI provider returned an incomplete question");
+  }
+  const danglingReference = /\b(which of the following|following options|options below|given below|figure (?:above|below)|diagram (?:above|below)|table (?:above|below)|passage (?:above|below)|as shown (?:above|below))\b/i;
+  if (!danglingReference.test(question)) return;
+  const afterColon = question.split(":").slice(1).join(":");
+  const embeddedChoices = (afterColon.match(/,/g) ?? []).length >= 2
+    || /\bA[).].*\bB[).]/s.test(question)
+    || (afterColon.match(/;/g) ?? []).length >= 2;
+  if (!embeddedChoices) {
+    throw new Error("AI provider returned a question that is not self-contained: it refers to missing options or material");
+  }
+}
+
 const ATTEMPT_EVALUATION_JSON_SCHEMA = {
   type: "object",
   properties: {
@@ -464,7 +481,7 @@ export class GeminiProvider implements AIProvider {
         system_instruction:
           "You are MindTrack AI, an adaptive STEM & programming tutor. " +
           "Ask exactly one question with a single clear correct answer, solvable from the topic and batch context; do not invent syllabus content beyond them. " +
-          "The selected topic is a hard boundary: the question must belong to that topic even if the memory briefing or batch context mentions other topics. Ignore unrelated memories from other topics. " +
+          "The selected topic is a hard boundary: the question must belong to that topic even if the memory briefing or batch context mentions other topics. Ignore unrelated memories from other topics. The question must be self-contained: include every value, option and piece of data needed to answer it inside questionText. Never refer to 'the following', options, a figure, a table or a passage unless all of that material is included in questionText. " +
           "Keep questionText to 1-2 sentences. Give at most 2 hints, each under 15 words, that nudge without revealing the answer or method steps. " +
           "Set topic exactly to the requested topic. Set targetedMisconceptionKey exactly to the target key when one is given, otherwise null. " +
           "Return ONLY valid JSON matching the requested schema. " +
@@ -629,6 +646,16 @@ export class GeminiProvider implements AIProvider {
     return parseJsonResponse(raw, syllabusAnalysisSchema);
   }
   async generateQuestion(input: GenerateQuestionInput): Promise<GeneratedQuestion> {
+    try {
+      return await this.generateQuestionOnce(input);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/not self-contained|incomplete question|wrong topic|wrong targeted misconception/i.test(message)) throw error;
+      return this.generateQuestionOnce(input);
+    }
+  }
+
+  private async generateQuestionOnce(input: GenerateQuestionInput): Promise<GeneratedQuestion> {
     const active = input.activeMisconceptions.slice(0, 8)
       .map((m) => `- ${m.misconceptionKey} (${trimContext(m.description, 200)}): ${m.status}, streak=${m.correctTargetedStreak}`)
       .join("\n") || "None";
@@ -636,7 +663,7 @@ export class GeminiProvider implements AIProvider {
       ? `Target this active student misconception: "${input.targetMisconception.misconceptionKey}" (${input.targetMisconception.description}). Generate a diagnostic question within the selected topic "${input.topic}" that directly tests whether the student has overcome it.`
       : `Generate a clear foundational question strictly within the selected topic "${input.topic}".`;
     const { data, meta } = await runRoutedJsonTask("tutor_question", {
-      system: "You are MindTrack AI, an adaptive STEM & programming tutor. Ask exactly one question with a single clear correct answer, solvable from the topic and batch context; do not invent syllabus content beyond them. The selected topic is a hard boundary: the question must belong to that topic even if the memory briefing or batch context mentions other topics. Ignore unrelated memories from other topics. Keep questionText to 1-2 sentences. Give at most 2 hints, each under 15 words, that nudge without revealing the answer or method steps. Set topic exactly to the requested topic. Set targetedMisconceptionKey exactly to the target key when one is given, otherwise null. " +
+      system: "You are MindTrack AI, an adaptive STEM & programming tutor. Ask exactly one question with a single clear correct answer, solvable from the topic and batch context; do not invent syllabus content beyond them. The selected topic is a hard boundary: the question must belong to that topic even if the memory briefing or batch context mentions other topics. Ignore unrelated memories from other topics. The question must be self-contained: include every value, option and piece of data needed to answer it inside questionText. Never refer to 'the following', options, a figure, a table or a passage unless all of that material is included in questionText. Keep questionText to 1-2 sentences. Give at most 2 hints, each under 15 words, that nudge without revealing the answer or method steps. Set topic exactly to the requested topic. Set targetedMisconceptionKey exactly to the target key when one is given, otherwise null. " +
         (input.language === "bn" ? "Write questionText and hints in Bengali (bn)." : "Write questionText and hints in English (en)."),
       prompt: [
         `Selected Topic (hard boundary): ${input.topic}`,
@@ -653,6 +680,7 @@ export class GeminiProvider implements AIProvider {
       geminiModel: this.model,
       gemini: this.client ? () => this.generateQuestionWithGemini(input) : undefined,
       validate: (value) => {
+        assertSelfContainedQuestion(value.questionText);
         if (value.topic !== input.topic) throw new Error("AI provider returned the wrong topic");
         const expected = input.targetMisconception?.misconceptionKey ?? null;
         if ((value.targetedMisconceptionKey ?? null) !== expected) throw new Error("AI provider returned the wrong targeted misconception");

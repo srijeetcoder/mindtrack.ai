@@ -125,6 +125,42 @@ describe("Gemini AI service & Zod validation", () => {
     expect(callArgs.input).not.toContain("1/2 + 1/3");
   });
 
+  it("regenerates a question that refers to missing options", async () => {
+    const provider = new GeminiProvider("test-gemini-key", "gemini-4-hydrogen");
+    const createMock = vi.fn()
+      .mockResolvedValueOnce({
+        outputs: [{ type: "text", text: JSON.stringify({
+          questionText: "Which of the following numbers is an irrational number?",
+          topic: "Real Numbers",
+          hints: ["Look for a non-terminating, non-repeating decimal."],
+          targetedMisconceptionKey: null,
+        }) }],
+      })
+      .mockResolvedValueOnce({
+        outputs: [{ type: "text", text: JSON.stringify({
+          questionText: "Which of these numbers is irrational: 0.5, sqrt(2), or 3?",
+          topic: "Real Numbers",
+          hints: ["Irrational numbers cannot be written as a simple fraction."],
+          targetedMisconceptionKey: null,
+        }) }],
+      });
+    (provider as unknown as { client: { interactions: { create: typeof createMock } } })
+      .client.interactions.create = createMock;
+
+    const result = await provider.generateQuestion({
+      topic: "Real Numbers",
+      language: "en",
+      studentBriefing: "No prior memories.",
+      batchContext: "Standard curriculum.",
+      activeMisconceptions: [],
+      targetMisconception: null,
+    });
+
+    expect(createMock).toHaveBeenCalledTimes(2);
+    expect(result.questionText).toContain("sqrt(2)");
+    expect(createMock.mock.calls[0][0].system_instruction).toContain("question must be self-contained");
+  });
+
   it("rejects non-JSON output from Gemini Interactions API", async () => {
     const provider = new GeminiProvider("test-gemini-key");
     const createMock = vi.fn().mockResolvedValue({
