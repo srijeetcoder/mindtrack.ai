@@ -706,6 +706,12 @@ export const api = {
     return apiFetch<{ note: StudyNote; cached: boolean }>("/api/notes", { method: "POST", body: JSON.stringify(payload) });
   },
   listNotes() { return apiFetch<{ notes: StudyNote[] }>("/api/notes"); },
+  renameNote(id: string, title: string) {
+    return apiFetch<{ note: StudyNote }>(`/api/notes/${id}`, { method: "PATCH", body: JSON.stringify({ title }) });
+  },
+  deleteNote(id: string) {
+    return apiFetch<{ ok: boolean }>(`/api/notes/${id}`, { method: "DELETE" });
+  },
   noteFlashcards(id: string, language: "en" | "bn") {
     return apiFetch<{ flashcards: Flashcard[]; cached: boolean }>(`/api/notes/${id}/flashcards`, { method: "POST", body: JSON.stringify({ language }) });
   },
@@ -756,5 +762,5 @@ export type MockExamResult = {
   }>;
 };
 
-export interface StudyNote { id: string; title: string; sourceType: string; summary: string; keyConcepts: string[]; commonTraps: string[]; practiceQuestions: string[]; extractedQuestion: string | null; hint: string | null; solutionSteps: string[]; geniffyStatus: string; createdAt: string }
+export interface StudyNote { id: string; ownerId: string; batchId: string | null; title: string; sourceType: string; contentText: string; summary: string; keyConcepts: string[]; commonTraps: string[]; practiceQuestions: string[]; extractedQuestion: string | null; hint: string | null; solutionSteps: string[]; geniffyStatus: string; createdAt: string }
 export interface Flashcard { id: string; front: string; back: string; topic: string; source: string; intervalDays: number; dueAt: string; reviews: number }

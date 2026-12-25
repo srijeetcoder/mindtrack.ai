@@ -1145,6 +1145,24 @@
     "reviewDoneCopy": "আপনি {{count}}টি ফ্ল্যাশকার্ড রিভিউ করেছেন। দারুণ — সময় হলে এগুলো আবার আসবে।",
     "reviewAgain": "আবার রিভিউ করুন",
     "cardFront": "প্রশ্ন",
-    "cardBack": "উত্তর"
+    "cardBack": "উত্তর",
+    "savedNotes": "সংরক্ষিত নোট",
+    "savedCount": "{{count}}টি সংরক্ষিত",
+    "expand": "নোট খুলুন",
+    "collapse": "নোট বন্ধ করুন",
+    "downloadPdf": "LaTeX PDF",
+    "downloadTex": "LaTeX সোর্স",
+    "downloadMd": "Markdown",
+    "downloadTxt": "Text",
+    "copyNote": "কপি",
+    "copied": "কপি হয়েছে",
+    "rename": "নাম বদলান",
+    "saveTitle": "শিরোনাম সংরক্ষণ",
+    "deleteNote": "মুছুন",
+    "deleteConfirm": "এই সংরক্ষিত নোট মুছবেন? এ থেকে তৈরি ফ্ল্যাশকার্ড থাকবে।",
+    "exportAll": "সব নোট ডাউনলোড",
+    "originalNotes": "মূল নোট",
+    "draftSaved": "খসড়া এই ডিভাইসে অটো-সেভ হয়েছে",
+    "popupBlocked": "PDF সংরক্ষণে পপ-আপ অনুমতি দিন, অথবা LaTeX সোর্স ডাউনলোড করুন।"
   }
 }

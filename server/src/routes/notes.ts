@@ -115,6 +115,22 @@ router.get("/", async (req, res) => {
   res.json({ notes: notes.map(present) });
 });
 
+router.patch("/:id", async (req, res) => {
+  const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+  if (!title || title.length > 160) { res.status(400).json({ error: "Add a note title up to 160 characters." }); return; }
+  const note = await prisma.note.findFirst({ where: { id: req.params.id, ownerId: req.user!.id } });
+  if (!note) { res.status(404).json({ error: "Note not found" }); return; }
+  const saved = await prisma.note.update({ where: { id: note.id }, data: { title } });
+  res.json({ note: present(saved) });
+});
+
+router.delete("/:id", async (req, res) => {
+  const note = await prisma.note.findFirst({ where: { id: req.params.id, ownerId: req.user!.id } });
+  if (!note) { res.status(404).json({ error: "Note not found" }); return; }
+  await prisma.note.delete({ where: { id: note.id } });
+  res.json({ ok: true });
+});
+
 router.post("/:id/flashcards", async (req, res) => {
   const note = await visibleNote(req.user!.id, req.params.id);
   if (!note) { res.status(404).json({ error: "Note not found" }); return; }

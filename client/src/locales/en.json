@@ -1145,6 +1145,24 @@
     "reviewDoneCopy": "You reviewed {{count}} flashcards. Nice work — they will come back when they are due.",
     "reviewAgain": "Review again",
     "cardFront": "Question",
-    "cardBack": "Answer"
+    "cardBack": "Answer",
+    "savedNotes": "Saved notes",
+    "savedCount": "{{count}} saved",
+    "expand": "Open note",
+    "collapse": "Close note",
+    "downloadPdf": "LaTeX PDF",
+    "downloadTex": "LaTeX source",
+    "downloadMd": "Markdown",
+    "downloadTxt": "Text",
+    "copyNote": "Copy",
+    "copied": "Copied",
+    "rename": "Rename",
+    "saveTitle": "Save title",
+    "deleteNote": "Delete",
+    "deleteConfirm": "Delete this saved note? Flashcards made from it will stay.",
+    "exportAll": "Download all notes",
+    "originalNotes": "Original notes",
+    "draftSaved": "Draft auto-saved on this device",
+    "popupBlocked": "Allow pop-ups to save the PDF, or download the LaTeX source."
   }
 }

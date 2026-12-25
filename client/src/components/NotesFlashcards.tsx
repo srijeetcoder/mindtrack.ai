@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Camera, CheckCircle2, FileText, Layers, Loader2, RotateCcw } from "lucide-react";
+import { Camera, CheckCircle2, ChevronDown, Copy, Download, FileText, Layers, Loader2, Pencil, RotateCcw, Save, Trash2 } from "lucide-react";
 import { api, type Flashcard, type StudyNote } from "../lib/api";
+import { downloadText, noteLatex, noteMarkdown, noteSlug, printNotePdf } from "../lib/noteExport";
 
 // CP30: same card recipe as BatchNetwork / PeerChat.
 const card =
@@ -20,9 +21,18 @@ export function NotesFlashcards() {
   const lang = i18n.language.startsWith("bn") ? "bn" : "en";
   const [notes, setNotes] = useState<StudyNote[]>([]);
   const [cards, setCards] = useState<Flashcard[]>([]);
-  const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
-  const [topic, setTopic] = useState("");
+  const [draft] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("mindtrack-notes-draft") ?? "{}") as { title?: string; text?: string; topic?: string }; }
+    catch { return {}; }
+  });
+  const [title, setTitle] = useState(draft.title ?? "");
+  const [text, setText] = useState(draft.text ?? "");
+  const [topic, setTopic] = useState(draft.topic ?? "");
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   // Per-action busy key so only the clicked button spins.
@@ -37,8 +47,8 @@ export function NotesFlashcards() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [n, c] = await Promise.all([api.listNotes(), api.listFlashcards()]);
-      setNotes(n.notes); setCards(c.flashcards);
+      const [n, c, me] = await Promise.all([api.listNotes(), api.listFlashcards(), api.me().catch(() => null)]);
+      setNotes(n.notes); setCards(c.flashcards); setCurrentUserId(me?.user.id ?? null);
     } catch {
       setLoadError(t("notes.loadError"));
     } finally {
@@ -46,6 +56,9 @@ export function NotesFlashcards() {
     }
   }, [t]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    localStorage.setItem("mindtrack-notes-draft", JSON.stringify({ title, text, topic }));
+  }, [title, text, topic]);
 
   async function run(action: string, fn: () => Promise<void>) {
     setBusyAction(action); setError(null);
@@ -54,7 +67,7 @@ export function NotesFlashcards() {
   }
   const analyzeText = () => run("analyze", async () => {
     const { note } = await api.createNote({ title: title.trim() || t("notes.untitled"), text, language: lang });
-    setNotes((prev) => [note, ...prev.filter((n) => n.id !== note.id)]); setText("");
+    setNotes((prev) => [note, ...prev.filter((n) => n.id !== note.id)]); setText(""); setExpanded(new Set([note.id]));
   });
   const analyzeFile = (file: File | undefined) => {
     if (!file) return;
@@ -91,6 +104,32 @@ export function NotesFlashcards() {
       else setIndex(index + 1);
     });
   };
+  const toggleNote = (id: string) => setExpanded((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const copyNote = async (note: StudyNote) => {
+    await navigator.clipboard.writeText(noteMarkdown(note));
+    setCopiedId(note.id); setTimeout(() => setCopiedId(null), 1600);
+  };
+  const saveTitle = (note: StudyNote) => run(`rename:${note.id}`, async () => {
+    const { note: saved } = await api.renameNote(note.id, editTitle.trim());
+    setNotes((prev) => prev.map((n) => n.id === note.id ? saved : n));
+    setEditingId(null);
+  });
+  const removeNote = (note: StudyNote) => {
+    if (!window.confirm(t("notes.deleteConfirm"))) return;
+    void run(`delete:${note.id}`, async () => {
+      await api.deleteNote(note.id);
+      setNotes((prev) => prev.filter((n) => n.id !== note.id));
+    });
+  };
+  const exportAll = () => downloadText(
+    "mindtrack-saved-notes.md",
+    notes.map(noteMarkdown).join("\n\n---\n\n"),
+    "text/markdown;charset=utf-8",
+  );
   const restartReview = () => { setIndex(0); setFlipped(false); setReviewDone(false); };
   const currentCard = cards[index];
   const dueCount = cards.filter((c) => new Date(c.dueAt) <= new Date()).length;
@@ -137,7 +176,7 @@ export function NotesFlashcards() {
               onChange={(e) => { analyzeFile(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-[#65685c]">{t("notes.fileHint")}</p>
+        <p className="mt-2 text-xs leading-relaxed text-[#65685c]">{t("notes.fileHint")} · {t("notes.draftSaved")}</p>
       </section>
 
       {loading ? (
@@ -148,27 +187,103 @@ export function NotesFlashcards() {
         <p className="empty-state">{t("notes.noNotes")}</p>
       ) : null}
 
-      {notes.map((note) => (
-        <article key={note.id} className={card}>
-          <h3 className="font-semibold">{note.title}</h3>
-          <p className="mt-2 text-sm leading-relaxed">{note.summary}</p>
-          {note.extractedQuestion && <p className="mt-3 rounded-xl bg-[#f4f1e6] p-3 text-sm"><strong>{t("notes.question")}:</strong> {note.extractedQuestion}</p>}
-          {note.hint && <p className="mt-2 text-sm"><strong>{t("notes.hint")}:</strong> {note.hint}</p>}
-          {note.solutionSteps.length > 0 && <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">{note.solutionSteps.map((s, i) => <li key={i}>{s}</li>)}</ol>}
-          {[["concepts", note.keyConcepts], ["traps", note.commonTraps], ["practice", note.practiceQuestions]].map(([key, items]) =>
-            (items as string[]).length > 0 && (
-              <div key={key as string} className="mt-3">
-                <h4 className="text-xs font-bold uppercase tracking-wide text-[#3c4f3a]">{t(`notes.${key}`)}</h4>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{(items as string[]).map((item, i) => <li key={i}>{item}</li>)}</ul>
-              </div>
-            ))}
-          <button type="button" disabled={busy} onClick={() => makeCards(note)}
-            aria-busy={busyAction === `makeCards:${note.id}`}
-            className="btn-secondary mt-4 min-h-11 px-4 text-sm">
-            {spinner(`makeCards:${note.id}`) ?? <Layers className="h-4 w-4" aria-hidden="true" />}{t("notes.makeCards")}
-          </button>
-        </article>
-      ))}
+      {notes.length > 0 && (
+        <section aria-labelledby="saved-notes-heading">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="saved-notes-heading" className="text-base font-semibold">
+              {t("notes.savedNotes")} <span className="text-sm font-normal text-[#65685c]">· {t("notes.savedCount", { count: notes.length })}</span>
+            </h2>
+            <button type="button" onClick={exportAll} className="btn-secondary min-h-11 px-4 text-sm">
+              <Download className="h-4 w-4" aria-hidden="true" />{t("notes.exportAll")}
+            </button>
+          </div>
+          <div className="grid items-start gap-3 sm:grid-cols-2">
+            {notes.map((note) => {
+              const open = expanded.has(note.id);
+              const mine = currentUserId === note.ownerId;
+              return (
+                <article key={note.id} className={`${card} !p-4 ${open ? "sm:col-span-2" : ""}`}>
+                  <button type="button" onClick={() => toggleNote(note.id)} aria-expanded={open}
+                    className="flex w-full items-start justify-between gap-3 text-left">
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{note.title}</span>
+                      <span className="mt-0.5 block text-xs text-[#65685c]">
+                        {new Date(note.createdAt).toLocaleDateString()} · {note.sourceType}
+                      </span>
+                      {!open && <span className="mt-2 line-clamp-2 block text-sm leading-relaxed text-[#4c5044]">{note.summary}</span>}
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#3c4f3a]">
+                      {open ? t("notes.collapse") : t("notes.expand")}
+                      <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+                    </span>
+                  </button>
+                  {open && (
+                    <div className="mt-3 border-t border-[#e3dfd2] pt-3">
+                      <p className="text-sm leading-relaxed">{note.summary}</p>
+                      {note.extractedQuestion && <p className="mt-3 rounded-xl bg-[#f4f1e6] p-3 text-sm"><strong>{t("notes.question")}:</strong> {note.extractedQuestion}</p>}
+                      {note.hint && <p className="mt-2 text-sm"><strong>{t("notes.hint")}:</strong> {note.hint}</p>}
+                      {note.solutionSteps.length > 0 && <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">{note.solutionSteps.map((step, i) => <li key={i}>{step}</li>)}</ol>}
+                      {([["concepts", note.keyConcepts], ["traps", note.commonTraps], ["practice", note.practiceQuestions]] as const).map(([key, items]) =>
+                        items.length > 0 && (
+                          <div key={key} className="mt-3">
+                            <h4 className="text-xs font-bold uppercase tracking-wide text-[#3c4f3a]">{t(`notes.${key}`)}</h4>
+                            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
+                          </div>
+                        ))}
+                      {note.contentText && (
+                        <details className="mt-3">
+                          <summary className="cursor-pointer text-sm font-semibold text-[#3c4f3a]">{t("notes.originalNotes")}</summary>
+                          <p className="mt-2 whitespace-pre-wrap rounded-xl bg-[#faf8f1] p-3 text-sm leading-relaxed">{note.contentText}</p>
+                        </details>
+                      )}
+                      {editingId === note.id ? (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} maxLength={160}
+                            aria-label={t("notes.titleLabel")} className="input-field min-h-11 min-w-0 flex-1 px-3.5 py-2.5 text-sm" />
+                          <button type="button" disabled={busy || !editTitle.trim()} onClick={() => saveTitle(note)} className="btn-primary min-h-11 px-4 text-sm">
+                            <Save className="h-4 w-4" aria-hidden="true" />{t("notes.saveTitle")}
+                          </button>
+                        </div>
+                      ) : null}
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <button type="button" onClick={() => { if (!printNotePdf(note)) setError(t("notes.popupBlocked")); }} className="btn-primary min-h-11 px-4 text-sm">
+                          <Download className="h-4 w-4" aria-hidden="true" />{t("notes.downloadPdf")}
+                        </button>
+                        <button type="button" onClick={() => downloadText(`${noteSlug(note.title)}.tex`, noteLatex(note), "application/x-tex;charset=utf-8")} className="btn-secondary min-h-11 px-4 text-sm">
+                          {t("notes.downloadTex")}
+                        </button>
+                        <button type="button" onClick={() => downloadText(`${noteSlug(note.title)}.md`, noteMarkdown(note), "text/markdown;charset=utf-8")} className="btn-secondary min-h-11 px-4 text-sm">
+                          {t("notes.downloadMd")}
+                        </button>
+                        <button type="button" onClick={() => downloadText(`${noteSlug(note.title)}.txt`, noteMarkdown(note))} className="btn-secondary min-h-11 px-4 text-sm">
+                          {t("notes.downloadTxt")}
+                        </button>
+                        <button type="button" onClick={() => void copyNote(note)} className="btn-secondary min-h-11 px-4 text-sm">
+                          <Copy className="h-4 w-4" aria-hidden="true" />{copiedId === note.id ? t("notes.copied") : t("notes.copyNote")}
+                        </button>
+                        <button type="button" disabled={busy} onClick={() => makeCards(note)}
+                          aria-busy={busyAction === `makeCards:${note.id}`} className="btn-secondary min-h-11 px-4 text-sm">
+                          {spinner(`makeCards:${note.id}`) ?? <Layers className="h-4 w-4" aria-hidden="true" />}{t("notes.makeCards")}
+                        </button>
+                        {mine && editingId !== note.id && (
+                          <button type="button" onClick={() => { setEditingId(note.id); setEditTitle(note.title); }} className="btn-secondary min-h-11 px-4 text-sm">
+                            <Pencil className="h-4 w-4" aria-hidden="true" />{t("notes.rename")}
+                          </button>
+                        )}
+                        {mine && (
+                          <button type="button" disabled={busy} onClick={() => removeNote(note)} className="btn-secondary min-h-11 px-4 text-sm text-red-800">
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />{t("notes.deleteNote")}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section className={card} aria-labelledby="flashcards-heading">
         <h2 id="flashcards-heading" className="flex items-center gap-2 text-lg font-semibold">

@@ -107,6 +107,21 @@ describe("CP29 notes AI + flashcards + picture", () => {
     expect(otherReview.status).toBe(404);
   });
 
+  it("renames and deletes only the owner's saved note", async () => {
+    const outsiderRename = await request(app).patch(`/api/notes/${noteId}`).set(auth(tok.b)).send({ title: "Nope" });
+    expect(outsiderRename.status).toBe(404);
+    const renamed = await request(app).patch(`/api/notes/${noteId}`).set(auth(tok.a)).send({ title: "Fractions revision" });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.note.title).toBe("Fractions revision");
+    expect(renamed.body.note.contentText).toContain("common denominator");
+    const outsiderDelete = await request(app).delete(`/api/notes/${noteId}`).set(auth(tok.b));
+    expect(outsiderDelete.status).toBe(404);
+    const deleted = await request(app).delete(`/api/notes/${noteId}`).set(auth(tok.a));
+    expect(deleted.status).toBe(200);
+    const list = await request(app).get("/api/notes").set(auth(tok.a));
+    expect(list.body.notes.some((n: { id: string }) => n.id === noteId)).toBe(false);
+  });
+
   it("fallback providers inactive without key+model env", () => {
     const keys = [
       "GROQ_API_KEY", "GROQ_MODEL", "GROQ_VISION_MODEL",
