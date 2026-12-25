@@ -847,7 +847,7 @@ export class GeminiProvider implements AIProvider {
       })).length(input.count),
     });
     const { data, meta } = await runRoutedJsonTask("flashcards", {
-      system: "You are MindTrack AI creating spaced-repetition flashcards. Fronts are short questions; backs are concise answers of at most 40 words. Prioritise misconceptions and weak areas in shared memory, but ground answers in the source.",
+      system: "You are MindTrack AI creating spaced-repetition flashcards. Fronts are short, unambiguous, self-contained questions that name the exact property or value being asked; backs are concise answers of at most 40 words. Prioritise misconceptions and weak areas in shared memory, but ground answers in the source.",
       prompt: `Create exactly ${input.count} flashcards about ${input.topic}. Language: ${input.language}.\n\n${memoryBlock(input.memoryContext)}\n\nSource:\n${input.sourceText.slice(0, 12000)}\nJSON fields: {"cards":[{"front":string,"back":string,"topic":string}]}`,
       schema,
       temperature: 0.3,

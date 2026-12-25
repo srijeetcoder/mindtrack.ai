@@ -82,7 +82,7 @@ describe("CP31 shared-memory AI model mesh", () => {
     setEnv({
       GEMINI_API_KEY: "test-gemini-key",
       GROQ_API_KEY: "test-groq-key",
-      GROQ_MODEL: "groq-test-model",
+      GROQ_MODEL: "openai/gpt-oss-20b",
     });
     const fetchMock = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => jsonResponse({
       cards: [
@@ -102,10 +102,16 @@ describe("CP31 shared-memory AI model mesh", () => {
     });
 
     expect(cards).toHaveLength(2);
-    expect(cards[0]).toMatchObject({ aiProvider: "groq", aiModel: "groq-test-model" });
+    expect(cards[0]).toMatchObject({ aiProvider: "groq", aiModel: "openai/gpt-oss-20b" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0][0])).toContain("api.groq.com");
     expect(JSON.stringify(fetchBody(fetchMock.mock.calls[0]))).toContain("previously added denominators");
+    expect(fetchBody(fetchMock.mock.calls[0])).toMatchObject({
+      reasoning_effort: "low",
+      include_reasoning: false,
+      max_completion_tokens: 3000,
+    });
+    expect(fetchBody(fetchMock.mock.calls[0])).not.toHaveProperty("max_tokens");
   });
 
   it("uses Cerebras first for text notes and OpenRouter first for translation", async () => {
@@ -204,6 +210,7 @@ describe("CP31 shared-memory AI model mesh", () => {
       GROQ_API_KEY: "test-groq-key",
       GROQ_MODEL: "groq-test-model",
     });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     globalThis.fetch = vi.fn(async () => jsonResponse({
       cards: [{ front: "Only one", back: "Wrong count", topic: "Fractions" }],
     })) as typeof fetch;
@@ -228,6 +235,7 @@ describe("CP31 shared-memory AI model mesh", () => {
     });
 
     expect(generateContent).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("[ai-router] flashcards provider=groq failed:"));
     expect(cards[0]).toMatchObject({ aiProvider: "gemini" });
   });
 
