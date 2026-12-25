@@ -126,7 +126,13 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
           <div>
             <h1 className="landing-serif mt-6 text-[clamp(2.6rem,6vw,4.4rem)] leading-[1.04] tracking-[-0.01em]">
               <span className="landing-rise block" style={{ "--rise-delay": ".08s" } as React.CSSProperties}>{t("landing.heroTitleA")}</span>
-              <span className="landing-rise block font-medium not-italic text-[#3c4f3a]" style={{ "--rise-delay": ".2s" } as React.CSSProperties}>{t("landing.heroTitleB")}</span>
+              <span className="hero-wrong-turn landing-rise block text-[#3c4f3a]" style={{ "--rise-delay": ".2s" } as React.CSSProperties} aria-label={t("landing.heroTitleB")}>
+                {i18n.language.startsWith("en")
+                  ? Array.from(t("landing.heroTitleB")).map((letter, i) => (
+                      <span key={i} aria-hidden="true" className="hero-wrong-turn__letter" style={{ "--letter-index": i } as React.CSSProperties}>{letter === " " ? "\u00A0" : letter}</span>
+                    ))
+                  : t("landing.heroTitleB")}
+              </span>
             </h1>
             <p className="landing-rise mt-7 max-w-[52ch] text-[17px] leading-[1.75] text-[#4c5044]" style={{ "--rise-delay": ".34s" } as React.CSSProperties}>{t("landing.heroSub")}</p>
             <div className="landing-rise mt-10 flex flex-wrap items-center gap-4" style={{ "--rise-delay": ".46s" } as React.CSSProperties}>
