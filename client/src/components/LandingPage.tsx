@@ -81,6 +81,16 @@ function ChristmasSnow() {
   );
 }
 
+function AccentLetters({ text }: { text: string }) {
+  return (
+    <span className="hero-accent" aria-label={text}>
+      {Array.from(text).map((letter, i) => (
+        <span key={i} aria-hidden="true" className="hero-accent__letter" style={{ "--letter-index": i } as React.CSSProperties}>{letter === " " ? "\u00A0" : letter}</span>
+      ))}
+    </span>
+  );
+}
+
 export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpenDashboard }: LandingPageProps) {
   const { t, i18n } = useTranslation();
   const ref = useReveal();
@@ -125,13 +135,11 @@ export function LandingPage({ onStart, onSignIn, isAuthenticated = false, onOpen
         <section className="landing-checkpoint mx-auto grid max-w-6xl items-center gap-14 px-5 pb-24 pt-10 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:pt-20">
           <div>
             <h1 className="landing-serif mt-6 text-[clamp(2.6rem,6vw,4.4rem)] leading-[1.04] tracking-[-0.01em]">
-              <span className="landing-rise block" style={{ "--rise-delay": ".08s" } as React.CSSProperties}>{t("landing.heroTitleA")}</span>
-              <span className="hero-wrong-turn landing-rise block text-[#3c4f3a]" style={{ "--rise-delay": ".2s" } as React.CSSProperties} aria-label={t("landing.heroTitleB")}>
-                {i18n.language.startsWith("en")
-                  ? Array.from(t("landing.heroTitleB")).map((letter, i) => (
-                      <span key={i} aria-hidden="true" className="hero-wrong-turn__letter" style={{ "--letter-index": i } as React.CSSProperties}>{letter === " " ? "\u00A0" : letter}</span>
-                    ))
-                  : t("landing.heroTitleB")}
+              <span className="landing-rise block" style={{ "--rise-delay": ".08s" } as React.CSSProperties}>
+                {i18n.language.startsWith("en") ? <>Learn from <AccentLetters text="every" /></> : t("landing.heroTitleA")}
+              </span>
+              <span className="landing-rise block font-medium not-italic text-[#3c4f3a]" style={{ "--rise-delay": ".2s" } as React.CSSProperties}>
+                {i18n.language.startsWith("en") ? <><AccentLetters text="wrong" /> turn.</> : t("landing.heroTitleB")}
               </span>
             </h1>
             <p className="landing-rise mt-7 max-w-[52ch] text-[17px] leading-[1.75] text-[#4c5044]" style={{ "--rise-delay": ".34s" } as React.CSSProperties}>{t("landing.heroSub")}</p>

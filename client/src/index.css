@@ -852,18 +852,18 @@ button {
   .christmas-snow { display: none; }
 }
 
-/* Hero accent — Instrument Serif Italic, letters bounce gently on hover. */
-.hero-wrong-turn {
+/* Hero accent — Instrument Serif Italic on "every wrong", letters bounce on hover. */
+.hero-accent {
   font-family: "Instrument Serif", "Source Serif 4", Georgia, serif;
   font-style: italic;
   font-weight: 400;
 }
-.hero-wrong-turn__letter {
+.hero-accent__letter {
   display: inline-block;
   transform-origin: 50% 85%;
 }
 @media (hover: hover) and (pointer: fine) {
-  .hero-wrong-turn:hover .hero-wrong-turn__letter {
+  .hero-accent:hover .hero-accent__letter {
     animation: hero-letter-bounce .62s cubic-bezier(.28,.84,.42,1) both;
     animation-delay: calc(var(--letter-index, 0) * 28ms);
   }
@@ -875,7 +875,7 @@ button {
   82% { transform: translateY(-.045em) scale(1, 1.015); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-wrong-turn:hover .hero-wrong-turn__letter { animation: none; }
+  .hero-accent:hover .hero-accent__letter { animation: none; }
 }
 
 /* Hero showcase — shuffling cases, hover tilt, typing caret.
