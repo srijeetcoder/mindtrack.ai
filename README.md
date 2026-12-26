@@ -365,3 +365,10 @@ Honest status as of 2026-12-20 — unchecked items are **not done yet**:
 - The team's original presentation deck (team name/roles source) predates the final deck update; the deck is being revised into the official Buildathon template.
 - Third-party open-source libraries and frameworks are used under their respective licences, including React, Vite, Tailwind CSS, Express, Prisma, Zod, and the Geniffy and Google Gemini SDKs. No third-party project codebase was copied as the product.
 - AI coding assistance was used during development, as the Buildathon encourages, with coding agents connected to Geniffy over MCP (see [Geniffy MCP (coding agent)](#geniffy-mcp-coding-agent)).
+
+## improvement 1
+
+, we continued improving the same PS-03 product. Improvement 1 adds the teacher-student batch ecosystem: batches/join codes, syllabus grounding in a batch Geniffy space, common mistakes, announcements, instant teacher-student messaging, encrypted student peer chat, revision queue, progress report, voice Teach It Back, photo question and PWA support. These post-shortlist improvements were integrated, tested, migrated on Neon and deployed to the public repo on finale day.
+
+Geniffy remains the memory layer: per-student spaces in server/src/services/memory.ts, recall before tutoring in server/src/services/tutor.ts, and batch syllabus context for teacher batches.
+
