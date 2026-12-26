@@ -47,7 +47,6 @@ const StudyPlanView = lazyWithReload(() => import("./components/StudyPlanView").
 const BatchNetworkTeacher = lazyWithReload(() => import("./components/BatchNetwork").then((m) => ({ default: m.TeacherDashboard })));
 const StudentBatchSection = lazyWithReload(() => import("./components/BatchNetwork").then((m) => ({ default: m.StudentBatchSection })));
 const NotesFlashcards = lazyWithReload(() => import("./components/NotesFlashcards").then((m) => ({ default: m.NotesFlashcards })));
-const BoardAI = lazyWithReload(() => import("./components/BoardAI").then((m) => ({ default: m.BoardAI })));
 const PeerChat = lazyWithReload(() => import("./components/PeerChat").then((m) => ({ default: m.PeerChat })));
 const TopicSuggestionPanel = lazyWithReload(() => import("./components/TopicSuggestionPanel").then((m) => ({ default: m.TopicSuggestionPanel })));
 
@@ -58,7 +57,7 @@ import { api, ApiError, getStoredToken, setStoredToken, type AuthUser, type Dash
 import { ProfileAvatar, ProfileBanner, ProfileModal } from "./components/Profile";
 import { asLanguage, formatDate, prefersReducedMotion, scrollToSection } from "./lib/format";
 
-type Screen = "home" | "subjects" | "tutor" | "notes" | "plan" | "mock" | "progress" | "memory" | "batch" | "board" | "chat" | "settings";
+type Screen = "home" | "subjects" | "tutor" | "notes" | "plan" | "mock" | "progress" | "memory" | "batch" | "chat" | "settings";
 
 const navItems: Array<{ id: Screen; label: string; icon: typeof Compass }> = [
   { id: "home", label: "nav.home", icon: LayoutDashboard },
@@ -70,7 +69,6 @@ const navItems: Array<{ id: Screen; label: string; icon: typeof Compass }> = [
   { id: "progress", label: "nav.progress", icon: BarChart3 },
   { id: "memory", label: "nav.memory", icon: History },
   { id: "batch", label: "nav.batch", icon: Users },
-  { id: "board", label: "nav.board", icon: GraduationCap },
   { id: "chat", label: "nav.chat", icon: MessageCircle },
   { id: "settings", label: "nav.settings", icon: Settings },
 ];
@@ -793,7 +791,6 @@ export default function App() {
 
           {screen === "notes" && <Suspense fallback={<ViewFallback />}><NotesFlashcards key={user.id} /></Suspense>}
           {screen === "batch" && <Suspense fallback={<ViewFallback />}><StudentBatchSection key={user.id} /></Suspense>}
-          {screen === "board" && <Suspense fallback={<ViewFallback />}><BoardAI key={user.id} /></Suspense>}
           {screen === "chat" && <Suspense fallback={<ViewFallback />}><PeerChat key={user.id} userId={user.id} /></Suspense>}
           {screen === "settings" && <SettingsView user={user} onLanguage={() => void changeLanguage()} onDeleted={logout} />}
           </div>
