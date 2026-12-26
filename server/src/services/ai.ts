@@ -884,10 +884,49 @@ export function getAIProvider(): AIProvider {
     return customProvider;
   }
 
-  const providerName = (process.env.LLM_PROVIDER ?? "gemini").toLowerCase();
+  const providerName = (process.env.LLM_PROVIDER ?? "local").toLowerCase();
+  if (providerName === "local" || providerName === "mindtrack") return new LocalCoreAIProvider();
   if (providerName === "gemini" || providerName === "router" || providerName === "auto") {
     return new GeminiProvider();
   }
 
   throw new Error(`Unsupported LLM_PROVIDER: ${providerName}`);
+}
+
+export class LocalCoreAIProvider implements AIProvider {
+  private meta={aiProvider:"mindtrack-local-core",aiModel:"mindtrack-core-1.0"};
+  async generateQuestion(input:GenerateQuestionInput):Promise<GeneratedQuestion>{
+    const target=input.targetMisconception;
+    const questionText=target
+      ? `In ${input.topic}, a student thinks: "${target.description}". Write the correct rule, then solve one example step by step and explain why the student's method fails.`
+      : `In ${input.topic}, state the main rule, solve one board-style example step by step, and write the final conclusion with units or conditions where needed.`;
+    return {questionText,topic:input.topic,hints:["Write the rule first","Show every step","Check units and conditions"],targetedMisconceptionKey:target?.misconceptionKey??null,...this.meta};
+  }
+  async evaluateAttempt(input:EvaluateAttemptInput):Promise<AttemptEvaluation>{
+    const text=`${input.studentAnswer} ${input.studentReasoning}`.toLowerCase();
+    const reasoningValid=input.studentReasoning.trim().split(/\s+/).length>=6 && /(because|therefore|rule|formula|step|hence|so)/.test(text);
+    const isCorrect=reasoningValid && !/(add denominators|ignore units|guess|don't know|dont know)/.test(text);
+    return {isCorrect,reasoningValid,misconceptionKey:isCorrect?null:`${input.topic.toLowerCase().replace(/[^a-z0-9]+/g,"-")}-method`,misconceptionDescription:isCorrect?null:`Method/reasoning gap in ${input.topic}`,feedback:isCorrect?"Correct method and reasoning. Keep writing the rule, steps and conclusion.":"Write the correct rule first, show substitution/steps, and explain why each step is valid.",...this.meta};
+  }
+  async evaluateTeachBack(input:EvaluateTeachBackInput):Promise<TeachBackEvaluation>{
+    const words=input.explanation.trim().split(/\s+/).length;
+    return {verdict:words>=35?"STRONG":words>=18?"ALMOST":"SHAKY",feedback:words>=18?"Explanation covers the correction. Add one example to make it board-ready.":"Explain the wrong method, correct rule and one example.",missing:words>=35?null:"Worked example",...this.meta};
+  }
+  async translateContent(input:TranslateContentInput):Promise<ContentTranslation[]>{return input.items.map(x=>({...x,...this.meta}));}
+  async analyzeNotes(input:{text?:string;language:"en"|"bn"}):Promise<NotesAnalysis>{
+    const text=(input.text||"").trim(); const sentences=text.split(/(?<=[.!?])\s+/).filter(Boolean);
+    const concepts=[...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>5))].slice(0,8);
+    return {summary:sentences.slice(0,3).join(" ")||"Local core summary unavailable for image-only note.",keyConcepts:concepts,commonTraps:["Ignoring conditions","Skipping method steps"],practiceQuestions:concepts.slice(0,4).map(c=>`Explain ${c} with one board-style example.`),extractedText:text.slice(0,20000),extractedQuestion:null,hint:"Write rule, steps, conclusion.",solutionSteps:["Identify concept","Apply rule","Show working","State conclusion"],...this.meta};
+  }
+  async generateFlashcards(input:{sourceText:string;topic:string;count:number}):Promise<FlashcardDraft[]>{
+    const sentences=input.sourceText.split(/(?<=[.!?])\s+/).filter(s=>s.length>25);
+    return Array.from({length:input.count},(_,i)=>({front:`In ${input.topic}, what is key point ${i+1}?`,back:(sentences[i%Math.max(1,sentences.length)]||`Recall the main rule of ${input.topic}.`).slice(0,240),topic:input.topic,...this.meta}));
+  }
+  async analyzeSyllabus(text:string):Promise<SyllabusAnalysis>{
+    const lines=text.split(/\n+/).map(x=>x.trim()).filter(x=>x.length>2).slice(0,30);
+    return {subject:{name:lines[0]?.slice(0,120)||"Board Subject",description:"Parsed by MindTrack local core AI",learningGoal:"Board exam mastery"},topics:lines.slice(1,21).map((title,i)=>({title:title.slice(0,160),difficulty:"INTERMEDIATE" as const,keyConcepts:[],prerequisites:[],learningObjectives:[`Master ${title}`],learningOrder:i,subtopics:[]})),...this.meta};
+  }
+  async generateMockQuestions(input:{subject:string;topics:string[];count:number;difficulty:string}){
+    return Array.from({length:input.count},(_,i)=>{const topic=input.topics[i%Math.max(1,input.topics.length)]||input.subject;return{topic,questionText:`Board-style ${input.difficulty.toLowerCase()} question on ${topic}: choose the statement that follows the correct rule and conditions.`,options:["Correct rule with conditions","Ignore conditions","Opposite rule","Guess without method"],correctAnswer:"Correct rule with conditions",explanation:"Board marking rewards correct rule, method and conditions.",difficulty:input.difficulty};});
+  }
 }

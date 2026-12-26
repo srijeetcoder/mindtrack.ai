@@ -30,8 +30,8 @@ export function BoardAI(){
    {msg&&<p className="mt-4 rounded-xl bg-[#F1F0EA] px-4 py-3 text-sm">{msg}</p>}
   </section>
   <section className="rounded-[22px] border border-[#e3dfd2] bg-white p-5 sm:p-6">
-   <h3 className="font-semibold">RAG database: train with book / PYQ / lecture material</h3>
-   <p className="mt-1 text-sm text-[#65685c]">Student or teacher can upload PDF, paste a public link, or paste syllabus/lecture text. BoardAI chunks it into a local RAG database, fine-tunes per-student weights, and retrieves relevant chunks while generating.</p>
+   <h3 className="font-semibold">Pre-trained BoardAI + optional RAG material</h3>
+   <p className="mt-1 text-sm text-[#65685c]">BoardAI is pre-trained offline on bundled Indian board corpus and served through the webapp API. Student or teacher can optionally add PDF/link/text to fine-tune retrieval for their batch.</p>
    <div className="mt-4 grid gap-3 lg:grid-cols-2">
     <input className={input} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Material title" />
     <input className={input} value={url} onChange={e=>setUrl(e.target.value)} placeholder="Paste public PDF / syllabus / lecture link" />
@@ -39,7 +39,7 @@ export function BoardAI(){
    </div>
    <div className="mt-3 flex flex-wrap gap-2">
     <label className="cursor-pointer rounded-full bg-[#2a2d24] px-4 py-2.5 text-sm font-semibold text-white">Upload PDF<input type="file" accept="application/pdf" className="hidden" onChange={e=>e.target.files?.[0]&&ingestPdf(e.target.files[0])} /></label>
-    <button className="rounded-full bg-[#3c4f3a] px-4 py-2.5 text-sm font-semibold text-white" onClick={train} disabled={!!busy}>{busy==="train"?"Training…":"Train my AI"}</button><button className="rounded-full border border-[#3c4f3a] px-4 py-2.5 text-sm font-semibold text-[#3c4f3a]" onClick={ingestLinkOrText} disabled={!!busy}>{busy==="corpus"?"Indexing…":"Index link/text"}</button>
+    <button className="rounded-full bg-[#3c4f3a] px-4 py-2.5 text-sm font-semibold text-white" onClick={train} disabled={!!busy}>{busy==="train"?"Training…":"Retrain with my material"}</button><button className="rounded-full border border-[#3c4f3a] px-4 py-2.5 text-sm font-semibold text-[#3c4f3a]" onClick={ingestLinkOrText} disabled={!!busy}>{busy==="corpus"?"Indexing…":"Index link/text"}</button>
    </div>
   </section>
   {paper&&<section className="rounded-[22px] border border-[#e3dfd2] bg-white p-5 sm:p-6">

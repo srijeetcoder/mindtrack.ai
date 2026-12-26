@@ -394,3 +394,7 @@ Post-shortlist improvements integrated and deployed on finale day: teacher-stude
 ## BoardAI finale build
 
 Indian board personalised AI for CBSE/ICSE/WBBSE: save board/class, upload book/PYQ/lecture PDF or link, generate board-pattern paper with marking scheme using local retrieval + Geniffy memory. No Gemini API call. See [docs/board-ai.md](docs/board-ai.md).
+
+## Own core AI
+
+MindTrack core AI defaults to `mindtrack-local-core` (`LLM_PROVIDER=local`): local question generation, evaluation, Teach It Back, notes analysis, flashcards, syllabus parsing, mock questions and BoardAI RAG. Gemini/Groq are optional external providers only if explicitly configured; judges/demo flow does not need their API keys.

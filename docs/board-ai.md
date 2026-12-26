@@ -16,3 +16,7 @@ Built finale day after judge feedback.
 - Train my AI builds a per-student model artifact: vocabulary, IDF weights, top terms, weak-topic weights and question-type weights.
 - Fine-tuning loop: new uploads, attempts and misconceptions retrain weights; active misconceptions get higher weight than mastered ones.
 - Honest scope: lightweight local ML/RAG fine-tuning, not GPU foundation-model training.
+
+## Pre-training
+
+Run `node scripts/train-board-ai.mjs` to train offline from `server/src/data/boardCorpus.json` into `server/src/data/boardModel.json`. The webapp API loads this pre-trained model; users do not need to train in their account. Optional uploads fine-tune retrieval.

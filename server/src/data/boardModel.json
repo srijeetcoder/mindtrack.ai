@@ -1,0 +1,320 @@
+{
+  "version": "mindtrack-boardai-pretrained-1.0",
+  "trainedAt": "2026-12-26T08:52:00.220Z",
+  "documents": 6,
+  "vocabulary": 68,
+  "topTerms": [
+    {
+      "term": "class",
+      "weight": 3.466
+    },
+    {
+      "term": "mathematics",
+      "weight": 3.466
+    },
+    {
+      "term": "case",
+      "weight": 3.154
+    },
+    {
+      "term": "based",
+      "weight": 3.154
+    },
+    {
+      "term": "cbse",
+      "weight": 2.749
+    },
+    {
+      "term": "pattern",
+      "weight": 2.749
+    },
+    {
+      "term": "assertion",
+      "weight": 2.749
+    },
+    {
+      "term": "reason",
+      "weight": 2.749
+    },
+    {
+      "term": "board",
+      "weight": 2.749
+    },
+    {
+      "term": "answer",
+      "weight": 2.749
+    },
+    {
+      "term": "theorem",
+      "weight": 2.197
+    },
+    {
+      "term": "algebra",
+      "weight": 2.197
+    },
+    {
+      "term": "geometry",
+      "weight": 2.197
+    },
+    {
+      "term": "mensuration",
+      "weight": 2.197
+    },
+    {
+      "term": "trigonometry",
+      "weight": 2.197
+    },
+    {
+      "term": "statistics",
+      "weight": 2.197
+    },
+    {
+      "term": "short",
+      "weight": 2.197
+    },
+    {
+      "term": "long",
+      "weight": 2.197
+    },
+    {
+      "term": "real",
+      "weight": 1.386
+    },
+    {
+      "term": "numbers",
+      "weight": 1.386
+    },
+    {
+      "term": "ncert",
+      "weight": 1.386
+    },
+    {
+      "term": "euclid",
+      "weight": 1.386
+    },
+    {
+      "term": "division",
+      "weight": 1.386
+    },
+    {
+      "term": "lemma",
+      "weight": 1.386
+    },
+    {
+      "term": "fundamental",
+      "weight": 1.386
+    },
+    {
+      "term": "arithmetic",
+      "weight": 1.386
+    },
+    {
+      "term": "prime",
+      "weight": 1.386
+    },
+    {
+      "term": "factorisation",
+      "weight": 1.386
+    },
+    {
+      "term": "irrationality",
+      "weight": 1.386
+    },
+    {
+      "term": "root",
+      "weight": 1.386
+    },
+    {
+      "term": "terminating",
+      "weight": 1.386
+    },
+    {
+      "term": "decimal",
+      "weight": 1.386
+    },
+    {
+      "term": "expansion",
+      "weight": 1.386
+    },
+    {
+      "term": "common",
+      "weight": 1.386
+    },
+    {
+      "term": "mistakes",
+      "weight": 1.386
+    },
+    {
+      "term": "denominators",
+      "weight": 1.386
+    },
+    {
+      "term": "fractions",
+      "weight": 1.386
+    },
+    {
+      "term": "polynomials",
+      "weight": 1.386
+    },
+    {
+      "term": "zeroes",
+      "weight": 1.386
+    },
+    {
+      "term": "coefficients",
+      "weight": 1.386
+    },
+    {
+      "term": "quadratic",
+      "weight": 1.386
+    },
+    {
+      "term": "cubic",
+      "weight": 1.386
+    },
+    {
+      "term": "graph",
+      "weight": 1.386
+    },
+    {
+      "term": "product",
+      "weight": 1.386
+    },
+    {
+      "term": "roots",
+      "weight": 1.386
+    },
+    {
+      "term": "triangles",
+      "weight": 1.386
+    },
+    {
+      "term": "similarity",
+      "weight": 1.386
+    },
+    {
+      "term": "criteria",
+      "weight": 1.386
+    },
+    {
+      "term": "pythagoras",
+      "weight": 1.386
+    },
+    {
+      "term": "area",
+      "weight": 1.386
+    },
+    {
+      "term": "ratio",
+      "weight": 1.386
+    },
+    {
+      "term": "proof",
+      "weight": 1.386
+    },
+    {
+      "term": "icse",
+      "weight": 1.386
+    },
+    {
+      "term": "probability",
+      "weight": 1.386
+    },
+    {
+      "term": "wbbse",
+      "weight": 1.386
+    },
+    {
+      "term": "madhyamik",
+      "weight": 1.386
+    },
+    {
+      "term": "indian",
+      "weight": 1.386
+    },
+    {
+      "term": "marking",
+      "weight": 1.386
+    },
+    {
+      "term": "scheme",
+      "weight": 1.386
+    },
+    {
+      "term": "exam",
+      "weight": 1.386
+    },
+    {
+      "term": "method",
+      "weight": 1.386
+    },
+    {
+      "term": "marks",
+      "weight": 1.386
+    },
+    {
+      "term": "final",
+      "weight": 1.386
+    },
+    {
+      "term": "units",
+      "weight": 1.386
+    },
+    {
+      "term": "statement",
+      "weight": 1.386
+    },
+    {
+      "term": "diagram",
+      "weight": 1.386
+    },
+    {
+      "term": "justification",
+      "weight": 1.386
+    },
+    {
+      "term": "competency",
+      "weight": 1.386
+    }
+  ],
+  "weakTopics": [],
+  "questionTypeWeights": {
+    "MCQ": 1,
+    "Assertion-Reason": 1,
+    "Short Answer": 1.3,
+    "Case-Based": 1.2,
+    "Long Answer": 1.1
+  },
+  "corpus": [
+    {
+      "title": "CBSE Class 10 Real Numbers NCERT PYQ pattern",
+      "source": "bundled-training-corpus",
+      "text": "CBSE Class 10 Mathematics Real Numbers Euclid division lemma HCF LCM fundamental theorem arithmetic prime factorisation irrationality root two terminating decimal expansion PYQ case based assertion reason common mistakes denominators fractions"
+    },
+    {
+      "title": "CBSE Class 10 Polynomials",
+      "source": "bundled-training-corpus",
+      "text": "CBSE Class 10 Mathematics Polynomials zeroes coefficients quadratic cubic graph sum product roots PYQ assertion reason case based"
+    },
+    {
+      "title": "CBSE Class 10 Triangles",
+      "source": "bundled-training-corpus",
+      "text": "CBSE Class 10 Mathematics Triangles similarity criteria BPT Pythagoras theorem area ratio PYQ proof case based"
+    },
+    {
+      "title": "ICSE Class 10 Mathematics",
+      "source": "bundled-training-corpus",
+      "text": "ICSE Class 10 Mathematics algebra geometry mensuration trigonometry probability statistics board pattern short long answer"
+    },
+    {
+      "title": "WBBSE Class 10 Mathematics",
+      "source": "bundled-training-corpus",
+      "text": "WBBSE Madhyamik Mathematics algebra geometry mensuration trigonometry statistics board pattern MCQ short long answer"
+    },
+    {
+      "title": "Indian board marking scheme",
+      "source": "bundled-training-corpus",
+      "text": "Indian board exam marking scheme method marks final answer units statement diagram justification competency case based assertion reason"
+    }
+  ]
+}

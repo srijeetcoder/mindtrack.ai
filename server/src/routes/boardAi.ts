@@ -6,6 +6,7 @@ import { prisma } from "../db.js";
 import { requireAuth } from "../middleware/auth.js";
 import { generateBoardPaper, trainBoardModel, type CorpusChunk } from "../services/boardAi.js";
 import { recallBriefingAsContext } from "../services/memory.js";
+import pretrainedModel from "../data/boardModel.json" with { type: "json" };
 const router=Router(); router.use(requireAuth);
 const genSchema=z.object({board:z.enum(["CBSE","ICSE","WBBSE"]),classLevel:z.string().min(1).max(20),subject:z.string().min(2).max(80),chapter:z.string().min(2).max(120),totalMarks:z.number().int().min(10).max(80).default(20)});
 router.post("/generate",async(req,res)=>{
@@ -17,14 +18,14 @@ router.post("/generate",async(req,res)=>{
   recallBriefingAsContext(userId,`${body.subject} ${body.chapter}`).catch(()=>""),
  ]);
  const materials=enrollments.length?await prisma.batchMaterial.findMany({where:{batchId:{in:enrollments.map(e=>e.batchId)},content:{not:null}},take:30}):[];
- const corpus:CorpusChunk[]=[
+ const corpus:CorpusChunk[]=[...(pretrainedModel.corpus as CorpusChunk[]),
   ...notes.map(n=>({title:n.title,text:n.contentText,source:n.sourceType==="BOARD_CORPUS"?"Uploaded book/PYQ corpus":"Student note"})),
   ...materials.map(m=>({title:m.filename,text:m.content||"",source:"Teacher syllabus/material"})),
   ...(briefing?[{title:"Geniffy briefing",text:briefing,source:"Geniffy student memory"}]:[]),
  ];
  const signals=misconceptions.filter(m=>`${m.topic} ${m.description}`.toLowerCase().includes(body.chapter.toLowerCase().split(" ")[0])||m.status!=="MASTERED")
   .map(m=>({topic:m.topic,description:m.description,status:m.status}));
- res.json({paper:generateBoardPaper(body,signals,corpus),corpusUsed:corpus.length});
+ res.json({paper:generateBoardPaper(body,signals,corpus),corpusUsed:corpus.length,model:{version:pretrainedModel.version,documents:pretrainedModel.documents,vocabulary:pretrainedModel.vocabulary}});
 });
 const corpusSchema=z.object({title:z.string().min(2).max(160),text:z.string().max(120000).optional(),url:z.string().url().max(2000).optional(),pdfBase64:z.string().max(14000000).optional(),board:z.string().max(30).optional(),subject:z.string().max(80).optional(),chapter:z.string().max(120).optional()});
 router.post("/corpus",async(req,res)=>{
