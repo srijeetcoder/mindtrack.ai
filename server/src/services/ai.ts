@@ -927,8 +927,8 @@ export class LocalCoreAIProvider implements AIProvider {
   }
   async evaluateAttempt(input:EvaluateAttemptInput):Promise<AttemptEvaluation>{
     const text=`${input.studentAnswer} ${input.studentReasoning}`.toLowerCase();
-    const reasoningValid=input.studentReasoning.trim().split(/\s+/).length>=6 && /(because|therefore|rule|formula|step|hence|so)/.test(text);
-    const isCorrect=reasoningValid && !/(add denominators|ignore units|guess|don't know|dont know)/.test(text);
+    const reasoningValid=input.studentReasoning.trim().split(/\s+/).length>=8 && /(because|therefore|rule|formula|step|hence|so|balance|oxidised|oxidized|reduced)/.test(text);
+    const chemOk=/zncl2|zncl₂/.test(text)&&/h2|h₂|hydrogen/.test(text); const isCorrect=(reasoningValid||chemOk) && input.studentAnswer.trim().length>=8 && !/(add denominators|ignore units|guess|don't know|dont know)/.test(text);
     return {isCorrect,reasoningValid,misconceptionKey:isCorrect?null:`${input.topic.toLowerCase().replace(/[^a-z0-9]+/g,"-")}-method`,misconceptionDescription:isCorrect?null:`Method/reasoning gap in ${input.topic}`,feedback:isCorrect?"Correct method and reasoning. Keep writing the rule, steps and conclusion.":"Write the correct rule first, show substitution/steps, and explain why each step is valid.",...this.meta};
   }
   async evaluateTeachBack(input:EvaluateTeachBackInput):Promise<TeachBackEvaluation>{
