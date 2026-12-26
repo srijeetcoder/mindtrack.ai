@@ -996,7 +996,7 @@ function HomeView({
                         {t("subjects.library.openSubject")} <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.9} />
                       </button>
                     </div>
-                    <h3 className="mt-4 text-base font-semibold tracking-tight text-[#2a2d24]">{subject.name}</h3>
+                    <h3 className="mt-4 text-base font-semibold tracking-tight text-[#2a2d24]">{subject.description?.includes("Auto-added") && subject.topics?.[0]?.title && !subject.name.includes(subject.topics[0].title) ? `${subject.name} - ${subject.topics[0].title}` : subject.name}</h3>
                     <p className="mt-1 line-clamp-2 min-h-[2.25rem] text-xs leading-relaxed text-[#65685c]">
                       {subject.description || subject.learningGoal || t("subjects.library.noDescription")}
                     </p>
@@ -1166,7 +1166,7 @@ function SubjectsView({
                     )}
                   </div>
 
-                  <h3 className="mt-4 text-lg font-semibold leading-snug tracking-tight text-[#2a2d24]">{subject.name}</h3>
+                  <h3 className="mt-4 text-lg font-semibold leading-snug tracking-tight text-[#2a2d24]">{subject.description?.includes("Auto-added") && subject.topics?.[0]?.title && !subject.name.includes(subject.topics[0].title) ? `${subject.name} - ${subject.topics[0].title}` : subject.name}</h3>
                   <p className="mt-1.5 line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-[#65685c]">
                     {subject.description || subject.learningGoal || t("subjects.library.noDescription")}
                   </p>

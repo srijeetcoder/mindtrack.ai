@@ -258,7 +258,7 @@ router.post("/", async (req, res) => {
 router.get("/", async (req, res) => {
   const subjects = await prisma.subject.findMany({
     where: { studentId: req.user!.id, archivedAt: null },
-    include: { _count: { select: { topics: true } } },
+    include: { topics:{orderBy:{learningOrder:"asc"},take:1}, _count: { select: { topics: true } } },
     orderBy: { updatedAt: "desc" },
   });
   return res.json(await attachSubjectProgress(subjects, req.user!.id));
