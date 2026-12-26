@@ -28,6 +28,7 @@ router.post("/generate",async(req,res)=>{
   .map(m=>({topic:m.topic,description:m.description,status:m.status}));
  res.json({paper:generateBoardPaper(body,signals,corpus),corpusUsed:corpus.length,model:{version:pretrainedModel.version,documents:pretrainedModel.documents,vocabulary:pretrainedModel.vocabulary}});
 });
+async function autoTrain(userId:string){const [notes,mis]=await Promise.all([prisma.note.findMany({where:{ownerId:userId},take:100}),prisma.misconceptionRecord.findMany({where:{studentId:userId},take:100})]);const corpus=[...(pretrainedModel.corpus as CorpusChunk[]),...notes.filter(n=>n.sourceType!=="BOARD_MODEL").map(n=>({title:n.title,text:n.contentText,source:n.sourceType}))];const model=trainBoardModel(corpus,mis.map(m=>({topic:m.topic,description:m.description,status:m.status})));const contentText=JSON.stringify(model);const hash=crypto.createHash("sha256").update("BOARD_MODEL"+userId).digest("hex");await prisma.note.upsert({where:{ownerId_contentHash:{ownerId:userId,contentHash:hash}},update:{contentText,summary:`Auto-trained MindTrack core LLM/RAG: ${model.documents} docs, ${model.vocabulary} terms`},create:{ownerId:userId,title:"MindTrack core AI auto-trained model",sourceType:"BOARD_MODEL",contentText,contentHash:hash,summary:`Auto-trained MindTrack core LLM/RAG: ${model.documents} docs, ${model.vocabulary} terms`,geniffyStatus:"trained-local"}});return model;}
 const corpusSchema=z.object({title:z.string().min(2).max(160),text:z.string().max(120000).optional(),url:z.string().url().max(2000).optional(),pdfBase64:z.string().max(14000000).optional(),board:z.string().max(30).optional(),subject:z.string().max(80).optional(),chapter:z.string().max(120).optional()});
 router.post("/corpus",async(req,res)=>{
  const body=corpusSchema.parse(req.body); const userId=req.user!.id;
@@ -44,7 +45,7 @@ router.post("/corpus",async(req,res)=>{
  const contentText=`Board: ${body.board||""}\nSubject: ${body.subject||""}\nChapter: ${body.chapter||""}\nSource: ${body.url||"uploaded PDF/text"}\n\n${extracted.slice(0,120000)}`;
  const hash=crypto.createHash("sha256").update(contentText).digest("hex");
  const note=await prisma.note.upsert({where:{ownerId_contentHash:{ownerId:userId,contentHash:hash}},update:{title:body.title,sourceType:"BOARD_CORPUS",contentText},create:{ownerId:userId,title:body.title,sourceType:"BOARD_CORPUS",contentText,contentHash:hash,summary:"BoardAI book/PYQ corpus indexed for retrieval-grounded question generation.",keyConcepts:JSON.stringify([body.subject,body.chapter].filter(Boolean)),geniffyStatus:"indexed-local"}});
- res.status(201).json({ok:true,id:note.id,chars:contentText.length,message:"Corpus indexed locally for BoardAI retrieval. No Gemini API used."});
+ const model=await autoTrain(userId);res.status(201).json({ok:true,id:note.id,chars:contentText.length,model:{documents:model.documents,vocabulary:model.vocabulary},message:"Material indexed and core AI auto-trained locally. No Gemini API used."});
 });
 export default router;
 
@@ -94,5 +95,5 @@ router.post("/add-subject-from-material",async(req,res)=>{
  const contentText=`Board: ${meta.board}\nClass: ${meta.classLevel}\nSubject: ${meta.subject}\nChapter: ${meta.chapter}\nSource: ${body.url||body.title}\n\n${extracted.slice(0,120000)}`;
  const hash=crypto.createHash("sha256").update(contentText).digest("hex");
  await prisma.note.upsert({where:{ownerId_contentHash:{ownerId:userId,contentHash:hash}},update:{contentText,sourceType:"BOARD_CORPUS"},create:{ownerId:userId,title:body.title,sourceType:"BOARD_CORPUS",contentText,contentHash:hash,summary:"Auto-added subject material indexed by BoardAI core.",geniffyStatus:"indexed-local"}});
- res.status(201).json({ok:true,meta,subject});
+ const model=await autoTrain(userId);res.status(201).json({ok:true,meta,subject,model:{documents:model.documents,vocabulary:model.vocabulary},message:"Subject created and core AI auto-trained on this material."});
 });

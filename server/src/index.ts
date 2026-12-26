@@ -86,6 +86,7 @@ app.use(
 );
 app.use("/api/tutor/extract-question", express.json({ limit: "5mb" }));
 app.use("/api/notes", express.json({ limit: "5mb" }));
+app.use("/api/board-ai", express.json({ limit: "20mb" }));
 app.use(express.json({ limit: "256kb" }));
 
 // Rate limits (in-memory sliding windows; see services/rateLimit.ts).
