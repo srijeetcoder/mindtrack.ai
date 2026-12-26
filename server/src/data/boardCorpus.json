@@ -968,5 +968,45 @@
     "title": "Indian board PYQ pattern training",
     "source": "offline-distilled-training-corpus",
     "text": "PYQ previous year question pattern MCQ assertion reason case based competency short answer long answer marking scheme step marking units diagram conclusion common mistakes"
+  },
+  {
+    "title": "Gemini offline training: Alternating Current",
+    "source": "gemini-offline-distillation",
+    "text": "Topic: AC. Formulas: Irms = I0/\u221a2, X_L = \u03c9L, X_C = 1/(\u03c9C), Z = \u221a(R^2 + (X_L - X_C)^2), P = Irms Vms cos\u03c6. Traps: Forgetting phase difference in power; confusing peak and RMS values. Question Types: LCR resonance, transformer efficiency, power factor. Marking Steps: 1. Identify given circuit parameters. 2. Write correct impedance formula. 3. Calculate resonance frequency. 4. State final answer with correct SI units."
+  },
+  {
+    "title": "Gemini offline training: Moving Charges and Magnetism",
+    "source": "gemini-offline-distillation",
+    "text": "Topic: Moving Charges Magnetism. Formulas: F = q(v x B), F = Il x B, B = \u03bc0I/(2\u03c0r), r = mv/(qB). Traps: Misapplying right-hand rule for direction; mixing up vector cross products. Question Types: Cyclotron frequency, magnetic field of circular loop, force on current-carrying conductor. Marking Steps: 1. Draw directional diagram. 2. Apply Lorentz force equation. 3. Substitute standard values. 4. Derive expression clearly."
+  },
+  {
+    "title": "Gemini offline training: Electromagnetic Waves",
+    "source": "gemini-offline-distillation",
+    "text": "Topic: EM Waves. Formulas: c = 1/\u221a(\u03bc0\u03b50), E/B = c, Intensity U = 1/2 c\u03b50E^2. Traps: Forgetting the displacement current term in Ampere-Maxwell law; reversing E and B field ratios. Question Types: Displacement current calculation, properties of EM spectrum, momentum transferred by waves. Marking Steps: 1. State wave equation. 2. Use Maxwell's relations. 3. Compute required value. 4. Mention direction of propagation."
+  },
+  {
+    "title": "Gemini offline training: Electromagnetic Induction",
+    "source": "gemini-offline-distillation",
+    "text": "Topic: EMI. Formulas: e = -d\u03a6/dt, \u03a6 = BA cos\u03b8, e = Blv, M = \u03bc0N1N2A/l. Traps: Ignoring Lenz's law negative sign for direction of induced current; wrong area vector angles. Question Types: Motional EMF, self and mutual induction, eddy currents. Marking Steps: 1. Write Faraday's law. 2. Express magnetic flux as function of time. 3. Differentiate with respect to time. 4. Apply Lenz's law for direction."
+  },
+  {
+    "title": "Gemini offline training: Ray and Wave Optics",
+    "source": "gemini-offline-distillation",
+    "text": "Topic: Optics. Formulas: 1/f = (\u03bc-1)(1/R1 - 1/R2), \u03bc = sin((A+Dm)/2)/sin(A/2), \u03b2 = \u03bbD/d. Traps: Sign convention errors in lens/mirror formulas; confusing angular width with fringe width. Question Types: Lens maker formula, Young's double slit experiment, prism angle deviation. Marking Steps: 1. State sign conventions. 2. Apply thin lens/mirror formula. 3. Substitute values carefully. 4. Interpret nature of image."
+  },
+  {
+    "title": "Gemini offline training: Real Numbers",
+    "source": "gemini-offline-distillation",
+    "text": "Topic: Real Numbers. Formulas: HCF x LCM = a x b, \u221ap is irrational for prime p. Traps: Assuming every decimal expansion is terminating; incorrect prime factorization. Question Types: Proving irrationality of numbers, finding HCF and LCM using prime factorization. Marking Steps: 1. State fundamental theorem of arithmetic. 2. Assume contrary for contradiction proofs. 3. Show logical steps leading to contradiction. 4. Conclude clearly."
+  },
+  {
+    "title": "Gemini offline training: Electricity",
+    "source": "gemini-offline-distillation",
+    "text": "Topic: Electricity. Formulas: V = IR, P = V^2/R = I^2R, R = \u03c1l/A, Rs = R1 + R2, 1/Rp = 1/R1 + 1/R2. Traps: Mixing up series and parallel resistance formulas; ignoring internal resistance of cells. Question Types: Equivalent resistance networks, Kirchhoff's laws applications, heating effect of current. Marking Steps: 1. Simplify series/parallel branches. 2. Apply Ohm's law or Kirchhoff's rules. 3. Set up linear equations. 4. Solve for unknown currents/voltages."
+  },
+  {
+    "title": "Gemini offline training: PYQ Marking Scheme Strategy",
+    "source": "gemini-offline-distillation",
+    "text": "Topic: PYQ marking. Formulas: Step-wise allocation marks for Given, Formula, Substitution, Answer. Traps: Skipping intermediate steps; missing SI units; illegible diagrams. Question Types: Board exam numericals and derivations. Marking Steps: 1. Write Given parameters with units (0.5 mark). 2. State relevant formula (1 mark). 3. Substitute values with units (1 mark). 4. Calculate final answer with correct unit (0.5 mark)."
   }
 ]
