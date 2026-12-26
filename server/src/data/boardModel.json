@@ -1,168 +1,328 @@
 {
   "version": "mindtrack-boardai-pretrained-1.0",
-  "trainedAt": "2026-12-26T09:03:16.384Z",
-  "documents": 188,
-  "vocabulary": 40,
+  "trainedAt": "2026-12-26T09:46:49.632Z",
+  "documents": 194,
+  "vocabulary": 125,
   "topTerms": [
     {
       "term": "class",
-      "weight": 129.814
+      "weight": 133.777
     },
     {
       "term": "board",
-      "weight": 129.814
-    },
-    {
-      "term": "corpus",
-      "weight": 129.814
+      "weight": 133.383
     },
     {
       "term": "indian",
-      "weight": 129.814
-    },
-    {
-      "term": "education",
-      "weight": 129.814
-    },
-    {
-      "term": "exam",
-      "weight": 129.814
-    },
-    {
-      "term": "ncert",
-      "weight": 129.814
-    },
-    {
-      "term": "syllabus",
-      "weight": 129.814
-    },
-    {
-      "term": "chapter",
-      "weight": 129.814
-    },
-    {
-      "term": "concepts",
-      "weight": 129.814
-    },
-    {
-      "term": "definitions",
-      "weight": 129.814
-    },
-    {
-      "term": "examples",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "pattern",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "assertion",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "reason",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "case",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "based",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "short",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "answer",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "long",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "marking",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "scheme",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "common",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "mistakes",
-      "weight": 129.814
-    },
-    {
-      "term": "method",
-      "weight": 129.814
-    },
-    {
-      "term": "steps",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "units",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
       "term": "conclusion",
-      "weight": 129.814
+      "weight": 132.984
     },
     {
-      "term": "english",
-      "weight": 75.66
+      "term": "corpus",
+      "weight": 132.782
     },
     {
-      "term": "mathematics",
-      "weight": 75.66
+      "term": "education",
+      "weight": 132.782
+    },
+    {
+      "term": "exam",
+      "weight": 132.782
+    },
+    {
+      "term": "ncert",
+      "weight": 132.782
+    },
+    {
+      "term": "syllabus",
+      "weight": 132.782
+    },
+    {
+      "term": "chapter",
+      "weight": 132.782
+    },
+    {
+      "term": "concepts",
+      "weight": 132.782
+    },
+    {
+      "term": "definitions",
+      "weight": 132.782
+    },
+    {
+      "term": "examples",
+      "weight": 132.782
+    },
+    {
+      "term": "method",
+      "weight": 132.782
+    },
+    {
+      "term": "steps",
+      "weight": 132.782
     },
     {
       "term": "cbse",
-      "weight": 74.854
+      "weight": 80.033
+    },
+    {
+      "term": "mathematics",
+      "weight": 77.672
+    },
+    {
+      "term": "english",
+      "weight": 76.86
     },
     {
       "term": "icse",
-      "weight": 74.854
+      "weight": 76.034
     },
     {
       "term": "wbbse",
-      "weight": 74.854
+      "weight": 76.034
     },
     {
       "term": "state",
-      "weight": 74.854
+      "weight": 76.034
     },
     {
       "term": "science",
-      "weight": 68.806
+      "weight": 70.773
     },
     {
       "term": "social",
-      "weight": 45.956
+      "weight": 46.522
     },
     {
       "term": "physics",
-      "weight": 24.688
+      "weight": 31.273
     },
     {
       "term": "chemistry",
-      "weight": 24.688
+      "weight": 24.928
     },
     {
       "term": "biology",
-      "weight": 24.688
+      "weight": 24.928
     },
     {
       "term": "accountancy",
-      "weight": 24.688
+      "weight": 24.928
+    },
+    {
+      "term": "training",
+      "weight": 20.144
+    },
+    {
+      "term": "current",
+      "weight": 8.369
+    },
+    {
+      "term": "magnetism",
+      "weight": 8.369
+    },
+    {
+      "term": "magnetic",
+      "weight": 8.369
+    },
+    {
+      "term": "alternating",
+      "weight": 4.585
+    },
+    {
+      "term": "impedance",
+      "weight": 4.585
+    },
+    {
+      "term": "sqrt",
+      "weight": 4.585
+    },
+    {
+      "term": "squared",
+      "weight": 4.585
+    },
+    {
+      "term": "reactance",
+      "weight": 4.585
+    },
+    {
+      "term": "inductive",
+      "weight": 4.585
+    },
+    {
+      "term": "capacitive",
+      "weight": 4.585
+    },
+    {
+      "term": "resonance",
+      "weight": 4.585
+    },
+    {
+      "term": "power",
+      "weight": 4.585
+    },
+    {
+      "term": "factor",
+      "weight": 4.585
+    },
+    {
+      "term": "average",
+      "weight": 4.585
+    },
+    {
+      "term": "vrms",
+      "weight": 4.585
+    },
+    {
+      "term": "irms",
+      "weight": 4.585
+    },
+    {
+      "term": "phasor",
+      "weight": 4.585
+    },
+    {
+      "term": "phase",
+      "weight": 4.585
+    },
+    {
+      "term": "difference",
+      "weight": 4.585
+    },
+    {
+      "term": "transformer",
+      "weight": 4.585
+    },
+    {
+      "term": "moving",
+      "weight": 4.585
+    },
+    {
+      "term": "charges",
+      "weight": 4.585
+    },
+    {
+      "term": "lorentz",
+      "weight": 4.585
+    },
+    {
+      "term": "force",
+      "weight": 4.585
+    },
+    {
+      "term": "theta",
+      "weight": 4.585
+    },
+    {
+      "term": "perpendicular",
+      "weight": 4.585
+    },
+    {
+      "term": "parallel",
+      "weight": 4.585
+    },
+    {
+      "term": "zero",
+      "weight": 4.585
+    },
+    {
+      "term": "cyclotron",
+      "weight": 4.585
+    },
+    {
+      "term": "biot",
+      "weight": 4.585
+    },
+    {
+      "term": "savart",
+      "weight": 4.585
+    },
+    {
+      "term": "ampere",
+      "weight": 4.585
+    },
+    {
+      "term": "solenoid",
+      "weight": 4.585
+    },
+    {
+      "term": "toroid",
+      "weight": 4.585
+    },
+    {
+      "term": "charge",
+      "weight": 4.585
+    },
+    {
+      "term": "electromagnetic",
+      "weight": 4.585
+    },
+    {
+      "term": "waves",
+      "weight": 4.585
+    },
+    {
+      "term": "wave",
+      "weight": 4.585
+    },
+    {
+      "term": "frequency",
+      "weight": 4.585
     }
   ],
   "weakTopics": [],
@@ -1113,6 +1273,36 @@
       "title": "State Board Class 12 Accountancy board corpus",
       "source": "bundled-training-corpus",
       "text": "State Board Class 12 Accountancy Indian education board exam NCERT syllabus chapter concepts definitions examples PYQ pattern MCQ assertion reason case based short answer long answer marking scheme common mistakes method steps units conclusion"
+    },
+    {
+      "title": "CBSE Class 12 Physics Alternating Current training",
+      "source": "offline-distilled-training-corpus",
+      "text": "Alternating current AC impedance Z sqrt R squared X squared reactance inductive capacitive resonance power factor cos phi average power Vrms Irms phasor phase difference transformer"
+    },
+    {
+      "title": "CBSE Class 12 Physics Moving Charges Magnetism training",
+      "source": "offline-distilled-training-corpus",
+      "text": "Lorentz force F q v B sin theta magnetic force perpendicular parallel zero cyclotron Biot Savart Ampere law solenoid toroid moving charge"
+    },
+    {
+      "title": "CBSE Class 12 Physics Electromagnetic Waves training",
+      "source": "offline-distilled-training-corpus",
+      "text": "Electromagnetic wave frequency wavelength c lambda nu electric magnetic energy density equal displacement current Maxwell spectrum"
+    },
+    {
+      "title": "CBSE Class 10 Mathematics board training",
+      "source": "offline-distilled-training-corpus",
+      "text": "Real numbers HCF LCM prime factorisation polynomials quadratic trigonometry coordinate geometry probability statistics arithmetic progression triangles circles"
+    },
+    {
+      "title": "CBSE Class 10 Science board training",
+      "source": "offline-distilled-training-corpus",
+      "text": "Chemical reactions acids bases metals carbon electricity magnetism light reflection refraction heredity life processes control coordination"
+    },
+    {
+      "title": "Indian board PYQ pattern training",
+      "source": "offline-distilled-training-corpus",
+      "text": "PYQ previous year question pattern MCQ assertion reason case based competency short answer long answer marking scheme step marking units diagram conclusion common mistakes"
     }
   ]
 }

@@ -938,5 +938,35 @@
     "title": "State Board Class 12 Accountancy board corpus",
     "source": "bundled-training-corpus",
     "text": "State Board Class 12 Accountancy Indian education board exam NCERT syllabus chapter concepts definitions examples PYQ pattern MCQ assertion reason case based short answer long answer marking scheme common mistakes method steps units conclusion"
+  },
+  {
+    "title": "CBSE Class 12 Physics Alternating Current training",
+    "source": "offline-distilled-training-corpus",
+    "text": "Alternating current AC impedance Z sqrt R squared X squared reactance inductive capacitive resonance power factor cos phi average power Vrms Irms phasor phase difference transformer"
+  },
+  {
+    "title": "CBSE Class 12 Physics Moving Charges Magnetism training",
+    "source": "offline-distilled-training-corpus",
+    "text": "Lorentz force F q v B sin theta magnetic force perpendicular parallel zero cyclotron Biot Savart Ampere law solenoid toroid moving charge"
+  },
+  {
+    "title": "CBSE Class 12 Physics Electromagnetic Waves training",
+    "source": "offline-distilled-training-corpus",
+    "text": "Electromagnetic wave frequency wavelength c lambda nu electric magnetic energy density equal displacement current Maxwell spectrum"
+  },
+  {
+    "title": "CBSE Class 10 Mathematics board training",
+    "source": "offline-distilled-training-corpus",
+    "text": "Real numbers HCF LCM prime factorisation polynomials quadratic trigonometry coordinate geometry probability statistics arithmetic progression triangles circles"
+  },
+  {
+    "title": "CBSE Class 10 Science board training",
+    "source": "offline-distilled-training-corpus",
+    "text": "Chemical reactions acids bases metals carbon electricity magnetism light reflection refraction heredity life processes control coordination"
+  },
+  {
+    "title": "Indian board PYQ pattern training",
+    "source": "offline-distilled-training-corpus",
+    "text": "PYQ previous year question pattern MCQ assertion reason case based competency short answer long answer marking scheme step marking units diagram conclusion common mistakes"
   }
 ]
