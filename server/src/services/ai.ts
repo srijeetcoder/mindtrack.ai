@@ -775,13 +775,6 @@ export class GeminiProvider implements AIProvider {
     return { ...data, ...meta };
   }
 
-  async generateQuestion(input:GenerateQuestionInput):Promise<GeneratedQuestion>{ const draft=await super.generateQuestion(input); try{const refined=await this.external.generateQuestion({...input,batchContext:`Local core draft to refine, keep selected topic only: ${draft.questionText}`}); return refined.topic.toLowerCase().includes(input.topic.toLowerCase().split(" ")[0])?refined:draft;}catch{return draft;} }
-  async analyzeNotes(input:any):Promise<NotesAnalysis>{ try{return await this.external.analyzeNotes(input);}catch{return super.analyzeNotes(input);} }
-  async generateFlashcards(input:any):Promise<FlashcardDraft[]>{ try{return await this.external.generateFlashcards(input);}catch{return super.generateFlashcards(input);} }
-  async evaluateTeachBack(input:EvaluateTeachBackInput):Promise<TeachBackEvaluation>{ try{return await this.external.evaluateTeachBack(input);}catch{return super.evaluateTeachBack(input);} }
-  async translateContent(input:TranslateContentInput):Promise<ContentTranslation[]>{ try{return await this.external.translateContent!(input);}catch{return super.translateContent(input);} }
-  async extractQuestionImage(input:any){ return this.external.extractQuestionImage!(input); }
-  async analyzeSyllabus(text:string,language:"en"|"bn"="en",options?:{memoryContext?:string}):Promise<SyllabusAnalysis>{ try{return await this.external.analyzeSyllabus!(text,language,options);}catch{return super.analyzeSyllabus(text);} }
   async generateMockQuestions(input: { subject: string; topics: string[]; count: number; difficulty: "EASY" | "MEDIUM" | "HARD"; memoryContext?: string }): Promise<unknown> {
     const schema = z.object({
       questions: z.array(z.object({
@@ -956,10 +949,6 @@ export class LocalCoreAIProvider implements AIProvider {
     const lines=text.split(/\n+/).map(x=>x.trim()).filter(x=>x.length>2).slice(0,30);
     return {subject:{name:lines[0]?.slice(0,120)||"Board Subject",description:"Parsed by MindTrack local core AI",learningGoal:"Board exam mastery"},topics:lines.slice(1,21).map((title,i)=>({title:title.slice(0,160),difficulty:"INTERMEDIATE" as const,keyConcepts:[],prerequisites:[],learningObjectives:[`Master ${title}`],learningOrder:i,subtopics:[]})),...this.meta};
   }
-  async generateQuestion(input:GenerateQuestionInput):Promise<GeneratedQuestion>{ const draft=await super.generateQuestion(input); try{const refined=await this.external.generateQuestion({...input,batchContext:`Local core draft to refine, keep selected topic only: ${draft.questionText}`}); return refined.topic.toLowerCase().includes(input.topic.toLowerCase().split(" ")[0])?refined:draft;}catch{return draft;} }
-  async analyzeNotes(input:any):Promise<NotesAnalysis>{ try{return await this.external.analyzeNotes(input);}catch{return super.analyzeNotes(input);} }
-  async generateFlashcards(input:any):Promise<FlashcardDraft[]>{ try{return await this.external.generateFlashcards(input);}catch{return super.generateFlashcards(input);} }
-  async evaluateTeachBack(input:EvaluateTeachBackInput):Promise<TeachBackEvaluation>{ try{return await this.external.evaluateTeachBack(input);}catch{return super.evaluateTeachBack(input);} }
   async generateMockQuestions(input:{subject:string;topics:string[];count:number;difficulty:string}){
     const r=(a:number,b:number)=>Math.floor(a+Math.random()*(b-a+1));
     return {questions:Array.from({length:input.count},(_,i)=>{const topic=input.topics[i%Math.max(1,input.topics.length)]||input.subject;const ctx=topic.toLowerCase();let questionText="",options:string[]=[],correctAnswer="",explanation="";
@@ -979,5 +968,8 @@ export class HybridCoreAIProvider extends LocalCoreAIProvider {
   async analyzeNotes(input:any):Promise<NotesAnalysis>{ try{return await this.external.analyzeNotes(input);}catch{return super.analyzeNotes(input);} }
   async generateFlashcards(input:any):Promise<FlashcardDraft[]>{ try{return await this.external.generateFlashcards(input);}catch{return super.generateFlashcards(input);} }
   async evaluateTeachBack(input:EvaluateTeachBackInput):Promise<TeachBackEvaluation>{ try{return await this.external.evaluateTeachBack(input);}catch{return super.evaluateTeachBack(input);} }
+  async translateContent(input:TranslateContentInput):Promise<ContentTranslation[]>{ try{return await this.external.translateContent!(input);}catch{return super.translateContent(input);} }
+  async extractQuestionImage(input:any){ return this.external.extractQuestionImage!(input); }
+  async analyzeSyllabus(text:string,language:"en"|"bn"="en",options?:{memoryContext?:string}):Promise<SyllabusAnalysis>{ try{return await this.external.analyzeSyllabus!(text,language,options);}catch{return super.analyzeSyllabus(text);} }
   async generateMockQuestions(input:{subject:string;topics:string[];count:number;difficulty:"EASY"|"MEDIUM"|"HARD";memoryContext?:string}):Promise<any>{ try{return await this.external.generateMockQuestions(input);}catch{return super.generateMockQuestions(input);} }
 }
