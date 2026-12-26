@@ -897,12 +897,12 @@ export class LocalCoreAIProvider implements AIProvider {
   private meta={aiProvider:"mindtrack-local-core",aiModel:"mindtrack-core-1.0"};
   async generateQuestion(input:GenerateQuestionInput):Promise<GeneratedQuestion>{
     const target=input.targetMisconception;
-    const ctx=`${input.topic} ${input.batchContext||""}`.toLowerCase();
+    const topicCtx=input.topic.toLowerCase(); const ctx=/chapter|alternating|magnet|electromagnetic|electric|motion|fraction|percent|real number|trigonometry/.test(topicCtx)?topicCtx:`${input.topic} ${input.batchContext||""}`.toLowerCase();
     const r=(a:number,b:number)=>Math.floor(a+Math.random()*(b-a+1));
     let q="";
-    if(/magnet|lorentz|moving charge/.test(ctx)){const charge=r(2,9),v=r(2,8),B=r(2,6);q=`A charge of ${charge} microcoulomb moves at ${v} x 10^5 m/s perpendicular to a magnetic field of ${B} x 10^-2 T. Calculate the magnetic force on the charge, state its direction rule, and explain what changes if the charge moves parallel to the field.`;}
+    if(/magnetism and matter|moving charges|lorentz|magnetic force/.test(ctx)){const charge=r(2,9),v=r(2,8),B=r(2,6);q=`A charge of ${charge} microcoulomb moves at ${v} x 10^5 m/s perpendicular to a magnetic field of ${B} x 10^-2 T. Calculate the magnetic force on the charge, state its direction rule, and explain what changes if the charge moves parallel to the field.`;}
     else if(/electromagnetic|energy density|wavelength/.test(ctx)){const f=r(2,9);q=`An electromagnetic wave has frequency ${f} x 10^14 Hz in vacuum. Calculate its wavelength. If its electric-field amplitude is ${f*10} V/m, find the magnetic-field amplitude and compare electric and magnetic energy densities.`;}
-    else if(/alternating current|ac circuit|impedance|reactance/.test(ctx)){const V=r(100,240),R=r(10,40),X=r(10,40);q=`An AC source of ${V} V rms is connected to a series circuit with resistance ${R} ohm and net reactance ${X} ohm. Calculate impedance, rms current, power factor and average power. Explain why voltage and current are not in phase.`;}
+    else if(/alternating|ac circuit|impedance|reactance/.test(ctx)){const V=r(100,240),R=r(10,40),X=r(10,40);q=`An AC source of ${V} V rms is connected to a series circuit with resistance ${R} ohm and net reactance ${X} ohm. Calculate impedance, rms current, power factor and average power. Explain why voltage and current are not in phase.`;}
     else if(/electricity|ohm|resistance|current/.test(ctx)){const I=r(2,9),R=r(3,12);q=`A current of ${I} A flows through a resistor of ${R} ohm for 2 minutes. Calculate potential difference, power dissipated and heat produced. Explain each formula used.`;}
     else if(/motion|velocity|acceleration/.test(ctx)){const u=r(2,10),a=r(2,6),t=r(3,8);q=`A body starts at ${u} m/s and accelerates uniformly at ${a} m/s^2 for ${t} s. Find final velocity and distance travelled, showing the equation of motion used in each step.`;}
     else if(/fraction/.test(ctx)){const a=r(2,7),b=r(3,9),c=r(2,6),d=r(4,11);q=`Calculate ${a}/${b} + ${c}/${d}. Show LCM, equivalent fractions and simplification. Then explain why adding denominators directly is wrong.`;}
