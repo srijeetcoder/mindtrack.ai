@@ -912,7 +912,7 @@ export class LocalCoreAIProvider implements AIProvider {
     const words=input.explanation.trim().split(/\s+/).length;
     return {verdict:words>=35?"STRONG":words>=18?"ALMOST":"SHAKY",feedback:words>=18?"Explanation covers the correction. Add one example to make it board-ready.":"Explain the wrong method, correct rule and one example.",missing:words>=35?null:"Worked example",...this.meta};
   }
-  async translateContent(input:TranslateContentInput):Promise<ContentTranslation[]>{return input.items.map(x=>({...x,...this.meta}));}
+  async translateContent(input:TranslateContentInput):Promise<ContentTranslation[]>{return input.items.map(x=>({...x}));}
   async analyzeNotes(input:{text?:string;language:"en"|"bn"}):Promise<NotesAnalysis>{
     const text=(input.text||"").trim(); const sentences=text.split(/(?<=[.!?])\s+/).filter(Boolean);
     const concepts=[...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>5))].slice(0,8);
