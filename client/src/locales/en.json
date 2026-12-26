@@ -175,7 +175,8 @@
     "mock": "Mock Exams",
     "batch": "My Batch",
     "chat": "Chat",
-    "notes": "Notes & Flashcards"
+    "notes": "Notes & Flashcards",
+    "board": "Board AI"
   },
   "auth": {
     "loginTab": "Sign In",

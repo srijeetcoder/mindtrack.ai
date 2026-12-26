@@ -12,6 +12,7 @@ import teacherRouter from "./routes/teacher.js";
 import peerChatRouter from "./routes/peerChat.js";
 import profileRouter from "./routes/profile.js";
 import notesRouter from "./routes/notes.js";
+import boardAiRouter from "./routes/boardAi.js";
 import subjectRouter from "./routes/subject.js";
 import studyPlanRouter from "./routes/studyPlan.js";
 import mockExamRouter from "./routes/mockExam.js";
@@ -157,7 +158,7 @@ function wrapAsyncRoutes(router: { stack?: Array<{ route?: { stack: Array<{ hand
     }
   }
 }
-[authRouter, tutorRouter, memoryRouter, teacherRouter, peerChatRouter, profileRouter, notesRouter, subjectRouter, studyPlanRouter, mockExamRouter, videosRouter, accountRouter, adminRouter]
+[authRouter, tutorRouter, memoryRouter, teacherRouter, peerChatRouter, profileRouter, notesRouter, boardAiRouter, subjectRouter, studyPlanRouter, mockExamRouter, videosRouter, accountRouter, adminRouter]
   .forEach((r) => wrapAsyncRoutes(r as never));
 
 app.use(blockJudgeMutations);
@@ -168,6 +169,7 @@ app.use("/api/teacher", teacherRouter);
 app.use("/api/peer-chat", peerChatRouter);
 app.use("/api/profile", profileRouter);
 app.use("/api/notes", notesRouter);
+app.use("/api/board-ai", boardAiRouter);
 app.use("/api/subjects", subjectRouter);
 app.use("/api/study-plans", studyPlanRouter);
 app.use("/api/mock-exams", mockExamRouter);

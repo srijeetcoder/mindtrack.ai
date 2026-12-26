@@ -1,0 +1,72 @@
+import { Router } from "express";
+import { z } from "zod";
+import crypto from "node:crypto";
+import pdfParse from "pdf-parse";
+import { prisma } from "../db.js";
+import { requireAuth } from "../middleware/auth.js";
+import { generateBoardPaper, trainBoardModel, type CorpusChunk } from "../services/boardAi.js";
+import { recallBriefingAsContext } from "../services/memory.js";
+const router=Router(); router.use(requireAuth);
+const genSchema=z.object({board:z.enum(["CBSE","ICSE","WBBSE"]),classLevel:z.string().min(1).max(20),subject:z.string().min(2).max(80),chapter:z.string().min(2).max(120),totalMarks:z.number().int().min(10).max(80).default(20)});
+router.post("/generate",async(req,res)=>{
+ const body=genSchema.parse(req.body); const userId=req.user!.id;
+ const [misconceptions,notes,enrollments,briefing]=await Promise.all([
+  prisma.misconceptionRecord.findMany({where:{studentId:userId},orderBy:{lastSeenAt:"desc"},take:12}),
+  prisma.note.findMany({where:{ownerId:userId},orderBy:{createdAt:"desc"},take:30}),
+  prisma.enrollment.findMany({where:{studentId:userId},select:{batchId:true}}),
+  recallBriefingAsContext(userId,`${body.subject} ${body.chapter}`).catch(()=>""),
+ ]);
+ const materials=enrollments.length?await prisma.batchMaterial.findMany({where:{batchId:{in:enrollments.map(e=>e.batchId)},content:{not:null}},take:30}):[];
+ const corpus:CorpusChunk[]=[
+  ...notes.map(n=>({title:n.title,text:n.contentText,source:n.sourceType==="BOARD_CORPUS"?"Uploaded book/PYQ corpus":"Student note"})),
+  ...materials.map(m=>({title:m.filename,text:m.content||"",source:"Teacher syllabus/material"})),
+  ...(briefing?[{title:"Geniffy briefing",text:briefing,source:"Geniffy student memory"}]:[]),
+ ];
+ const signals=misconceptions.filter(m=>`${m.topic} ${m.description}`.toLowerCase().includes(body.chapter.toLowerCase().split(" ")[0])||m.status!=="MASTERED")
+  .map(m=>({topic:m.topic,description:m.description,status:m.status}));
+ res.json({paper:generateBoardPaper(body,signals,corpus),corpusUsed:corpus.length});
+});
+const corpusSchema=z.object({title:z.string().min(2).max(160),text:z.string().max(120000).optional(),url:z.string().url().max(2000).optional(),pdfBase64:z.string().max(14000000).optional(),board:z.string().max(30).optional(),subject:z.string().max(80).optional(),chapter:z.string().max(120).optional()});
+router.post("/corpus",async(req,res)=>{
+ const body=corpusSchema.parse(req.body); const userId=req.user!.id;
+ let extracted=body.text||"";
+ if(body.pdfBase64){const parsed=await pdfParse(Buffer.from(body.pdfBase64,"base64"));extracted=parsed.text;}
+ if(body.url){
+   const u=new URL(body.url);
+   if(!["http:","https:"].includes(u.protocol)||/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname)) return res.status(400).json({error:"Only public http/https links are allowed"});
+   const r=await fetch(u,{signal:AbortSignal.timeout(15000)}); if(!r.ok) return res.status(400).json({error:"Could not fetch link"});
+   const buf=Buffer.from(await r.arrayBuffer()); if(buf.length>10000000) return res.status(413).json({error:"File too large"});
+   extracted=(r.headers.get("content-type")||"").includes("pdf")||u.pathname.toLowerCase().endsWith(".pdf")?(await pdfParse(buf)).text:buf.toString("utf8").replace(/<script[\s\S]*?<\/script>/gi," ").replace(/<style[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ");
+ }
+ if(extracted.trim().length<80) return res.status(400).json({error:"No extractable text found. For scanned PDF, upload a text PDF or paste text."});
+ const contentText=`Board: ${body.board||""}\nSubject: ${body.subject||""}\nChapter: ${body.chapter||""}\nSource: ${body.url||"uploaded PDF/text"}\n\n${extracted.slice(0,120000)}`;
+ const hash=crypto.createHash("sha256").update(contentText).digest("hex");
+ const note=await prisma.note.upsert({where:{ownerId_contentHash:{ownerId:userId,contentHash:hash}},update:{title:body.title,sourceType:"BOARD_CORPUS",contentText},create:{ownerId:userId,title:body.title,sourceType:"BOARD_CORPUS",contentText,contentHash:hash,summary:"BoardAI book/PYQ corpus indexed for retrieval-grounded question generation.",keyConcepts:JSON.stringify([body.subject,body.chapter].filter(Boolean)),geniffyStatus:"indexed-local"}});
+ res.status(201).json({ok:true,id:note.id,chars:contentText.length,message:"Corpus indexed locally for BoardAI retrieval. No Gemini API used."});
+});
+export default router;
+
+const boardSchema=z.object({board:z.enum(["CBSE","ICSE","WBBSE"]),classLevel:z.string().min(1).max(60)});
+router.post("/profile-board",async(req,res)=>{
+ const body=boardSchema.parse(req.body); const userId=req.user!.id;
+ const existing=await prisma.profile.findUnique({where:{userId}});
+ let interests:string[]=[]; try{interests=JSON.parse(existing?.interests||"[]")}catch{}
+ interests=[`board:${body.board}`,...interests.filter(x=>!x.startsWith("board:"))];
+ const profile=await prisma.profile.upsert({where:{userId},update:{classLevel:body.classLevel,interests:JSON.stringify(interests)},create:{userId,classLevel:body.classLevel,interests:JSON.stringify(interests)}});
+ res.json({ok:true,board:body.board,classLevel:profile.classLevel});
+});
+router.get("/profile-board",async(req,res)=>{
+ const profile=await prisma.profile.findUnique({where:{userId:req.user!.id}});
+ let interests:string[]=[]; try{interests=JSON.parse(profile?.interests||"[]")}catch{}
+ res.json({board:interests.find(x=>x.startsWith("board:"))?.slice(6)||"CBSE",classLevel:profile?.classLevel||"10"});
+});
+
+router.post("/train",async(req,res)=>{
+ const userId=req.user!.id;
+ const [notes,misconceptions]=await Promise.all([prisma.note.findMany({where:{ownerId:userId},take:100}),prisma.misconceptionRecord.findMany({where:{studentId:userId},take:100})]);
+ const corpus=notes.filter(n=>n.sourceType!=="BOARD_MODEL").map(n=>({title:n.title,text:n.contentText,source:n.sourceType}));
+ const model=trainBoardModel(corpus,misconceptions.map(m=>({topic:m.topic,description:m.description,status:m.status})));
+ const contentText=JSON.stringify(model); const hash=crypto.createHash("sha256").update("BOARD_MODEL"+userId).digest("hex");
+ await prisma.note.upsert({where:{ownerId_contentHash:{ownerId:userId,contentHash:hash}},update:{contentText,summary:`Trained BoardAI model: ${model.documents} docs, ${model.vocabulary} terms`},create:{ownerId:userId,title:"MindTrack BoardAI trained model",sourceType:"BOARD_MODEL",contentText,contentHash:hash,summary:`Trained BoardAI model: ${model.documents} docs, ${model.vocabulary} terms`,geniffyStatus:"trained-local"}});
+ res.json({ok:true,model,message:"Your own BoardAI model trained locally on uploaded corpus + student misconceptions. No Gemini API."});
+});

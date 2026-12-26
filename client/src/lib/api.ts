@@ -437,6 +437,11 @@ export function subscribeBatchEvents(
 }
 
 export const api = {
+  boardProfile(){return apiFetch<{board:string;classLevel:string}>("/api/board-ai/profile-board");},
+  saveBoardProfile(board:string,classLevel:string){return apiFetch("/api/board-ai/profile-board",{method:"POST",body:JSON.stringify({board,classLevel})});},
+  generateBoardPaper(payload:any){return apiFetch<any>("/api/board-ai/generate",{method:"POST",body:JSON.stringify(payload)},false,30000);},
+  trainBoardAI(){return apiFetch<any>("/api/board-ai/train",{method:"POST",body:"{}"},false,60000);},
+  addBoardCorpus(payload:any){return apiFetch<any>("/api/board-ai/corpus",{method:"POST",body:JSON.stringify(payload)},false,60000);},
   suggestVideos(q: string) {
     return apiFetch<{ videos: VideoSuggestion[] }>(`/api/videos/suggest?q=${encodeURIComponent(q)}`);
   },

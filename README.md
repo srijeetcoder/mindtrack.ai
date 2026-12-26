@@ -390,3 +390,7 @@ Honest status as of 2026-12-20 — unchecked items are **not done yet**:
 
 Post-shortlist improvements integrated and deployed on finale day: teacher-student ecosystem, multimodal notes/photo/flashcards, shared-memory AI mesh (Gemini core, Groq flashcards, Geniffy continuity), profiles, A4 progress report, revision queue and professional UI. PDF ingestion is the live finale build target.
 
+
+## BoardAI finale build
+
+Indian board personalised AI for CBSE/ICSE/WBBSE: save board/class, upload book/PYQ/lecture PDF or link, generate board-pattern paper with marking scheme using local retrieval + Geniffy memory. No Gemini API call. See [docs/board-ai.md](docs/board-ai.md).
