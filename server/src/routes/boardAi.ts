@@ -72,3 +72,27 @@ router.post("/train",async(req,res)=>{
  await prisma.note.upsert({where:{ownerId_contentHash:{ownerId:userId,contentHash:hash}},update:{contentText,summary:`Trained BoardAI model: ${model.documents} docs, ${model.vocabulary} terms`},create:{ownerId:userId,title:"MindTrack BoardAI trained model",sourceType:"BOARD_MODEL",contentText,contentHash:hash,summary:`Trained BoardAI model: ${model.documents} docs, ${model.vocabulary} terms`,geniffyStatus:"trained-local"}});
  res.json({ok:true,model,message:"Your own BoardAI model trained locally on uploaded corpus + student misconceptions. No Gemini API."});
 });
+
+function detectMeta(text:string){
+ const lower=text.toLowerCase();
+ const board=lower.includes("icse")?"ICSE":lower.includes("wbbse")||lower.includes("madhyamik")?"WBBSE":"CBSE";
+ const classMatch=lower.match(/class\s*(1[0-2]|[1-9])/); const classLevel=classMatch?.[1]||"10";
+ const subjects=["Mathematics","Science","Physics","Chemistry","Biology","English","Social Science","Accountancy","EVS"];
+ const subject=subjects.find(x=>lower.includes(x.toLowerCase()))||"Mathematics";
+ const lines=text.split(/\n+/).map(x=>x.trim()).filter(x=>x.length>3&&x.length<90);
+ const chapter=lines.find(x=>/chapter|unit/i.test(x))||lines[0]||"Board Chapter";
+ return {board,classLevel,subject,chapter};
+}
+router.post("/add-subject-from-material",async(req,res)=>{
+ const body=corpusSchema.parse(req.body); const userId=req.user!.id;
+ let extracted=body.text||"";
+ if(body.pdfBase64){const parsed=await pdfParse(Buffer.from(body.pdfBase64,"base64"));extracted=parsed.text;}
+ if(body.url){const u=new URL(body.url);const r=await fetch(u,{signal:AbortSignal.timeout(15000)});const buf=Buffer.from(await r.arrayBuffer());extracted=(r.headers.get("content-type")||"").includes("pdf")||u.pathname.toLowerCase().endsWith(".pdf")?(await pdfParse(buf)).text:buf.toString("utf8").replace(/<[^>]+>/g," ");}
+ if(extracted.trim().length<80) return res.status(400).json({error:"No extractable text found"});
+ const meta=detectMeta(`${body.title} ${body.board||""} ${body.subject||""} ${body.chapter||""} ${extracted.slice(0,4000)}`);
+ const subject=await prisma.subject.create({data:{studentId:userId,name:meta.subject,description:`Auto-added by BoardAI from ${body.title}`,academicLevel:`${meta.board} Class ${meta.classLevel}`,learningGoal:`Master ${meta.chapter} for ${meta.board} board exam`,topics:{create:[{title:meta.chapter,description:"Auto-detected by BoardAI core from book/link/PDF",learningOrder:0,keyConcepts:JSON.stringify([meta.board,meta.subject,meta.chapter])}]}} ,include:{topics:true}});
+ const contentText=`Board: ${meta.board}\nClass: ${meta.classLevel}\nSubject: ${meta.subject}\nChapter: ${meta.chapter}\nSource: ${body.url||body.title}\n\n${extracted.slice(0,120000)}`;
+ const hash=crypto.createHash("sha256").update(contentText).digest("hex");
+ await prisma.note.upsert({where:{ownerId_contentHash:{ownerId:userId,contentHash:hash}},update:{contentText,sourceType:"BOARD_CORPUS"},create:{ownerId:userId,title:body.title,sourceType:"BOARD_CORPUS",contentText,contentHash:hash,summary:"Auto-added subject material indexed by BoardAI core.",geniffyStatus:"indexed-local"}});
+ res.status(201).json({ok:true,meta,subject});
+});
