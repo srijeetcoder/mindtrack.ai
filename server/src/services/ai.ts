@@ -885,7 +885,7 @@ export function getAIProvider(): AIProvider {
   }
 
   const providerName = (process.env.LLM_PROVIDER ?? "local").toLowerCase();
-  if (providerName === "local" || providerName === "mindtrack") return new LocalCoreAIProvider();
+  if (providerName === "local" || providerName === "mindtrack") return process.env.GEMINI_API_KEY ? new HybridCoreAIProvider() : new LocalCoreAIProvider();
   if (providerName === "gemini" || providerName === "router" || providerName === "auto") {
     return new GeminiProvider();
   }
@@ -959,4 +959,10 @@ export class LocalCoreAIProvider implements AIProvider {
       else {questionText=`Board-style ${input.difficulty.toLowerCase()} question on ${topic}: which method is correct?`;options=["Write rule, substitute values, check units/conditions","Ignore conditions","Add unlike quantities directly","Guess final answer"];correctAnswer=options[0];explanation="Board marking rewards rule, method, units and conditions.";}
       return{topic,questionText,options,correctAnswer,explanation,difficulty:input.difficulty};})};
   }
+}
+
+export class HybridCoreAIProvider extends LocalCoreAIProvider {
+  private external = new GeminiProvider();
+  async evaluateAttempt(input:EvaluateAttemptInput):Promise<AttemptEvaluation>{ try{return await this.external.evaluateAttempt(input);}catch{return super.evaluateAttempt(input);} }
+  async generateMockQuestions(input:{subject:string;topics:string[];count:number;difficulty:"EASY"|"MEDIUM"|"HARD";memoryContext?:string}){ try{return await this.external.generateMockQuestions(input);}catch{return super.generateMockQuestions(input);} }
 }

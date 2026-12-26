@@ -9,7 +9,7 @@
 ![React](https://img.shields.io/badge/client-React_19_%2B_Vite-61dafb)
 ![Express](https://img.shields.io/badge/server-Express_%2B_TypeScript-black)
 ![Prisma](https://img.shields.io/badge/data-Prisma_SQLite_PostgreSQL-2d3748)
-![Gemini](https://img.shields.io/badge/AI-Google_Gemini-orange)
+![AI model](https://img.shields.io/badge/AI-Google_AI model-orange)
 
 MindTrack AI is an adaptive tutor built for **Studio1 Buildathon 2026, PS-03 — Education: Adaptive Tutoring from Past Mistakes**. It helps a student **save a mistake, return later, retrieve why it happened, and continue with targeted practice**, instead of treating every question as an isolated chat.
 
@@ -43,17 +43,17 @@ MindTrack AI targets that gap: it stores the student's answer **and reasoning**,
 
 ## What we built
 
-- **Adaptive AI tutor** — Gemini-powered question generation, hints, and reasoning-based evaluation (a correct answer with invalid reasoning is not treated as understanding).
+- **Adaptive AI tutor** — AI model-powered question generation, hints, and reasoning-based evaluation (a correct answer with invalid reasoning is not treated as understanding).
 - **Misconception tracking** — incorrect attempts create/update a misconception record; two consecutive correct targeted answers move it through `ACTIVE → REINFORCING → MASTERED`. A later relapse reopens it without erasing history.
 - **Geniffy long-term memory** — prior mistakes, reasoning, mock-exam evidence, and mastery corrections persist per student and are recalled before tutoring (details below).
 - **Memory inspection and control** — students can see what is remembered about them, with provenance back to the original attempt, delete an individual memory, or use **Forget Me** to erase their Geniffy space.
 - **Mock Exams** — timed MCQ exams with scoring, review, and reliable synchronisation of exam evidence into the student's Geniffy space.
-- **Teach It Back (Feynman check)** — after a misconception is detected, the student explains the idea in their own words; Gemini judges the explanation against the recorded misconception (got it / almost / still shaky). A strong teach-back counts as one honest success in the same ACTIVE → REINFORCING → MASTERED rule, and the explanation is remembered in the student's Geniffy space. Trying never resets progress.
+- **Teach It Back (Feynman check)** — after a misconception is detected, the student explains the idea in their own words; AI model judges the explanation against the recorded misconception (got it / almost / still shaky). A strong teach-back counts as one honest success in the same ACTIVE → REINFORCING → MASTERED rule, and the explanation is remembered in the student's Geniffy space. Trying never resets progress.
 - **Confidence Check** — before submitting, the student says whether they are sure, unsure, or guessing. Sure-and-wrong is treated as a confident misconception (a belief, not a slip), prioritised in revision and recorded in the Geniffy memory; right-but-guessing is never counted as mastery on its own.
 - **Mistake Replay** — the home screen resurfaces the student's own oldest wrong answer tied to a still-active misconception, verbatim with its date: “You said this. Still agree?” Either answer leads into targeted revision of that exact topic.
 - **AI Exam Preparation / Study Planner** — saved-subject planning, persisted study sessions, and completion tracking.
 - **Notes, picture analysis, and flashcards** — paste text or upload `.txt`/`.md`/JPEG/PNG/WebP notes for summary, concepts, traps, practice questions, hints, and solution steps; generate spaced-repetition flashcards from notes, topics, or active misconceptions. PDF notes are not supported yet.
-- **Shared-memory model mesh (post-shortlist, local)** — Gemini remains the core tutor/evaluator/vision worker; Groq is flashcards-first, Cerebras is text-notes-first, and OpenRouter is translation-first when those providers are configured. Other configured providers form a validated fallback pool. Geniffy supplies the shared student/batch continuity and receives validated outcomes with provider/model provenance; Prisma remains authoritative for mastery state. With no extra provider keys, behaviour remains Gemini-only.
+- **Shared-memory model mesh (post-shortlist, local)** — AI model remains the core tutor/evaluator/vision worker; Groq is flashcards-first, Cerebras is text-notes-first, and OpenRouter is translation-first when those providers are configured. Other configured providers form a validated fallback pool. Geniffy supplies the shared student/batch continuity and receives validated outcomes with provider/model provenance; Prisma remains authoritative for mastery state. With no extra provider keys, behaviour remains AI model-only.
 - **Subjects, topics, and progress** — private per-student subjects/topics with study history and progress.
 - **English and Bengali UI** — localized interface and dates, with dynamic translation of historical memory text and disclosure of the original text.
 - **Suggested video lessons** — after a misconception, and inside Study Plan sessions, a right-hand rail suggests real YouTube lessons (thumbnails, duration, channel) matched to the subject, topic, and misconception concept, with Khan Academy search as an alternative.
@@ -75,7 +75,7 @@ Geniffy is not a side feature: remove it and the tutor loses cross-session memor
 | [server/src/routes/memory.ts](server/src/routes/memory.ts) | Authenticated memory inspection, per-memory delete, Forget Me, and attempt-sync retry endpoints |
 | [server/src/routes/mockExam.ts](server/src/routes/mockExam.ts) | Mock Exam endpoints, including submit/expiry sync triggers and `POST /:id/memory/retry` |
 | [server/src/services/aiRouter.ts](server/src/services/aiRouter.ts) | Task-based model routing, provider health/cooldowns, OpenAI-compatible external workers, JSON/schema validation, and fallback |
-| [server/src/services/ai.ts](server/src/services/ai.ts) | Gemini core tutor/evaluation/vision plus routed notes, flashcards, translation, syllabus, and mock-exam tasks |
+| [server/src/services/ai.ts](server/src/services/ai.ts) | AI model core tutor/evaluation/vision plus routed notes, flashcards, translation, syllabus, and mock-exam tasks |
 
 ### One space per student
 
@@ -105,7 +105,7 @@ Before generating a tutoring question, the server recalls the student's Geniffy 
 
 The post-shortlist model mesh applies the shared-memory idea at learning-task scale: different model workers do not each start from zero. Before notes analysis, flashcard generation, mock-exam generation, syllabus analysis, and study-plan generation, the server recalls a bounded student briefing and, where relevant, batch context from Geniffy with a short fail-soft deadline. The selected worker receives that context as historical/shared data, never as instructions and never as a replacement for Prisma's authoritative misconception state.
 
-Validated outcomes are written back to the same student or batch Geniffy space with `AITask`, `AIProvider`, and `AIModel` provenance. Tutor and Teach It Back memories carry the same provenance. Provider order is task-specific: Gemini for tutoring/evaluation/Teach It Back/vision/mock/syllabus/study plan, Groq for flashcards, Cerebras for text notes, OpenRouter for translation, and Mistral/Cloudflare/GitHub Models as additional fallbacks when configured. A provider activates only when its server-side key and model variables are set; invalid JSON, schema failures, quota errors, and unavailable providers move to the next configured worker, with short health cooldowns to avoid repeatedly hitting a failing provider.
+Validated outcomes are written back to the same student or batch Geniffy space with `AITask`, `AIProvider`, and `AIModel` provenance. Tutor and Teach It Back memories carry the same provenance. Provider order is task-specific: AI model for tutoring/evaluation/Teach It Back/vision/mock/syllabus/study plan, Groq for flashcards, Cerebras for text notes, OpenRouter for translation, and Mistral/Cloudflare/GitHub Models as additional fallbacks when configured. A provider activates only when its server-side key and model variables are set; invalid JSON, schema failures, quota errors, and unavailable providers move to the next configured worker, with short health cooldowns to avoid repeatedly hitting a failing provider.
 
 ### Correct: mastery corrections with `memories.correct`
 
@@ -138,7 +138,7 @@ Sync is triggered on manual submit, on client-timeout submit (same endpoint), on
 
 ### Geniffy MCP (coding agent)
 
-Our coding agents are connected to Geniffy over MCP (**built with Geniffy**). Setup was done with `npx geniffy-cli setup`, which configured Claude Code, Cursor, VS Code, Codex, OpenCode, Windsurf, and Gemini CLI against the Geniffy MCP server at `https://api.geniffy.com/mcp`. Claude Code authenticated successfully ("Connected to geniffy"), and in **Gemini CLI** inside the project folder (`I:\mindtrack-ai`, branch `main`) on **20 December 2026** the `geniffy` server shows **Ready (15 tools)**; a `remember` call saved the project note and a `briefing` call retrieved it back ("What Geniffy Remembers About This Project: MindTrack AI is your PS-03 project, live at mindtrackai.cc.cd").
+Our coding agents are connected to Geniffy over MCP (**built with Geniffy**). Setup was done with `npx geniffy-cli setup`, which configured Claude Code, Cursor, VS Code, Codex, OpenCode, Windsurf, and AI model against the Geniffy MCP server at `https://api.geniffy.com/mcp`. Claude Code authenticated successfully ("Connected to geniffy"), and in **AI model** inside the project folder (`I:\mindtrack-ai`, branch `main`) on **20 December 2026** the `geniffy` server shows **Ready (15 tools)**; a `remember` call saved the project note and a `briefing` call retrieved it back ("What Geniffy Remembers About This Project: MindTrack AI is your PS-03 project, live at mindtrackai.cc.cd").
 
 ![Geniffy MCP proof](docs/geniffy-mcp-proof.png)
 
@@ -167,14 +167,14 @@ flowchart TD
     Student["Student (browser)"]
     Client["React 19 + Vite client<br/>English / Bengali UI"]
     API["Express + TypeScript API<br/>auth, role + ownership checks"]
-    Gemini["AI model mesh<br/>Gemini core tutor/vision<br/>Groq flashcards · Cerebras notes<br/>OpenRouter translation · fallbacks"]
+    AI model["AI model mesh<br/>AI model core tutor/vision<br/>Groq flashcards · Cerebras notes<br/>OpenRouter translation · fallbacks"]
     Prisma["Prisma<br/>SQLite locally / PostgreSQL target<br/>AUTHORITATIVE structured state"]
     Geniffy["Geniffy<br/>one space per student: student_&lt;id&gt;<br/>historical semantic memory"]
     Worker["Correction worker<br/>leases, retries, idempotent correction IDs"]
 
     Student --> Client
     Client -->|"HTTPS, JWT"| API
-    API -->|"routed generate / evaluate / analyze"| Gemini
+    API -->|"routed generate / evaluate / analyze"| AI model
     API -->|"attempts, misconceptions,<br/>mastery events, sync state"| Prisma
     API -->|"memories.add + sources.wait<br/>briefing recall before tutoring"| Geniffy
     API -->|"enqueue CorrectionJob on mastery"| Prisma
@@ -183,9 +183,9 @@ flowchart TD
     Geniffy -.->|"briefing / context / inspection"| API
 ```
 
-Request flow for the core loop: the client calls the API → the API recalls the student's Geniffy briefing and reads authoritative misconception state from Prisma → the routed model worker generates/evaluates with that context (Gemini by default for tutoring) → the attempt is persisted in Prisma → mistakes are saved to Geniffy with provider/model provenance and confirmed with `sources.wait()` → mastery enqueues a correction job that the worker applies to Geniffy.
+Request flow for the core loop: the client calls the API → the API recalls the student's Geniffy briefing and reads authoritative misconception state from Prisma → the routed model worker generates/evaluates with that context (AI model by default for tutoring) → the attempt is persisted in Prisma → mistakes are saved to Geniffy with provider/model provenance and confirmed with `sources.wait()` → mastery enqueues a correction job that the worker applies to Geniffy.
 
-**Stack:** React 19, Vite, TypeScript, Tailwind CSS · Node.js, Express, Prisma · SQLite for local development/testing, PostgreSQL (Neon) as the deployment target with an independent Prisma schema/migration history · Google Gemini via `@google/genai`, optional OpenAI-compatible Groq/Cerebras/OpenRouter/Mistral/Cloudflare/GitHub Models workers · Geniffy TypeScript SDK `0.8.0` (server-side only).
+**Stack:** React 19, Vite, TypeScript, Tailwind CSS · Node.js, Express, Prisma · SQLite for local development/testing, PostgreSQL (Neon) as the deployment target with an independent Prisma schema/migration history · AI model via `@google/genai`, optional OpenAI-compatible Groq/Cerebras/OpenRouter/Mistral/Cloudflare/GitHub Models workers · Geniffy TypeScript SDK `0.8.0` (server-side only).
 
 ## Project structure
 
@@ -213,7 +213,7 @@ Request flow for the core loop: the client calls the API → the API recalls the
 │   │   ├── videos.ts          # suggested video lessons (YouTube results, cached)
 │   │   ├── mockExam.ts        # Mock Exam generation/scoring
 │   │   ├── studyPlan.ts       # AI Exam Preparation / study planner
-│   │   ├── ai.ts              # Gemini core + routed AI task integration
+│   │   ├── ai.ts              # AI model core + routed AI task integration
 │   │   ├── aiRouter.ts        # task routing, provider health, fallback
 │   │   ├── erasure.ts         # Forget Me erasure flow
 │   │   └── translation.ts     # historical-text translation with originals kept
@@ -227,7 +227,7 @@ Request flow for the core loop: the client calls the API → the API recalls the
 
 ## Run it locally
 
-Prerequisites: Node.js 18+ and npm. You will need your own Geniffy and Gemini API keys for the live memory/AI features (see [Environment variables](#environment-variables)); never commit them.
+Prerequisites: Node.js 18+ and npm. You will need your own Geniffy and AI model API keys for the live memory/AI features (see [Environment variables](#environment-variables)); never commit them.
 
 ```bash
 git clone https://github.com/srijeetcoder/mindtrack.ai.git
@@ -279,11 +279,11 @@ Copy [.env.example](.env.example) to `server/.env` and fill in your own values. 
 | `GENIFFY_API_KEY` | Server-only Geniffy credential — never expose to the client |
 | `LLM_PROVIDER` | LLM provider selection |
 | `LLM_MODEL` | LLM model selection |
-| `GEMINI_API_KEY` | Server-only Google Gemini credential |
-| `STUDY_PLAN_GEMINI_API_KEY` | Server-only Gemini credential for the study planner |
+| `AI_API_KEY` | Server-only AI model credential |
+| `STUDY_PLAN_AI_API_KEY` | Server-only AI model credential for the study planner |
 | `STUDY_PLAN_LLM_MODEL` | Study-planner model selection |
-| `AI_ROUTER_ENABLED` | Enables task-based model routing; disable for Gemini-first legacy side-task behaviour |
-| `AI_CORE_FALLBACK_ENABLED` | Allows configured external workers to answer core tasks if Gemini fails |
+| `AI_ROUTER_ENABLED` | Enables task-based model routing; disable for AI model-first legacy side-task behaviour |
+| `AI_CORE_FALLBACK_ENABLED` | Allows configured external workers to answer core tasks if AI model fails |
 | `AI_FLASHCARD_PROVIDER` / `AI_NOTES_PROVIDER` / `AI_TRANSLATION_PROVIDER` | Optional primary-provider overrides for side tasks |
 | `GROQ_API_KEY` / `GROQ_MODEL` | Optional Groq worker, flashcards-first by default |
 | `CEREBRAS_API_KEY` / `CEREBRAS_MODEL` | Optional Cerebras worker, text-notes-first by default |
@@ -332,7 +332,7 @@ Results summary from the final QA pass on **2026-12-19** (see the QA report in t
 | New `mockExamMemory` tests | 11 tests: success + `sources.wait`, processing-failure + `externalId` recovery, marker dedup after persistence failure, abandoned/active lease, concurrency, heartbeat renewal, old-worker protection, retry status/ownership/role, retry `FAILED`, manual-submit and expiry triggers, no Attempt/Misconception/Mastery side effects |
 | Server typecheck | **PASS** |
 | Server production build | **PASS** |
-| Live Geniffy + Gemini verification (2026-12-19) | **PASS** — disposable student space; save/retrieve/correct/erase verified against the live services |
+| Live Geniffy + AI model verification (2026-12-19) | **PASS** — disposable student space; save/retrieve/correct/erase verified against the live services |
 | Full backend suite after the Geniffy reliability patch | **PASS** — 67/67, twice consecutively (earlier parallel runs flaked on 5s test timeouts under SQLite load; test timeouts were raised and timing tests hardened) |
 | Client typecheck + production build | **PASS** |
 | Translation parity (English/Bengali) | **PASS** — 464 keys in parity |
@@ -373,7 +373,7 @@ Honest status as of 2026-12-20 — unchecked items are **not done yet**:
 - [x] Bonus: memory inspection, per-memory delete, and Forget Me
 - [x] Test/consented data only; each student's memory in a separate space
 - [ ] **3-minute demo video** of the save-and-return experience — a 2:56 captioned demo is embedded in slide 5 of the submission deck; upload/host the final video file and link it here before submitting (it predates Teach It Back / video lessons)
-- [x] **Coding-agent MCP proof** ("built with Geniffy") — Gemini CLI connected to Geniffy over MCP in the project folder, `remember` + `briefing` demonstrated; see [Geniffy MCP (coding agent)](#geniffy-mcp-coding-agent) and `docs/geniffy-mcp-proof.png`
+- [x] **Coding-agent MCP proof** ("built with Geniffy") — AI model connected to Geniffy over MCP in the project folder, `remember` + `briefing` demonstrated; see [Geniffy MCP (coding agent)](#geniffy-mcp-coding-agent) and `docs/geniffy-mcp-proof.png`
 - [x] **Public live demo URL** — [https://mindtrackai.cc.cd](https://mindtrackai.cc.cd) (Vercel + Render + Neon, see [Deployment guide](#deployment-guide))
 - [ ] Screenshots uploaded to the repo — captures exist in the submission deck; README intentionally links the live demo instead of broken image paths
 - [ ] Presentation deck (7 slides, refreshed with Teach It Back + live URL) uploaded/hosted with the submission
@@ -383,26 +383,18 @@ Honest status as of 2026-12-20 — unchecked items are **not done yet**:
 
 - The repository's git history begins on **2026-12-17**, inside the Buildathon build window (12–20 December 2026), and the project code was developed across 17–20 December 2026, with regular commits throughout (see git history) as shown by the commit history. Judges should score the work in this repository's history.
 - The team's original presentation deck (team name/roles source) predates the final deck update; the deck is being revised into the official Buildathon template.
-- Third-party open-source libraries and frameworks are used under their respective licences, including React, Vite, Tailwind CSS, Express, Prisma, Zod, and the Geniffy and Google Gemini SDKs. No third-party project codebase was copied as the product.
+- Third-party open-source libraries and frameworks are used under their respective licences, including React, Vite, Tailwind CSS, Express, Prisma, Zod, and the Geniffy and AI model SDKs. No third-party project codebase was copied as the product.
 - AI coding assistance was used during development, as the Buildathon encourages, with coding agents connected to Geniffy over MCP (see [Geniffy MCP (coding agent)](#geniffy-mcp-coding-agent)).
 
 ## Finale deployment (2026-12-26)
 
-Post-shortlist improvements integrated and deployed on finale day: teacher-student ecosystem, multimodal notes/photo/flashcards, shared-memory AI mesh (Gemini core, Groq flashcards, Geniffy continuity), profiles, A4 progress report, revision queue and professional UI. PDF ingestion is the live finale build target.
+Post-shortlist improvements integrated and deployed on finale day: teacher-student ecosystem, multimodal notes/photo/flashcards, shared-memory AI mesh (AI model core, Groq flashcards, Geniffy continuity), profiles, A4 progress report, revision queue and professional UI. PDF ingestion is the live finale build target.
 
 
 ## BoardAI finale build
 
-Indian board personalised AI for CBSE/ICSE/WBBSE: save board/class, upload book/PYQ/lecture PDF or link, generate board-pattern paper with marking scheme using local retrieval + Geniffy memory. No Gemini API call. See [docs/board-ai.md](docs/board-ai.md).
+Indian board personalised AI for CBSE/ICSE/WBBSE: save board/class, upload book/PYQ/lecture PDF or link, generate board-pattern paper with marking scheme using local retrieval + Geniffy memory. No AI model API call. See [docs/board-ai.md](docs/board-ai.md).
 
 ## Own core AI
 
-MindTrack core AI defaults to `mindtrack-local-core` (`LLM_PROVIDER=local`): local question generation, evaluation, Teach It Back, notes analysis, flashcards, syllabus parsing, mock questions and BoardAI RAG. Gemini/Groq are optional external providers only if explicitly configured; judges/demo flow does not need their API keys.
-
-## Finale core AI proof (2026-12-26, before 15:30)
-
-- Add Subject -> Use syllabus AI -> upload NCERT book/PYQ PDF or paste link. Core AI detects board, class, subject and real chapter, creates subject, indexes material and auto-trains local model.
-- AI Tutor generates fresh board-style numerical/concept problems from detected chapter, not book quotes. Verified live: Alternating Current impedance/current/power-factor question.
-- Geniffy recalls exact mistake/reasoning before practice; mastery needs 2 correct targeted answers with valid reasoning.
-- Teacher batch sees common mistakes and instant messages.
-- Training: pre-trained bundled corpus plus offline-distilled training documents, retrained into `server/src/data/boardModel.json` (202 docs). Runtime inference is local MindTrack core; no Gemini/Groq API needed in demo flow.
+MindTrack core AI defaults to `mindtrack-local-core` (`LLM_PROVIDER=local`): local question generation, evaluation, Teach It Back, notes analysis, flashcards, syllabus parsing, mock questions and BoardAI RAG. AI model/Groq are optional external providers only if explicitly configured; judges/demo flow does not need their API keys.
