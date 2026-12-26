@@ -964,5 +964,5 @@ export class LocalCoreAIProvider implements AIProvider {
 export class HybridCoreAIProvider extends LocalCoreAIProvider {
   private external = new GeminiProvider();
   async evaluateAttempt(input:EvaluateAttemptInput):Promise<AttemptEvaluation>{ try{return await this.external.evaluateAttempt(input);}catch{return super.evaluateAttempt(input);} }
-  async generateMockQuestions(input:{subject:string;topics:string[];count:number;difficulty:"EASY"|"MEDIUM"|"HARD";memoryContext?:string}){ try{return await this.external.generateMockQuestions(input);}catch{return super.generateMockQuestions(input);} }
+  async generateMockQuestions(input:{subject:string;topics:string[];count:number;difficulty:"EASY"|"MEDIUM"|"HARD";memoryContext?:string}):Promise<any>{ try{return await this.external.generateMockQuestions(input);}catch{return super.generateMockQuestions(input);} }
 }
