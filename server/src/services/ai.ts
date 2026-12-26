@@ -349,7 +349,7 @@ export class GeminiProvider implements AIProvider {
   private readonly liteModel: string;
 
   constructor(apiKey?: string, model?: string) {
-    const key = apiKey ?? process.env.GEMINI_API_KEY;
+    const key = apiKey ?? (process.env.GEMINI_API_KEY||process.env.AI_API_KEY);
     if (!key?.trim() && configuredExternalProviders().length === 0) {
       throw new Error("GEMINI_API_KEY is not configured");
     }
@@ -885,7 +885,7 @@ export function getAIProvider(): AIProvider {
   }
 
   const providerName = (process.env.LLM_PROVIDER ?? "local").toLowerCase();
-  if (providerName === "local" || providerName === "mindtrack") return process.env.GEMINI_API_KEY ? new HybridCoreAIProvider() : new LocalCoreAIProvider();
+  if (providerName === "local" || providerName === "mindtrack") return (process.env.GEMINI_API_KEY||process.env.AI_API_KEY) ? new HybridCoreAIProvider() : new LocalCoreAIProvider();
   if (providerName === "gemini" || providerName === "router" || providerName === "auto") {
     return new GeminiProvider();
   }
