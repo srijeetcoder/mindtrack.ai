@@ -939,11 +939,11 @@ export class LocalCoreAIProvider implements AIProvider {
   async analyzeNotes(input:{text?:string;language:"en"|"bn"}):Promise<NotesAnalysis>{
     const text=(input.text||"").trim(); const sentences=text.split(/(?<=[.!?])\s+/).filter(Boolean);
     const concepts=[...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>5))].slice(0,8);
-    return {summary:sentences.slice(0,3).join(" ")||"Local core summary unavailable for image-only note.",keyConcepts:concepts,commonTraps:["Ignoring conditions","Skipping method steps"],practiceQuestions:concepts.slice(0,4).map(c=>`Explain ${c} with one board-style example.`),extractedText:text.slice(0,20000),extractedQuestion:null,hint:"Write rule, steps, conclusion.",solutionSteps:["Identify concept","Apply rule","Show working","State conclusion"],...this.meta};
+    return {summary:sentences.slice(0,3).join(" ")||"Local core summary unavailable for image-only note.",keyConcepts:concepts,commonTraps:["Ignoring conditions","Skipping method steps"],practiceQuestions:concepts.slice(0,4).map(c=>`Board-style: define ${c}, give formula/rule, solve one numerical/example and state the common trap.`),extractedText:text.slice(0,20000),extractedQuestion:null,hint:"Write rule, steps, conclusion.",solutionSteps:["Identify concept","Apply rule","Show working","State conclusion"],...this.meta};
   }
   async generateFlashcards(input:{sourceText:string;topic:string;count:number}):Promise<FlashcardDraft[]>{
     const sentences=input.sourceText.split(/(?<=[.!?])\s+/).filter(s=>s.length>25);
-    return Array.from({length:input.count},(_,i)=>({front:`In ${input.topic}, what is key point ${i+1}?`,back:(sentences[i%Math.max(1,sentences.length)]||`Recall the main rule of ${input.topic}.`).slice(0,240),topic:input.topic,...this.meta}));
+    return Array.from({length:input.count},(_,i)=>({front:`${input.topic}: state the rule/formula, condition and one trap (card ${i+1})`,back:(sentences[i%Math.max(1,sentences.length)]||`Recall the main rule of ${input.topic}.`).slice(0,240),topic:input.topic,...this.meta}));
   }
   async analyzeSyllabus(text:string):Promise<SyllabusAnalysis>{
     const lines=text.split(/\n+/).map(x=>x.trim()).filter(x=>x.length>2).slice(0,30);
