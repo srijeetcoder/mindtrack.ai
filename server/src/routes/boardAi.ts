@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 import crypto from "node:crypto";
-import pdfParse from "pdf-parse";
+// @ts-ignore pdf-parse root entry loads test file in production
+import pdfParse from "pdf-parse/lib/pdf-parse.js";
 import { prisma } from "../db.js";
 import { requireAuth } from "../middleware/auth.js";
 import { generateBoardPaper, trainBoardModel, type CorpusChunk } from "../services/boardAi.js";
