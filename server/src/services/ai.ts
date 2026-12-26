@@ -938,6 +938,13 @@ export class LocalCoreAIProvider implements AIProvider {
     return {subject:{name:lines[0]?.slice(0,120)||"Board Subject",description:"Parsed by MindTrack local core AI",learningGoal:"Board exam mastery"},topics:lines.slice(1,21).map((title,i)=>({title:title.slice(0,160),difficulty:"INTERMEDIATE" as const,keyConcepts:[],prerequisites:[],learningObjectives:[`Master ${title}`],learningOrder:i,subtopics:[]})),...this.meta};
   }
   async generateMockQuestions(input:{subject:string;topics:string[];count:number;difficulty:string}){
-    return Array.from({length:input.count},(_,i)=>{const topic=input.topics[i%Math.max(1,input.topics.length)]||input.subject;return{topic,questionText:`Board-style ${input.difficulty.toLowerCase()} question on ${topic}: choose the statement that follows the correct rule and conditions.`,options:["Correct rule with conditions","Ignore conditions","Opposite rule","Guess without method"],correctAnswer:"Correct rule with conditions",explanation:"Board marking rewards correct rule, method and conditions.",difficulty:input.difficulty};});
+    const r=(a:number,b:number)=>Math.floor(a+Math.random()*(b-a+1));
+    return Array.from({length:input.count},(_,i)=>{const topic=input.topics[i%Math.max(1,input.topics.length)]||input.subject;const ctx=topic.toLowerCase();let questionText="",options:string[]=[],correctAnswer="",explanation="";
+      if(/alternating/.test(ctx)){const R=r(3,9)*10,X=r(4,12)*10,Z=Math.round(Math.sqrt(R*R+X*X));questionText=`In a series AC circuit, resistance is ${R} ohm and net reactance is ${X} ohm. Impedance is approximately:`;options=[`${Z} ohm`,`${R+X} ohm`,`${Math.abs(X-R)} ohm`,`${R*X} ohm`];correctAnswer=`${Z} ohm`;explanation="Z = sqrt(R^2 + X^2), resistance and reactance add as phasors.";}
+      else if(/magnet|moving charge/.test(ctx)){questionText="A charge moves parallel to a uniform magnetic field. Magnetic force on it is:";options=["Zero","Maximum","Equal to qvB","Independent of velocity"];correctAnswer="Zero";explanation="F = qvB sin theta; theta = 0, so force is zero.";}
+      else if(/electromagnetic/.test(ctx)){questionText="In vacuum, electric and magnetic energy densities of an EM wave are:";options=["Equal","Electric is double","Magnetic is double","Both zero"];correctAnswer="Equal";explanation="For EM wave in vacuum, uE = uB.";}
+      else if(/fraction/.test(ctx)){questionText="1/2 + 1/3 equals:";options=["5/6","2/5","1/6","2/6"];correctAnswer="5/6";explanation="LCM 6: 3/6 + 2/6 = 5/6.";}
+      else {questionText=`Board-style ${input.difficulty.toLowerCase()} question on ${topic}: which method is correct?`;options=["Write rule, substitute values, check units/conditions","Ignore conditions","Add unlike quantities directly","Guess final answer"];correctAnswer=options[0];explanation="Board marking rewards rule, method, units and conditions.";}
+      return{topic,questionText,options,correctAnswer,explanation,difficulty:input.difficulty};});
   }
 }
