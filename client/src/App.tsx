@@ -520,7 +520,6 @@ export default function App() {
             <BatchNetworkTeacher key={user.id} userName={user.name} />
           </Suspense>
           <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 sm:px-6 lg:px-8">
-            <Suspense fallback={<ViewFallback />}><BoardAI key={`teacher-board-${user.id}`} /></Suspense>
           </div>
           <div className="mx-auto w-full max-w-[1440px] px-4 pb-16 sm:px-6 lg:px-8">
             <button
