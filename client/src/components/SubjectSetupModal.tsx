@@ -49,6 +49,8 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
   const [duplicateAcknowledged, setDuplicateAcknowledged] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [materialUrl,setMaterialUrl]=useState("");
+  const [materialFile,setMaterialFile]=useState<File|null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +62,7 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
     setTopics([]);
     setProposalReady(false);
     setDuplicateAcknowledged(false);
-    setError("");
+    setError(""); setMaterialUrl(""); setMaterialFile(null);
   }, [open, preset]);
 
   // CP30: initial focus (subject name), Tab trap, Escape, focus return.
@@ -136,6 +138,8 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
       setLoading(false);
     }
   }
+
+  async function autoAddFromMaterial(){setLoading(true);setError("");try{let pdfBase64:string|undefined;if(materialFile){const buf=await materialFile.arrayBuffer();let bin="";const bytes=new Uint8Array(buf);for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode(...bytes.subarray(i,i+32768));pdfBase64=btoa(bin);}const result=await api.addSubjectFromMaterial({title:materialFile?.name||materialUrl||"Book / syllabus material",url:materialUrl.trim()||undefined,text:syllabus.trim()||undefined,pdfBase64});onCreated(await api.getSubject(result.subject.id));}catch(err){setError(err instanceof Error?err.message:t("subjects.setup.error"));}finally{setLoading(false);}}
 
   async function confirmAi() {
     if (duplicateBlocked) return;
@@ -231,14 +235,15 @@ export function SubjectSetupModal({ open, preset, existingSubjects = [], onClose
                 placeholder={t("subjects.setup.syllabusPlaceholder")}
               />
             </label>
-            <button
-              type="button"
-              disabled={loading || syllabus.trim().length < 20}
-              onClick={() => void analyze()}
-              className="btn-primary min-h-11 px-4 text-sm"
-            >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} {loading ? t("common.saving") : t("subjects.setup.analyze")}
-            </button>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm font-medium text-[#2a2d24]">Book / PYQ / syllabus link<input value={materialUrl} onChange={(e)=>setMaterialUrl(e.target.value)} placeholder="https://...pdf or book link" className="input-field mt-2 min-h-11 w-full px-3 py-2.5 text-sm"/></label>
+              <label className="block text-sm font-medium text-[#2a2d24]">Upload book / PYQ PDF<input type="file" accept="application/pdf" onChange={(e)=>setMaterialFile(e.target.files?.[0]??null)} className="input-field mt-2 min-h-11 w-full px-3 py-2.5 text-sm"/></label>
+            </div>
+            <p className="text-xs text-[#65685c]">Core AI detects board, class, subject and chapter, creates the subject, and indexes the material for personalised board-pattern practice.</p>
+            <div className="flex flex-wrap gap-3">
+            <button type="button" disabled={loading || (!materialUrl.trim() && !materialFile && syllabus.trim().length<80)} onClick={()=>void autoAddFromMaterial()} className="btn-primary min-h-11 px-4 text-sm">{loading?<Loader2 className="h-4 w-4 animate-spin"/>:<Sparkles className="h-4 w-4"/>} Auto-add subject with core AI</button>
+            <button type="button" disabled={loading || syllabus.trim().length < 20} onClick={() => void analyze()} className="btn-secondary min-h-11 px-4 text-sm">{loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} {t("subjects.setup.analyze")}</button>
+            </div>
             {error && <p role="alert" className="alert-error px-3 py-2 text-sm">{error}</p>}
           </div>
         ) : (
