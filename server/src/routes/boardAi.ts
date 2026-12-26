@@ -77,11 +77,17 @@ router.post("/train",async(req,res)=>{
 function detectMeta(text:string){
  const lower=text.toLowerCase();
  const board=lower.includes("icse")?"ICSE":lower.includes("wbbse")||lower.includes("madhyamik")?"WBBSE":"CBSE";
- const classMatch=lower.match(/class\s*(1[0-2]|[1-9])/); const classLevel=classMatch?.[1]||"10";
- const subjects=["Mathematics","Science","Physics","Chemistry","Biology","English","Social Science","Accountancy","EVS"];
- const subject=subjects.find(x=>lower.includes(x.toLowerCase()))||"Mathematics";
- const lines=text.split(/\n+/).map(x=>x.trim()).filter(x=>x.length>3&&x.length<90);
- const chapter=lines.find(x=>/chapter|unit/i.test(x))||lines[0]||"Board Chapter";
+ const classMatch=lower.match(/class\s*(1[0-2]|[1-9])/)||lower.match(/leph1|lepy1/); const classLevel=classMatch?.[1]||(lower.includes("leph")?"12":"10");
+ const subjects=["Mathematics","Physics","Chemistry","Biology","English","Social Science","Accountancy","Science","EVS"];
+ let subject=subjects.find(x=>lower.includes(x.toLowerCase()))||"Mathematics";
+ if(/electromagnetic|electric field|magnetic field|energy density|wavelength|frequency/.test(lower))subject="Physics";
+ const lines=text.split(/\n+/).map(x=>x.trim()).filter(x=>x.length>2&&x.length<110);
+ let chapter="";
+ const known:[RegExp,string][]=[[/electromagnetic waves|energy density in e field/i,"Electromagnetic Waves"],[/units and measurements/i,"Units and Measurements"],[/motion in a straight line/i,"Motion in a Straight Line"],[/motion in a plane/i,"Motion in a Plane"],[/laws of motion/i,"Laws of Motion"],[/real numbers/i,"Real Numbers"],[/polynomials/i,"Polynomials"],[/trigonometry/i,"Introduction to Trigonometry"],[/chemical reactions/i,"Chemical Reactions and Equations"],[/light\s*[-–]\s*reflection/i,"Light – Reflection and Refraction"],[/electricity/i,"Electricity"]];
+ for(const [re,name] of known)if(re.test(text)){chapter=name;break;}
+ if(!chapter){for(let i=0;i<lines.length;i++){if(/^chapter\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$/i.test(lines[i])){const next=lines.slice(i+1,i+5).find(x=>/[A-Za-z]{4}/.test(x)&&!/^chapter/i.test(x));if(next){chapter=next.replace(/\s+/g," ");break;}}}}
+ if(!chapter)chapter=lines.find(x=>/chapter|unit/i.test(x)&&x.length>12)||lines.find(x=>/[A-Za-z]{5}/.test(x))||"Board Chapter";
+ chapter=chapter.replace(/^chapter\s+\S+\s*[:.-]?\s*/i,"").trim();
  return {board,classLevel,subject,chapter};
 }
 router.post("/add-subject-from-material",async(req,res)=>{
