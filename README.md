@@ -385,3 +385,8 @@ Honest status as of 2026-12-20 — unchecked items are **not done yet**:
 - The team's original presentation deck (team name/roles source) predates the final deck update; the deck is being revised into the official Buildathon template.
 - Third-party open-source libraries and frameworks are used under their respective licences, including React, Vite, Tailwind CSS, Express, Prisma, Zod, and the Geniffy and Google Gemini SDKs. No third-party project codebase was copied as the product.
 - AI coding assistance was used during development, as the Buildathon encourages, with coding agents connected to Geniffy over MCP (see [Geniffy MCP (coding agent)](#geniffy-mcp-coding-agent)).
+
+## Finale deployment (2026-12-26)
+
+Post-shortlist improvements integrated and deployed on finale day: teacher-student ecosystem, multimodal notes/photo/flashcards, shared-memory AI mesh (Gemini core, Groq flashcards, Geniffy continuity), profiles, A4 progress report, revision queue and professional UI. PDF ingestion is the live finale build target.
+

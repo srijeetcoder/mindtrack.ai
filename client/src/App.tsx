@@ -497,15 +497,16 @@ export default function App() {
                 <span className="hidden truncate text-[11px] text-[#65685c] sm:block">{t("teacher.workspace")}</span>
               </span>
             </button>
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="hidden max-w-[140px] truncate text-sm font-medium text-[#4c5044] xl:block">{ownProfile?.displayName || user.name}</span>
+            <div className="flex shrink-0 items-center gap-1 rounded-full border border-[#e3dfd2] bg-white/70 p-1 shadow-[0_6px_18px_rgba(42,45,36,.05)] backdrop-blur">
+              <span className="hidden max-w-[140px] truncate pl-2 text-sm font-medium text-[#2a2d24] xl:block">{ownProfile?.displayName || user.name}</span>
               <button type="button" onClick={() => setProfileOpen({ prompt: false })} aria-label={t("profile.myProfile")} title={t("profile.myProfile")} className="grid h-11 w-11 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]">
                 <ProfileAvatar name={user.name} displayName={ownProfile?.displayName} avatarColor={ownProfile?.avatarColor} />
               </button>
-              <button type="button" onClick={() => void changeLanguage()} className="btn-secondary btn-pill min-h-11 px-3 text-xs font-semibold" aria-label={t("settings.language")}>
+              <button type="button" onClick={() => void changeLanguage()} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#4c5044] transition-colors hover:bg-[#F1F0EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]" aria-label={t("settings.language")}>
                 <Languages className="h-4 w-4" strokeWidth={1.8} />{t("langToggle")}
               </button>
-              <button type="button" onClick={logout} aria-label={t("logout")} className="btn-destructive inline-flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold">
+              <span className="h-5 w-px bg-[#e3dfd2]" aria-hidden="true" />
+              <button type="button" onClick={logout} aria-label={t("logout")} title={t("logout")} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#9b3d2e] transition-colors hover:bg-[#f7e8e3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9b3d2e]">
                 <LogOut className="h-4 w-4" strokeWidth={1.8} /><span className="hidden sm:inline">{t("logout")}</span>
               </button>
             </div>
@@ -607,30 +608,17 @@ export default function App() {
             </button>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowLanding(true)}
-              aria-label={t("landing.backToLanding")}
-              title={t("landing.backToLanding")}
-              className="btn-secondary btn-pill min-h-11 px-3 py-1 text-[11px] font-medium text-[#4c5044] shadow-none"
-            >
-              <ArrowLeft className="h-4 w-4" strokeWidth={1.8} />
-              <span className="hidden md:inline">{t("landing.backShort")}</span>
+          <div className="flex shrink-0 items-center gap-1 rounded-full border border-[#e3dfd2] bg-white/70 p-1 shadow-[0_6px_18px_rgba(42,45,36,.05)] backdrop-blur">
+            <span className="hidden max-w-[140px] truncate pl-2 text-sm font-medium text-[#2a2d24] xl:block">{ownProfile?.displayName || user.name}</span>
+            <button type="button" onClick={() => setProfileOpen({ prompt: false })} aria-label={t("profile.myProfile")} title={t("profile.myProfile")} className="grid h-9 w-9 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]">
+              <ProfileAvatar name={user.name} displayName={ownProfile?.displayName} avatarColor={ownProfile?.avatarColor} />
             </button>
-            <span className="hidden max-w-[140px] truncate text-sm font-medium text-[#4c5044] xl:block">{ownProfile?.displayName || user.name}</span>
-            <button type="button" onClick={() => setProfileOpen({ prompt: false })} aria-label={t("profile.myProfile")} title={t("profile.myProfile")} className="grid h-11 w-11 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]">
-                <ProfileAvatar name={user.name} displayName={ownProfile?.displayName} avatarColor={ownProfile?.avatarColor} />
-              </button>
-            <button
-              type="button"
-              onClick={logout}
-              aria-label={t("logout")}
-              title={t("logout")}
-              className="btn-destructive inline-flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold"
-            >
-              <LogOut className="h-4 w-4" strokeWidth={1.8} />
-              <span className="hidden sm:inline">{t("logout")}</span>
+            <button type="button" onClick={() => void changeLanguage()} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#4c5044] transition-colors hover:bg-[#F1F0EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3c4f3a]" aria-label={t("settings.language")}>
+              <Languages className="h-4 w-4" strokeWidth={1.8} />{t("langToggle")}
+            </button>
+            <span className="h-5 w-px bg-[#e3dfd2]" aria-hidden="true" />
+            <button type="button" onClick={logout} aria-label={t("logout")} title={t("logout")} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#9b3d2e] transition-colors hover:bg-[#f7e8e3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9b3d2e]">
+              <LogOut className="h-4 w-4" strokeWidth={1.8} /><span className="hidden sm:inline">{t("logout")}</span>
             </button>
           </div>
         </div>
