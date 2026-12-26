@@ -897,10 +897,18 @@ export class LocalCoreAIProvider implements AIProvider {
   private meta={aiProvider:"mindtrack-local-core",aiModel:"mindtrack-core-1.0"};
   async generateQuestion(input:GenerateQuestionInput):Promise<GeneratedQuestion>{
     const target=input.targetMisconception;
+    const corpus=`${input.batchContext||""}\n${input.studentBriefing||""}`;
+    const clean=corpus.replace(/Board:|Class:|Subject:|Chapter:|Source:[^\n]*/g," ").replace(/\s+/g," ");
+    const sentences=clean.split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(x=>x.length>45&&x.length<320&&/[a-zA-Z]{4}/.test(x)&&!/copyright|isbn|preface|contents/i.test(x));
+    const scored=sentences.map(x=>({x,score:(x.includes("=")?3:0)+(/\d/.test(x)?2:0)+(/defined|formula|law|principle|unit|velocity|acceleration|force|energy|equation|theorem/i.test(x)?3:0)+Math.random()})).sort((a,b)=>b.score-a.score);
+    const source=scored[Math.floor(Math.random()*Math.min(5,scored.length))]?.x;
+    const terms=[...new Set((source||input.topic).toLowerCase().split(/[^a-z]+/).filter(w=>w.length>5&&!/which|there|their|these|those|chapter|student|example/.test(w)))].slice(0,4);
     const questionText=target
-      ? `In ${input.topic}, a student thinks: "${target.description}". Write the correct rule, then solve one example step by step and explain why the student's method fails.`
-      : `In ${input.topic}, state the main rule, solve one board-style example step by step, and write the final conclusion with units or conditions where needed.`;
-    return {questionText,topic:input.topic,hints:["Write the rule first","Show every step","Check units and conditions"],targetedMisconceptionKey:target?.misconceptionKey??null,...this.meta};
+      ? `In ${input.topic}, a student thinks: "${target.description}". Using the uploaded book/PYQ material${source?` ("${source}")`:""}, write the correct rule, solve one numerical/board-style example step by step, and explain why the student's method fails.`
+      : source
+        ? `From your uploaded material on ${input.topic}: "${source}"\n\nBoard-style question: Explain the concept${terms.length?` (${terms.join(", ")})`:""}, derive or state the formula/rule, solve one example with given values step by step, and write the final answer with units/conditions.`
+        : `In ${input.topic}, state the main rule, solve one board-style example step by step, and write the final conclusion with units or conditions where needed.`;
+    return {questionText,topic:input.topic,hints:source?["Use the quoted book line","Write formula/rule first","Substitute values, then check units"]:["Write the rule first","Show every step","Check units and conditions"],targetedMisconceptionKey:target?.misconceptionKey??null,...this.meta};
   }
   async evaluateAttempt(input:EvaluateAttemptInput):Promise<AttemptEvaluation>{
     const text=`${input.studentAnswer} ${input.studentReasoning}`.toLowerCase();

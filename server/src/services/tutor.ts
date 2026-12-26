@@ -1018,12 +1018,14 @@ export async function getNextQuestion(
     status: (language === "bn" ? "unavailable" : "not_needed") as "unavailable" | "not_needed",
   }));
 
+  const corpusNotes=await prisma.note.findMany({where:{ownerId:studentId,sourceType:"BOARD_CORPUS"},orderBy:{createdAt:"desc"},take:5}).catch(()=>[]);
+  const corpusContext=corpusNotes.map(n=>n.contentText.slice(0,30000)).join("\n\n");
   const ai = getAIProvider();
   const generateInput = {
     topic,
     language,
     studentBriefing,
-    batchContext,
+    batchContext:[batchContext,corpusContext].filter(Boolean).join("\n\nUPLOADED BOOK/PYQ CORPUS:\n"),
     activeMisconceptions,
     targetMisconception: targetRecord
       ? {
