@@ -938,7 +938,7 @@ export class LocalCoreAIProvider implements AIProvider {
   async translateContent(input:TranslateContentInput):Promise<ContentTranslation[]>{return input.items.map(x=>({...x}));}
   async analyzeNotes(input:{text?:string;language:"en"|"bn"}):Promise<NotesAnalysis>{
     const text=(input.text||"").trim(); const sentences=text.split(/(?<=[.!?])\s+/).filter(Boolean);
-    const concepts=[...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>5))].slice(0,8);
+    const known=["alternating current","rms voltage","peak voltage","impedance","power factor","reactance","resonance","magnetic force","lorentz force","electromagnetic induction","faraday law","lenz law","capacitance","current electricity","ohm law","real numbers","hcf","lcm","quadratic equation","trigonometry"]; const low=text.toLowerCase(); const concepts=known.filter(k=>low.includes(k)).slice(0,8); if(!concepts.length) concepts.push(...[...new Set(low.split(/[^a-z0-9]+/).filter(w=>w.length>6 && !["changes","direction","periodically","divided"].includes(w)))].slice(0,8));
     return {summary:sentences.slice(0,3).join(" ")||"Local core summary unavailable for image-only note.",keyConcepts:concepts,commonTraps:["Ignoring conditions","Skipping method steps"],practiceQuestions:concepts.slice(0,4).map(c=>`Board-style: define ${c}, give formula/rule, solve one numerical/example and state the common trap.`),extractedText:text.slice(0,20000),extractedQuestion:null,hint:"Write rule, steps, conclusion.",solutionSteps:["Identify concept","Apply rule","Show working","State conclusion"],...this.meta};
   }
   async generateFlashcards(input:{sourceText:string;topic:string;count:number}):Promise<FlashcardDraft[]>{
@@ -951,12 +951,12 @@ export class LocalCoreAIProvider implements AIProvider {
   }
   async generateMockQuestions(input:{subject:string;topics:string[];count:number;difficulty:string}){
     const r=(a:number,b:number)=>Math.floor(a+Math.random()*(b-a+1));
-    return Array.from({length:input.count},(_,i)=>{const topic=input.topics[i%Math.max(1,input.topics.length)]||input.subject;const ctx=topic.toLowerCase();let questionText="",options:string[]=[],correctAnswer="",explanation="";
+    return {questions:Array.from({length:input.count},(_,i)=>{const topic=input.topics[i%Math.max(1,input.topics.length)]||input.subject;const ctx=topic.toLowerCase();let questionText="",options:string[]=[],correctAnswer="",explanation="";
       if(/alternating/.test(ctx)){const R=r(3,9)*10,X=r(4,12)*10,Z=Math.round(Math.sqrt(R*R+X*X));questionText=`In a series AC circuit, resistance is ${R} ohm and net reactance is ${X} ohm. Impedance is approximately:`;options=[`${Z} ohm`,`${R+X} ohm`,`${Math.abs(X-R)} ohm`,`${R*X} ohm`];correctAnswer=`${Z} ohm`;explanation="Z = sqrt(R^2 + X^2), resistance and reactance add as phasors.";}
       else if(/magnet|moving charge/.test(ctx)){questionText="A charge moves parallel to a uniform magnetic field. Magnetic force on it is:";options=["Zero","Maximum","Equal to qvB","Independent of velocity"];correctAnswer="Zero";explanation="F = qvB sin theta; theta = 0, so force is zero.";}
       else if(/electromagnetic/.test(ctx)){questionText="In vacuum, electric and magnetic energy densities of an EM wave are:";options=["Equal","Electric is double","Magnetic is double","Both zero"];correctAnswer="Equal";explanation="For EM wave in vacuum, uE = uB.";}
       else if(/fraction/.test(ctx)){questionText="1/2 + 1/3 equals:";options=["5/6","2/5","1/6","2/6"];correctAnswer="5/6";explanation="LCM 6: 3/6 + 2/6 = 5/6.";}
       else {questionText=`Board-style ${input.difficulty.toLowerCase()} question on ${topic}: which method is correct?`;options=["Write rule, substitute values, check units/conditions","Ignore conditions","Add unlike quantities directly","Guess final answer"];correctAnswer=options[0];explanation="Board marking rewards rule, method, units and conditions.";}
-      return{topic,questionText,options,correctAnswer,explanation,difficulty:input.difficulty};});
+      return{topic,questionText,options,correctAnswer,explanation,difficulty:input.difficulty};})};
   }
 }
