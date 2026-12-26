@@ -441,7 +441,7 @@ export const api = {
   saveBoardProfile(board:string,classLevel:string){return apiFetch("/api/board-ai/profile-board",{method:"POST",body:JSON.stringify({board,classLevel})});},
   generateBoardPaper(payload:any){return apiFetch<any>("/api/board-ai/generate",{method:"POST",body:JSON.stringify(payload)},false,30000);},
   trainBoardAI(){return apiFetch<any>("/api/board-ai/train",{method:"POST",body:"{}"},false,60000);},
-  addBoardCorpus(payload:any){return apiFetch<any>("/api/board-ai/corpus",{method:"POST",body:JSON.stringify(payload)},false,60000);},
+  addSubjectFromMaterial(payload:any){return apiFetch<any>("/api/board-ai/add-subject-from-material",{method:"POST",body:JSON.stringify(payload)},false,60000);},`n  addBoardCorpus(payload:any){return apiFetch<any>("/api/board-ai/corpus",{method:"POST",body:JSON.stringify(payload)},false,60000);},
   suggestVideos(q: string) {
     return apiFetch<{ videos: VideoSuggestion[] }>(`/api/videos/suggest?q=${encodeURIComponent(q)}`);
   },
@@ -769,3 +769,4 @@ export type MockExamResult = {
 
 export interface StudyNote { id: string; ownerId: string; batchId: string | null; title: string; sourceType: string; contentText: string; summary: string; keyConcepts: string[]; commonTraps: string[]; practiceQuestions: string[]; extractedQuestion: string | null; hint: string | null; solutionSteps: string[]; geniffyStatus: string; createdAt: string }
 export interface Flashcard { id: string; front: string; back: string; topic: string; source: string; intervalDays: number; dueAt: string; reviews: number }
+
