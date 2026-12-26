@@ -779,6 +779,9 @@ export class GeminiProvider implements AIProvider {
   async analyzeNotes(input:any):Promise<NotesAnalysis>{ try{return await this.external.analyzeNotes(input);}catch{return super.analyzeNotes(input);} }
   async generateFlashcards(input:any):Promise<FlashcardDraft[]>{ try{return await this.external.generateFlashcards(input);}catch{return super.generateFlashcards(input);} }
   async evaluateTeachBack(input:EvaluateTeachBackInput):Promise<TeachBackEvaluation>{ try{return await this.external.evaluateTeachBack(input);}catch{return super.evaluateTeachBack(input);} }
+  async translateContent(input:TranslateContentInput):Promise<ContentTranslation[]>{ try{return await this.external.translateContent!(input);}catch{return super.translateContent(input);} }
+  async extractQuestionImage(input:any){ return this.external.extractQuestionImage!(input); }
+  async analyzeSyllabus(text:string,language:"en"|"bn"="en",options?:{memoryContext?:string}):Promise<SyllabusAnalysis>{ try{return await this.external.analyzeSyllabus!(text,language,options);}catch{return super.analyzeSyllabus(text);} }
   async generateMockQuestions(input: { subject: string; topics: string[]; count: number; difficulty: "EASY" | "MEDIUM" | "HARD"; memoryContext?: string }): Promise<unknown> {
     const schema = z.object({
       questions: z.array(z.object({
