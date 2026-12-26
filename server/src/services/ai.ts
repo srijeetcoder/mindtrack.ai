@@ -897,7 +897,7 @@ export class LocalCoreAIProvider implements AIProvider {
   private meta={aiProvider:"mindtrack-local-core",aiModel:"mindtrack-core-1.0"};
   async generateQuestion(input:GenerateQuestionInput):Promise<GeneratedQuestion>{
     const target=input.targetMisconception;
-    const topicCtx=input.topic.toLowerCase(); const ctx=/chapter|alternating|magnet|electromagnetic|electric|motion|fraction|percent|real number|trigonometry/.test(topicCtx)?topicCtx:`${input.topic} ${input.batchContext||""}`.toLowerCase();
+    const ctx=input.topic.toLowerCase();
     const r=(a:number,b:number)=>Math.floor(a+Math.random()*(b-a+1));
     let q="";
     if(/magnetism and matter|moving charges|lorentz|magnetic force/.test(ctx)){const charge=r(2,9),v=r(2,8),B=r(2,6);q=`A charge of ${charge} microcoulomb moves at ${v} x 10^5 m/s perpendicular to a magnetic field of ${B} x 10^-2 T. Calculate the magnetic force on the charge, state its direction rule, and explain what changes if the charge moves parallel to the field.`;}
