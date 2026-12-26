@@ -398,3 +398,11 @@ Indian board personalised AI for CBSE/ICSE/WBBSE: save board/class, upload book/
 ## Own core AI
 
 MindTrack core AI defaults to `mindtrack-local-core` (`LLM_PROVIDER=local`): local question generation, evaluation, Teach It Back, notes analysis, flashcards, syllabus parsing, mock questions and BoardAI RAG. Gemini/Groq are optional external providers only if explicitly configured; judges/demo flow does not need their API keys.
+
+## Finale core AI proof (2026-12-26, before 15:30)
+
+- Add Subject -> Use syllabus AI -> upload NCERT book/PYQ PDF or paste link. Core AI detects board, class, subject and real chapter, creates subject, indexes material and auto-trains local model.
+- AI Tutor generates fresh board-style numerical/concept problems from detected chapter, not book quotes. Verified live: Alternating Current impedance/current/power-factor question.
+- Geniffy recalls exact mistake/reasoning before practice; mastery needs 2 correct targeted answers with valid reasoning.
+- Teacher batch sees common mistakes and instant messages.
+- Training: pre-trained bundled corpus plus offline-distilled training documents, retrained into `server/src/data/boardModel.json` (202 docs). Runtime inference is local MindTrack core; no Gemini/Groq API needed in demo flow.
